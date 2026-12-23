@@ -44,7 +44,7 @@ const initialState: LabState = {
   mode: "simulation",
   wsUrl: DEFAULT_WS_URL,
   wsStatus: "disconnected",
-  activeTab: "inspector",
+  activeTab: "brief",
   completedScenarios: [],
   storageHydrated: false,
 };
@@ -62,7 +62,13 @@ function patchData<T extends { id: string; data?: object }>(
 function reducer(state: LabState, action: LabAction): LabState {
   switch (action.type) {
     case "LOAD_SCENARIO":
-      return { ...state, ...scenarioSlice(action.id), revision: state.revision + 1 };
+      return {
+        ...state,
+        ...scenarioSlice(action.id),
+        // A new scenario opens on its brief; resetting the current one keeps the tab.
+        activeTab: action.id === state.activeScenarioId ? state.activeTab : "brief",
+        revision: state.revision + 1,
+      };
     case "SET_MODE":
       return { ...state, mode: action.mode };
     case "SET_WS_URL":

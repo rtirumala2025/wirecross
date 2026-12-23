@@ -48,6 +48,12 @@
     cursor: not-allowed;
   }
 
+  /* filter, not opacity: utilities such as hover:opacity-90 would override opacity. */
+  button:active:not(:disabled),
+  summary:active {
+    filter: brightness(0.8);
+  }
+
   :focus-visible {
     outline: 1px solid var(--color-fg);
     outline-offset: 1px;

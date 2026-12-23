@@ -26,14 +26,10 @@ function HardwareNodeCard({ data, selected }: NodeProps<HardwareNodeType>) {
       <div className="flex items-center gap-2">
         <Icon className="size-4 shrink-0 text-muted" aria-hidden />
         <span className="flex-1 truncate text-[13px] font-semibold">{data.title}</span>
-        <span
-          role="img"
-          aria-label={status.label}
-          title={status.label}
-          className={`size-2 shrink-0 rounded-full ${status.dot}`}
-        />
+        <span aria-hidden className={`size-2 shrink-0 rounded-full ${status.dot}`} />
       </div>
       <p className="mt-1 text-xs text-muted">{data.role}</p>
+      <p className={`mt-1 font-mono text-[11px] uppercase ${status.text}`}>{status.label}</p>
       <ul className="mt-2 flex flex-wrap gap-1">
         {data.interfaces.map((tag) => (
           <li

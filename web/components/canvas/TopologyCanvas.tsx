@@ -27,7 +27,9 @@ const fitViewOptions = { padding: "8%", maxZoom: 1.25 } as const;
 const LEGEND = [
   { label: "Vulnerable", color: "bg-vulnerable" },
   { label: "Hardened", color: "bg-hardened" },
-  { label: "Selected/Active", color: "bg-copper" },
+  { label: "Inspecting", color: "bg-warning" },
+  { label: "Selected", color: "bg-copper" },
+  { label: "Traffic", color: "bg-gold" },
 ];
 
 function CanvasControls() {

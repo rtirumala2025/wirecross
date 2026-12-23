@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, MousePointerClick } from "lucide-react";
 import { useLab } from "@/context/LabContext";
 
 export function MissionBriefTab() {
@@ -14,6 +14,10 @@ export function MissionBriefTab() {
 
   return (
     <div className="flex flex-col gap-3 p-3">
+      <p className="flex items-center gap-2 rounded-md border border-line bg-elevated px-3 py-2 text-[13px]">
+        <MousePointerClick className="size-4 shrink-0 text-muted" aria-hidden />
+        Start by clicking a device or wire on the diagram to inspect it.
+      </p>
       {cards.map((card) => (
         <section key={card.title} className="rounded-md border border-line p-3">
           <h2 className="text-xs font-semibold text-muted uppercase">{card.title}</h2>

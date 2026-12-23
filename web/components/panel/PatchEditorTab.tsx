@@ -90,7 +90,7 @@ export function PatchEditorTab() {
         <button
           type="button"
           onClick={deployPatch}
-          className="rounded-md bg-copper px-3 py-1.5 text-xs font-semibold text-canvas hover:opacity-90"
+          className="rounded-md bg-copper px-3 py-1.5 whitespace-nowrap text-xs font-semibold text-canvas hover:opacity-90"
         >
           Deploy Patch &amp; Verify
         </button>

@@ -48,7 +48,11 @@ function SignalWire({
         <button
           type="button"
           onClick={() => dispatch({ type: "SELECT", element: { kind: "edge", id } })}
-          style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+          style={{
+            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            // Selecting a node lifts its wires to z-index 1000; stay above them.
+            zIndex: 1001,
+          }}
           className={`nodrag nopan pointer-events-auto absolute rounded-md border bg-panel px-2 py-0.5 font-mono text-[10px] whitespace-nowrap ${
             selected ? "border-copper text-copper" : "border-line text-muted hover:border-line-hover"
           }`}
