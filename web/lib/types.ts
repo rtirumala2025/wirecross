@@ -134,6 +134,8 @@ export interface LabState {
   snifferLogs: LogEntry[];
   nextLogId: number;
   patchCode: string;
+  /** Code left behind in scenarios that are not active. Lasts until reload. */
+  patchDrafts: Partial<Record<ScenarioId, string>>;
   patchFeedback: PatchFeedback | null;
   completedScenarios: ScenarioId[];
   storageHydrated: boolean;

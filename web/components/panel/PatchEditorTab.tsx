@@ -2,11 +2,13 @@
 
 import { FileCode } from "lucide-react";
 import { Fragment, useRef, type KeyboardEvent } from "react";
+import { ConfirmPopover } from "@/components/ConfirmPopover";
 import { useLab } from "@/context/LabContext";
 import { highlightLine, type Token } from "@/lib/highlight";
 import type { PatchFeedback } from "@/lib/types";
 
 const INDENT = "  ";
+const RESET_CODE_POPOVER = "reset-code-confirm";
 
 const TOKEN_STYLE: Record<NonNullable<Token["kind"]>, string> = {
   comment: "text-muted",
@@ -69,7 +71,8 @@ export function PatchEditorTab() {
         <FileCode className="size-3.5 text-muted" aria-hidden />
         <span className="truncate">{scenario.targetFile}</span>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto bg-terminal">
+      {/* Left scroll padding keeps the caret clear of the sticky line numbers (w-10). */}
+      <div className="min-h-0 flex-1 scroll-pl-10 overflow-auto bg-terminal">
         <div className="flex min-h-full w-max min-w-full">
           <div
             aria-hidden
@@ -122,11 +125,21 @@ export function PatchEditorTab() {
       <div className="sticky bottom-0 flex shrink-0 justify-end gap-2 border-t border-line bg-panel p-3">
         <button
           type="button"
-          onClick={() => dispatch({ type: "RESET_PATCH_CODE" })}
+          // Ask first only when there is code to lose.
+          popoverTarget={
+            state.patchCode === scenario.defaultPatchCode ? undefined : RESET_CODE_POPOVER
+          }
           className="rounded-lg px-3 py-2 text-[13px] font-medium text-muted hover:bg-elevated hover:text-fg"
         >
           Reset Code
         </button>
+        <ConfirmPopover
+          id={RESET_CODE_POPOVER}
+          title="Reset the code?"
+          message="Your changes to this file will be lost."
+          onConfirm={() => dispatch({ type: "RESET_PATCH_CODE" })}
+          className="right-3 bottom-24"
+        />
         <button
           type="button"
           onClick={deployPatch}

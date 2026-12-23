@@ -14,6 +14,7 @@ import {
 } from "@xyflow/react";
 import { Maximize, Minus, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { ConfirmPopover } from "@/components/ConfirmPopover";
 import { useLab } from "@/context/LabContext";
 import type { ElementRef, HardwareNodeType, SignalEdgeType } from "@/lib/types";
 import { HardwareNode } from "./HardwareNode";
@@ -68,31 +69,13 @@ function CanvasControls() {
           </button>
         ))}
       </div>
-      <div
+      <ConfirmPopover
         id={RESET_POPOVER}
-        popover="auto"
-        className="fixed inset-auto bottom-24 left-3 m-0 w-64 rounded-lg border border-line-hover bg-elevated p-3 text-fg"
-      >
-        <p className="text-[13px] font-semibold">Reset this scenario?</p>
-        <p className="mt-1 text-[13px] text-muted">Your code changes will be lost.</p>
-        <div className="mt-3 flex justify-end gap-2">
-          <button
-            type="button"
-            popoverTarget={RESET_POPOVER}
-            popoverTargetAction="hide"
-            className="rounded-md px-3 py-1.5 text-[13px] font-medium text-muted hover:text-fg"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={reset}
-            className="rounded-md border border-line-hover px-3 py-1.5 text-[13px] font-semibold hover:border-muted"
-          >
-            Reset
-          </button>
-        </div>
-      </div>
+        title="Reset this scenario?"
+        message="Your code changes will be lost."
+        onConfirm={reset}
+        className="bottom-24 left-3"
+      />
     </Panel>
   );
 }

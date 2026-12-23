@@ -41,6 +41,7 @@ function scenarioSlice(id: ScenarioId) {
 const initialState: LabState = {
   ...scenarioSlice("uart-snooping"),
   revision: 0,
+  patchDrafts: {},
   mode: "simulation",
   wsUrl: DEFAULT_WS_URL,
   wsStatus: "disconnected",
@@ -61,14 +62,20 @@ function patchData<T extends { id: string; data?: object }>(
 
 function reducer(state: LabState, action: LabAction): LabState {
   switch (action.type) {
-    case "LOAD_SCENARIO":
+    case "LOAD_SCENARIO": {
+      // Loading the current scenario is a reset; loading another keeps each one's code.
+      const reset = action.id === state.activeScenarioId;
+      const slice = scenarioSlice(action.id);
       return {
         ...state,
-        ...scenarioSlice(action.id),
+        ...slice,
+        patchCode: reset ? slice.patchCode : (state.patchDrafts[action.id] ?? slice.patchCode),
+        patchDrafts: { ...state.patchDrafts, [state.activeScenarioId]: state.patchCode },
         // A new scenario opens on its brief; resetting the current one keeps the tab.
-        activeTab: action.id === state.activeScenarioId ? state.activeTab : "brief",
+        activeTab: reset ? state.activeTab : "brief",
         revision: state.revision + 1,
       };
+    }
     case "SET_MODE":
       return { ...state, mode: action.mode };
     case "SET_WS_URL":
