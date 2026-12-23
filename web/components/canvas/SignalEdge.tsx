@@ -27,6 +27,8 @@ function SignalWire({
     targetPosition,
   });
   if (!data) return null;
+  const status = STATUS_STYLES[data.status];
+  const StatusIcon = status.icon;
 
   return (
     <>
@@ -36,7 +38,7 @@ function SignalWire({
         interactionWidth={20}
         style={{
           stroke: selected ? "var(--color-copper)" : STATUS_STYLES[data.status].stroke,
-          strokeWidth: selected ? 2 : 1.5,
+          strokeWidth: selected ? 2.5 : 2,
         }}
       />
       {data.active && (
@@ -53,14 +55,14 @@ function SignalWire({
             // Selecting a node lifts its wires to z-index 1000; stay above them.
             zIndex: 1001,
           }}
-          className={`nodrag nopan pointer-events-auto absolute flex flex-col items-center rounded-md border bg-panel px-2 py-0.5 font-mono text-[11px] leading-4 whitespace-nowrap ${
-            selected ? "border-copper text-copper" : "border-line text-muted hover:border-line-hover"
+          title={`${data.protocol}: ${status.label}`}
+          className={`nodrag nopan pointer-events-auto absolute flex h-6 items-center gap-1.5 rounded-full border bg-panel px-2.5 text-xs font-medium whitespace-nowrap ${
+            selected ? "border-copper text-copper" : "border-line hover:border-line-hover"
           }`}
         >
-          <span>{data.protocol}</span>
-          <span className={`uppercase ${STATUS_STYLES[data.status].text}`}>
-            {STATUS_STYLES[data.status].label}
-          </span>
+          <StatusIcon className={`size-3 ${status.text}`} aria-hidden />
+          {data.shortLabel}
+          <span className="sr-only">, {status.label}</span>
         </button>
       </EdgeLabelRenderer>
     </>

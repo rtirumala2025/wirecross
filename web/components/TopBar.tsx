@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, Cpu, RotateCcw } from "lucide-react";
+import { Check, Cpu } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useLab } from "@/context/LabContext";
 import { SCENARIO_LIST } from "@/lib/scenarios/registry";
 import type { LabMode } from "@/lib/types";
@@ -36,7 +37,7 @@ function ConnectionPill() {
       <button
         type="button"
         popoverTarget={POPOVER_ID}
-        className="flex h-8 items-center gap-2 rounded-md border border-line-hover px-2.5 font-mono text-xs text-muted hover:border-muted"
+        className="flex h-8 items-center gap-2 rounded-md border border-line-hover px-2.5 text-[13px] text-muted hover:border-muted"
       >
         <span className={`size-2 rounded-full ${connected ? "bg-gold" : "bg-subtle"}`} />
         {connected ? "Connected" : "Disconnected"}
@@ -44,10 +45,10 @@ function ConnectionPill() {
       <div
         id={POPOVER_ID}
         popover="auto"
-        className="fixed inset-auto top-[60px] right-3 m-0 w-80 rounded-md border border-line-hover bg-elevated p-3 text-fg"
+        className="fixed inset-auto top-14 right-3 m-0 w-80 rounded-md border border-line-hover bg-elevated p-3 text-fg"
       >
         <form onSubmit={save} className="flex flex-col gap-2" noValidate>
-          <label htmlFor="ws-url" className="text-xs font-medium text-muted">
+          <label htmlFor="ws-url" className="text-[13px] font-medium text-muted">
             WebSocket URL
           </label>
           <input
@@ -60,12 +61,12 @@ function ConnectionPill() {
             aria-invalid={error !== null}
             className="rounded-md border border-line bg-terminal px-2 py-1.5 font-mono text-xs"
           />
-          {error && <p className="text-xs text-warning">{error}</p>}
+          {error && <p className="text-[13px] text-warning">{error}</p>}
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted">Live connection is not wired yet.</p>
             <button
               type="submit"
-              className="rounded-md border border-line-hover px-3 py-1.5 text-xs font-medium hover:border-muted"
+              className="rounded-md border border-line-hover px-3 py-1.5 text-[13px] font-medium hover:border-muted"
             >
               Save
             </button>
@@ -80,13 +81,10 @@ export function TopBar() {
   const { state, dispatch } = useLab();
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-4">
+    <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-4">
       <div className="flex items-center gap-2">
         <Cpu className="size-5 text-copper" aria-hidden />
         <h1 className="text-[15px] font-semibold tracking-tight">PinBreach</h1>
-        <span className="rounded-md border border-line px-1.5 font-mono text-[11px] text-muted">
-          v0.1
-        </span>
       </div>
 
       <nav aria-label="Scenarios" className="flex h-full min-w-0 items-stretch gap-1">
@@ -101,15 +99,23 @@ export function TopBar() {
               onClick={() => {
                 if (!active) dispatch({ type: "LOAD_SCENARIO", id: scenario.id });
               }}
-              className={`flex items-center gap-1.5 border-b-2 px-2.5 text-[13px] whitespace-nowrap ${
+              className={`flex items-center gap-2 border-b-2 px-2.5 text-[13px] whitespace-nowrap ${
                 active ? "border-copper text-fg" : "border-transparent text-muted hover:text-fg"
               }`}
             >
-              <span className="font-mono tabular-nums">{scenario.index}</span>
-              <span aria-hidden>·</span>
+              <span
+                className={`grid size-[18px] place-items-center rounded-full border text-xs tabular-nums ${
+                  completed ? "border-hardened text-hardened" : "border-line-hover"
+                }`}
+              >
+                {completed ? (
+                  <Check className="size-3" aria-label="Completed" />
+                ) : (
+                  Number(scenario.index)
+                )}
+              </span>
               <span className="xl:hidden">{scenario.shortTitle}</span>
               <span className="hidden xl:inline">{scenario.title}</span>
-              {completed && <Check className="size-3.5 text-hardened" aria-label="Completed" />}
             </button>
           );
         })}
@@ -128,21 +134,13 @@ export function TopBar() {
               type="button"
               aria-pressed={state.mode === mode.id}
               onClick={() => dispatch({ type: "SET_MODE", mode: mode.id })}
-              className="rounded px-2.5 text-xs font-medium whitespace-nowrap text-muted hover:text-fg aria-pressed:bg-elevated aria-pressed:text-fg"
+              className="rounded px-2.5 text-[13px] font-medium whitespace-nowrap text-muted hover:text-fg aria-pressed:bg-elevated aria-pressed:text-fg"
             >
               {mode.label}
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "LOAD_SCENARIO", id: state.activeScenarioId })}
-          aria-label="Reset scenario"
-          title="Reset scenario"
-          className="grid size-9 place-items-center rounded-md border border-line-hover text-muted hover:border-muted hover:text-fg"
-        >
-          <RotateCcw className="size-4" aria-hidden />
-        </button>
+        <ThemeToggle />
       </div>
     </header>
   );

@@ -10,6 +10,7 @@
   --color-canvas: #0a0b0a;
   --color-panel: #121512;
   --color-elevated: #181d18;
+  --color-segment: #354035;
   --color-terminal: #060806;
   --color-line: #242b24;
   --color-line-hover: #354035;
@@ -26,11 +27,32 @@
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {
   :root {
     color-scheme: dark;
+  }
+
+  /* Light theme: same token names, so components need no theme-specific classes. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --color-canvas: #f5f5f3;
+    --color-panel: #ffffff;
+    --color-elevated: #ecedea;
+    --color-segment: #ffffff;
+    --color-terminal: #fafaf8;
+    --color-line: #dadcd7;
+    --color-line-hover: #b8bcb4;
+    --color-fg: #171a17;
+    --color-muted: #4f564f;
+    --color-subtle: #626a62;
+    --color-copper: #a8480f;
+    --color-gold: #756300;
+    --color-vulnerable: #b91c1c;
+    --color-hardened: #136c33;
+    --color-warning: #855800;
   }
 
   body {
@@ -48,10 +70,20 @@
     cursor: not-allowed;
   }
 
-  /* filter, not opacity: utilities such as hover:opacity-90 would override opacity. */
+  button,
+  summary {
+    transition:
+      color 120ms,
+      background-color 120ms,
+      border-color 120ms,
+      opacity 120ms,
+      scale 120ms;
+  }
+
+  /* The scale property composes with inline transforms such as wire label positions. */
   button:active:not(:disabled),
   summary:active {
-    filter: brightness(0.8);
+    scale: 0.98;
   }
 
   :focus-visible {
@@ -65,8 +97,30 @@
 }
 
 @layer components {
+  .panel-enter {
+    animation: panel-enter 180ms var(--ease-standard);
+  }
+
+  @keyframes panel-enter {
+    from {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel-enter {
+      animation: none;
+    }
+
+    button,
+    summary {
+      transition: none;
+    }
+  }
+
   .react-flow {
-    color-scheme: dark;
+    color-scheme: inherit;
     --xy-background-color: var(--color-canvas);
     --xy-attribution-background-color: transparent;
   }
@@ -75,11 +129,9 @@
     color: var(--color-muted);
   }
 
+  /* Wires are fixed, so their anchor points are not shown. */
   .react-flow__handle {
-    width: 7px;
-    height: 7px;
-    background: var(--color-panel);
-    border: 1px solid var(--color-line-hover);
+    opacity: 0;
     cursor: default;
   }
 }

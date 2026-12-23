@@ -12,7 +12,7 @@ import {
   type NodeChangeset,
   type NodeTypes,
 } from "@xyflow/react";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Maximize, Minus, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLab } from "@/context/LabContext";
 import type { ElementRef, HardwareNodeType, SignalEdgeType } from "@/lib/types";
@@ -22,49 +22,76 @@ import { SignalEdge } from "./SignalEdge";
 // Module scope keeps these referentially stable across renders.
 const nodeTypes: NodeTypes = { hardwareNode: HardwareNode };
 const edgeTypes: EdgeTypes = { signalEdge: SignalEdge };
-const fitViewOptions = { padding: "8%", maxZoom: 1.25 } as const;
+const fitViewOptions = { padding: "8%", maxZoom: 1.5 } as const;
 
-const LEGEND = [
-  { label: "Vulnerable", color: "bg-vulnerable" },
-  { label: "Hardened", color: "bg-hardened" },
-  { label: "Inspecting", color: "bg-warning" },
-  { label: "Selected", color: "bg-copper" },
-  { label: "Traffic", color: "bg-gold" },
-];
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motion = (ms: number) => (reducedMotion() ? 0 : ms);
+
+const RESET_POPOVER = "reset-confirm";
 
 function CanvasControls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const { state, scenario, dispatch } = useLab();
+  const edited = state.patchCode !== scenario.defaultPatchCode;
+  const reset = () => dispatch({ type: "LOAD_SCENARIO", id: state.activeScenarioId });
+
   const controls = [
-    { label: "Zoom in", icon: Plus, run: () => zoomIn() },
-    { label: "Zoom out", icon: Minus, run: () => zoomOut() },
-    { label: "Fit view", icon: Maximize, run: () => fitView(fitViewOptions) },
+    { label: "Zoom in", icon: Plus, run: () => zoomIn({ duration: motion(200) }) },
+    { label: "Zoom out", icon: Minus, run: () => zoomOut({ duration: motion(200) }) },
+    {
+      label: "Fit view",
+      icon: Maximize,
+      run: () => fitView({ ...fitViewOptions, duration: motion(300) }),
+    },
+    {
+      label: "Reset scenario",
+      icon: RotateCcw,
+      // Ask first only when there is code to lose.
+      run: () =>
+        edited ? document.getElementById(RESET_POPOVER)?.showPopover() : reset(),
+    },
   ];
 
   return (
     <Panel position="bottom-left">
-      <div className="flex items-center gap-2 rounded-md border border-line bg-panel px-1.5 py-1">
-        <div className="flex gap-2">
-          {controls.map(({ label, icon: Icon, run }) => (
-            <button
-              key={label}
-              type="button"
-              onClick={run}
-              aria-label={label}
-              title={label}
-              className="grid size-8 place-items-center rounded text-muted hover:bg-elevated hover:text-fg"
-            >
-              <Icon className="size-3.5" aria-hidden />
-            </button>
-          ))}
+      <div className="flex gap-2 rounded-lg border border-line bg-panel p-1">
+        {controls.map(({ label, icon: Icon, run }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={run}
+            aria-label={label}
+            title={label}
+            className="grid size-8 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
+          >
+            <Icon className="size-4" aria-hidden />
+          </button>
+        ))}
+      </div>
+      <div
+        id={RESET_POPOVER}
+        popover="auto"
+        className="fixed inset-auto bottom-24 left-3 m-0 w-64 rounded-lg border border-line-hover bg-elevated p-3 text-fg"
+      >
+        <p className="text-[13px] font-semibold">Reset this scenario?</p>
+        <p className="mt-1 text-[13px] text-muted">Your code changes will be lost.</p>
+        <div className="mt-3 flex justify-end gap-2">
+          <button
+            type="button"
+            popoverTarget={RESET_POPOVER}
+            popoverTargetAction="hide"
+            className="rounded-md px-3 py-1.5 text-[13px] font-medium text-muted hover:text-fg"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={reset}
+            className="rounded-md border border-line-hover px-3 py-1.5 text-[13px] font-semibold hover:border-muted"
+          >
+            Reset
+          </button>
         </div>
-        <ul aria-label="Legend" className="flex gap-3 border-l border-line px-2 text-[11px] text-muted">
-          {LEGEND.map((item) => (
-            <li key={item.label} className="flex items-center gap-1.5">
-              <span className={`size-2 rounded-full ${item.color}`} />
-              {item.label}
-            </li>
-          ))}
-        </ul>
       </div>
     </Panel>
   );
@@ -77,7 +104,12 @@ function useRefitOnResize() {
 
   useEffect(() => {
     if (!ref.current) return;
-    const observer = new ResizeObserver(() => void fitView(fitViewOptions));
+    // The observer reports once on observe; the mount fit should not animate.
+    let initial = true;
+    const observer = new ResizeObserver(() => {
+      void fitView({ ...fitViewOptions, duration: initial ? 0 : motion(300) });
+      initial = false;
+    });
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, [fitView]);

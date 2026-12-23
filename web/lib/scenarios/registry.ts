@@ -1,7 +1,6 @@
 import type {
   DeviceKind,
   HardwareNodeType,
-  PacketFrame,
   ScenarioDefinition,
   ScenarioId,
   SignalEdgeType,
@@ -32,17 +31,6 @@ function edge(
   return { id, type: "signalEdge", source, target, data, ...handles };
 }
 
-function bootFrame(message: string): PacketFrame {
-  return {
-    timestamp: "1970-01-01T00:00:00.000Z",
-    direction: "SYS",
-    hex: "--",
-    ascii: message,
-    raw: message,
-    severity: "info",
-  };
-}
-
 const uartDetails = [
   { label: "Transport", value: "USB serial" },
   { label: "Baud", value: "115200 8N1" },
@@ -70,7 +58,7 @@ const uartSnooping: ScenarioDefinition = {
         { label: "Firmware", value: "scenario1_serial.ino" },
       ],
     }),
-    node("pi", "raspberry-pi", { x: 460, y: 0 }, {
+    node("pi", "raspberry-pi", { x: 420, y: 0 }, {
       role: "Serial monitor host",
       status: "inspecting",
       interfaces: ["USB · /dev/ttyACM0"],
@@ -83,6 +71,7 @@ const uartSnooping: ScenarioDefinition = {
   edges: [
     edge("uart-link", "uno", "pi", {
       protocol: "UART / Serial (TX/RX)",
+      shortLabel: "UART",
       status: "vulnerable",
       active: true,
       details: uartDetails,
@@ -114,6 +103,7 @@ void loop() {
       "An Arduino Uno runs a door keypad and reports to a Raspberry Pi over a serial link. A developer left debug output enabled in the firmware.",
     attackObjective: "Capture the serial traffic and recover the administrator PIN.",
     defenseObjective: "Change the firmware so no secret is ever written to the serial port.",
+    start: { nodeId: "uno", label: "Inspect the Arduino" },
     hints: [
       "Anything printed with Serial can be read by whoever is on the wire.",
       "Read what the board says immediately after it resets.",
@@ -121,7 +111,7 @@ void loop() {
     ],
   },
   actions: [{ id: "sniff", label: "Attach Logic Sniffer" }],
-  initialLogs: [bootFrame("Serial link ready")],
+  initialLogs: [],
 };
 
 const sshCredentials: ScenarioDefinition = {
@@ -136,7 +126,7 @@ const sshCredentials: ScenarioDefinition = {
       interfaces: ["LAN · DHCP"],
       details: [{ label: "Subnet", value: "192.168.1.0/24" }],
     }),
-    node("pi", "raspberry-pi", { x: 460, y: 0 }, {
+    node("pi", "raspberry-pi", { x: 420, y: 0 }, {
       role: "IoT hub with remote login",
       status: "vulnerable",
       interfaces: ["ETH0 · Port 22"],
@@ -149,6 +139,7 @@ const sshCredentials: ScenarioDefinition = {
   edges: [
     edge("lan-link", "router", "pi", {
       protocol: "LAN / Port 22",
+      shortLabel: "SSH",
       status: "vulnerable",
       active: true,
       details: sshDetails,
@@ -168,6 +159,7 @@ MaxAuthTries 20
       "A Raspberry Pi hub on the workshop network accepts SSH logins and still uses credentials that shipped with its setup script.",
     attackObjective: "Find the open service and log in with the hardcoded credentials.",
     defenseObjective: "Harden sshd so password guessing and root login no longer work.",
+    start: { nodeId: "pi", label: "Inspect the Raspberry Pi" },
     hints: [
       "A port scan shows which services answer.",
       "Keys beat passwords. Enable one before you disable the other.",
@@ -175,7 +167,7 @@ MaxAuthTries 20
     ],
   },
   actions: [{ id: "port-scan", label: "Run Port Scan" }],
-  initialLogs: [bootFrame("LAN link ready")],
+  initialLogs: [],
 };
 
 const lockReplay: ScenarioDefinition = {
@@ -190,13 +182,13 @@ const lockReplay: ScenarioDefinition = {
       interfaces: ["LAN · TCP 8080"],
       details: [{ label: "Encryption", value: "None" }],
     }),
-    node("pi", "raspberry-pi", { x: 460, y: 0 }, {
+    node("pi", "raspberry-pi", { x: 420, y: 0 }, {
       role: "Lock gateway",
       status: "inspecting",
       interfaces: ["ETH0 · TCP 8080", "USB · 115200"],
       details: [{ label: "Forwards", value: "Network to serial" }],
     }),
-    node("uno", "arduino", { x: 460, y: 320 }, {
+    node("uno", "arduino", { x: 420, y: 300 }, {
       role: "Smart lock actuator",
       status: "vulnerable",
       interfaces: ["TX/RX · 115200", "LED_BUILTIN"],
@@ -209,6 +201,7 @@ const lockReplay: ScenarioDefinition = {
   edges: [
     edge("lan-link", "router", "pi", {
       protocol: "LAN / TCP 8080",
+      shortLabel: "TCP",
       status: "vulnerable",
       active: true,
       details: [{ label: "Transport", value: "Plaintext TCP" }],
@@ -217,7 +210,7 @@ const lockReplay: ScenarioDefinition = {
       "uart-link",
       "pi",
       "uno",
-      { protocol: "UART / Serial (TX/RX)", status: "vulnerable", active: false, details: uartDetails },
+      { protocol: "UART / Serial (TX/RX)", shortLabel: "UART", status: "vulnerable", active: false, details: uartDetails },
       { sourceHandle: "bottom", targetHandle: "top" },
     ),
   ],
@@ -247,6 +240,7 @@ void loop() {
       "A smart lock opens when it receives an unlock frame from its gateway. The frame is identical every time.",
     attackObjective: "Capture one legitimate unlock frame and send it again to open the lock.",
     defenseObjective: "Make every unlock frame single-use so a recording is worthless.",
+    start: { nodeId: "uno", label: "Inspect the smart lock" },
     hints: [
       "You do not need to understand a message to replay it.",
       "The lock needs something that changes: a counter or a challenge.",
@@ -254,7 +248,7 @@ void loop() {
     ],
   },
   actions: [{ id: "sniff", label: "Attach Logic Sniffer" }],
-  initialLogs: [bootFrame("Lock gateway ready")],
+  initialLogs: [],
 };
 
 export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {

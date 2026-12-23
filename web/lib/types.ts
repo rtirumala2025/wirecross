@@ -24,6 +24,8 @@ export type HardwareNodeData = {
 
 export type SignalEdgeData = {
   protocol: string;
+  /** Name shown on the wire itself. */
+  shortLabel: string;
   status: SecurityStatus;
   /** Drives the travelling packet dot. */
   active: boolean;
@@ -66,6 +68,8 @@ export interface MissionBrief {
   attackObjective: string;
   defenseObjective: string;
   hints: string[];
+  /** The first thing to inspect. */
+  start: { nodeId: string; label: string };
 }
 
 export interface PatchFeedback {

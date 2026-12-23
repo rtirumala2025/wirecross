@@ -2,7 +2,7 @@
 
 import { Cable, MousePointerClick } from "lucide-react";
 import { DEVICE_ICONS } from "@/components/canvas/HardwareNode";
-import { STATUS_STYLES } from "@/components/canvas/status";
+import { StatusBadge } from "@/components/canvas/StatusBadge";
 import { useLab } from "@/context/LabContext";
 import type { DetailRow, FrameSeverity, SecurityStatus } from "@/lib/types";
 
@@ -13,10 +13,7 @@ const SEVERITY: Record<FrameSeverity, { text: string; tag?: string }> = {
   secure: { text: "text-hardened", tag: "SECURE" },
 };
 
-const LOG_GRID = "grid grid-cols-[6.25rem_2rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 px-2";
-
-const BUTTON =
-  "rounded-md border border-line-hover px-2.5 py-1.5 text-xs font-medium enabled:hover:border-muted disabled:border-dashed disabled:text-muted";
+const LOG_GRID = "grid grid-cols-[5.75rem_2rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 px-3";
 
 interface Selection {
   icon: typeof Cable;
@@ -61,31 +58,29 @@ function SelectionSummary() {
 
   if (!selection) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-line px-4 py-6 text-center">
+      <div className="flex flex-col items-center gap-2 rounded-lg bg-elevated px-4 py-6 text-center">
         <MousePointerClick className="size-5 text-muted" aria-hidden />
-        <p className="text-[13px] text-muted">Click a hardware node or signal wire to inspect it.</p>
+        <p className="text-[13px] text-muted">Click a device or wire to inspect it.</p>
       </div>
     );
   }
 
   const { icon: Icon, title, subtitle, status, details } = selection;
   return (
-    <section aria-label="Selection details" className="rounded-md border border-line p-3">
-      <div className="flex items-start gap-2">
-        <Icon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+    <section aria-label="Selection details" className="rounded-lg border border-line p-4">
+      <div className="flex items-start gap-3">
+        <Icon className="mt-0.5 size-5 shrink-0 text-muted" aria-hidden />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[13px] font-semibold">{title}</h2>
-          <p className="text-xs text-muted">{subtitle}</p>
+          <h2 className="text-[15px] font-semibold">{title}</h2>
+          <p className="text-[13px] text-muted">{subtitle}</p>
         </div>
-        <span className={`font-mono text-[11px] uppercase ${STATUS_STYLES[status].text}`}>
-          {STATUS_STYLES[status].label}
-        </span>
+        <StatusBadge status={status} />
       </div>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line pt-2 text-xs">
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line pt-3 text-[13px]">
         {details.map((row) => (
           <div key={row.label} className="contents">
             <dt className="text-muted">{row.label}</dt>
-            <dd className="font-mono break-words tabular-nums">{row.value}</dd>
+            <dd className="font-mono text-xs leading-5 break-words tabular-nums">{row.value}</dd>
           </div>
         ))}
       </dl>
@@ -96,64 +91,71 @@ function SelectionSummary() {
 export function InspectorTab() {
   const { state, scenario, isOffline, dispatch, runScenarioAction } = useLab();
   const logs = isOffline ? [] : state.snifferLogs;
-  const hasPendingAction = scenario.actions.some((action) => !action.run);
 
   return (
-    <div className="flex h-full flex-col gap-3 p-3">
-      <SelectionSummary />
-
-      <div role="toolbar" aria-label="Scenario actions" className="flex flex-wrap gap-2">
-        {scenario.actions.map(({ id, label, run }) => (
+    <div className="flex h-full flex-col gap-3 px-3 pb-3">
+      {scenario.actions.map(({ id, label, run }) => (
+        <div key={id} className="shrink-0">
           <button
-            key={id}
             type="button"
             disabled={!run}
-            aria-describedby={run ? undefined : "pending-actions"}
+            aria-describedby={run ? undefined : `${id}-pending`}
             onClick={() => runScenarioAction(id)}
-            className={BUTTON}
+            className="h-9 w-full rounded-lg bg-copper text-[13px] font-semibold text-canvas enabled:hover:opacity-90 disabled:bg-elevated disabled:text-muted"
           >
             {label}
           </button>
-        ))}
-        <button
-          type="button"
-          disabled={logs.length === 0}
-          onClick={() => dispatch({ type: "CLEAR_LOGS" })}
-          className={`${BUTTON} ml-auto`}
-        >
-          Clear Log
-        </button>
-      </div>
-      {hasPendingAction && (
-        <p id="pending-actions" className="-mt-1 text-xs text-muted">
-          Dashed actions are coming soon.
-        </p>
-      )}
-
-      <div className="flex min-h-48 flex-1 flex-col rounded-md border border-line bg-terminal font-mono text-[11px] tabular-nums">
-        <div aria-hidden className={`${LOG_GRID} border-b border-line py-1 text-muted`}>
-          <span>TIMESTAMP</span>
-          <span>DIR</span>
-          <span>HEX</span>
-          <span>ASCII</span>
+          {!run && (
+            <p id={`${id}-pending`} className="mt-1 text-center text-xs text-muted">
+              Arrives in a future update
+            </p>
+          )}
         </div>
-        <div role="log" aria-label="Serial and network log" className="min-h-0 flex-1 overflow-y-auto py-1">
+      ))}
+
+      <SelectionSummary />
+
+      <div className="flex min-h-48 flex-1 flex-col rounded-lg border border-line bg-terminal">
+        <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
+          <h2 className="text-[13px] font-semibold">Log</h2>
+          <button
+            type="button"
+            disabled={logs.length === 0}
+            onClick={() => dispatch({ type: "CLEAR_LOGS" })}
+            className="rounded px-1.5 py-1 text-[13px] font-medium text-muted enabled:hover:text-fg disabled:opacity-50"
+          >
+            Clear
+          </button>
+        </div>
+        <div
+          role="log"
+          aria-label="Serial and network log"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        >
           {logs.length === 0 ? (
-            <p className="px-2 text-muted">
-              {isOffline ? "No hardware connected." : "No frames captured."}
+            <p className="m-auto p-3 text-[13px] text-muted">
+              {isOffline ? "No hardware connected" : "Nothing captured yet"}
             </p>
           ) : (
-            logs.map((entry) => (
-              <div key={entry.id} className={`${LOG_GRID} py-0.5 ${SEVERITY[entry.severity].text}`}>
-                <span>{entry.timestamp.slice(11, 23)}</span>
-                <span>{entry.direction}</span>
-                <span className="break-words">{entry.hex}</span>
-                <span className="break-words whitespace-pre-wrap">
-                  {SEVERITY[entry.severity].tag && `[${SEVERITY[entry.severity].tag}] `}
-                  {entry.ascii}
-                </span>
+            <div className="py-1 font-mono text-xs tabular-nums">
+              <div aria-hidden className={`${LOG_GRID} py-1 text-muted`}>
+                <span>TIME</span>
+                <span>DIR</span>
+                <span>HEX</span>
+                <span>ASCII</span>
               </div>
-            ))
+              {logs.map((entry) => (
+                <div key={entry.id} className={`${LOG_GRID} py-0.5 ${SEVERITY[entry.severity].text}`}>
+                  <span>{entry.timestamp.slice(11, 23)}</span>
+                  <span>{entry.direction}</span>
+                  <span className="break-words">{entry.hex}</span>
+                  <span className="break-words whitespace-pre-wrap">
+                    {SEVERITY[entry.severity].tag && `[${SEVERITY[entry.severity].tag}] `}
+                    {entry.ascii}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>

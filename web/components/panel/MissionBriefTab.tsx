@@ -1,47 +1,55 @@
 "use client";
 
-import { ChevronRight, MousePointerClick } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useLab } from "@/context/LabContext";
 
 export function MissionBriefTab() {
-  const { scenario } = useLab();
-  const { systemContext, attackObjective, defenseObjective, hints } = scenario.brief;
-  const cards = [
-    { title: "System Context", body: systemContext },
-    { title: "Attack Objective", body: attackObjective },
-    { title: "Defense Objective", body: defenseObjective },
+  const { scenario, dispatch } = useLab();
+  const { systemContext, attackObjective, defenseObjective, hints, start } = scenario.brief;
+  const sections = [
+    { title: "System context", body: systemContext },
+    { title: "Attack objective", body: attackObjective },
+    { title: "Defense objective", body: defenseObjective },
   ];
 
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <p className="flex items-center gap-2 rounded-md border border-line bg-elevated px-3 py-2 text-[13px]">
-        <MousePointerClick className="size-4 shrink-0 text-muted" aria-hidden />
-        Start by clicking a device or wire on the diagram to inspect it.
-      </p>
-      {cards.map((card) => (
-        <section key={card.title} className="rounded-md border border-line p-3">
-          <h2 className="text-xs font-semibold text-muted uppercase">{card.title}</h2>
-          <p className="mt-1.5 text-[13px] leading-5">{card.body}</p>
+    <article className="flex flex-col gap-6 px-5 pt-2 pb-5">
+      <div className="flex flex-col gap-4">
+        <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">{scenario.title}</h2>
+        <button
+          type="button"
+          onClick={() =>
+            dispatch({ type: "SELECT", element: { kind: "node", id: start.nodeId } })
+          }
+          className="h-9 w-full rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:opacity-90"
+        >
+          {start.label}
+        </button>
+      </div>
+
+      {sections.map((section) => (
+        <section key={section.title}>
+          <h3 className="text-[13px] font-semibold text-muted">{section.title}</h3>
+          <p className="mt-1 text-[15px] leading-[22px]">{section.body}</p>
         </section>
       ))}
-      <details className="group rounded-md border border-line">
-        <summary className="flex list-none items-center gap-1.5 p-3 text-xs font-semibold text-muted uppercase [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-3.5 group-open:rotate-90" aria-hidden />
+
+      <details className="group">
+        <summary className="flex list-none items-center gap-1.5 text-[13px] font-semibold text-muted [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 group-open:rotate-90" aria-hidden />
           Hints ({hints.length})
         </summary>
-        <ol className="border-t border-line">
+        <ol className="mt-2 border-t border-line">
           {hints.map((hint, index) => (
-            <li key={hint} className="border-b border-line last:border-b-0">
+            <li key={hint} className="border-b border-line">
               <details>
-                <summary className="px-3 py-2 text-xs tabular-nums hover:bg-elevated">
-                  Hint {index + 1}
-                </summary>
-                <p className="px-3 pb-2 text-[13px] leading-5 text-muted">{hint}</p>
+                <summary className="py-2 text-[13px] tabular-nums">Hint {index + 1}</summary>
+                <p className="pb-3 text-[15px] leading-[22px] text-muted">{hint}</p>
               </details>
             </li>
           ))}
         </ol>
       </details>
-    </div>
+    </article>
   );
 }

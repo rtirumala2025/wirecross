@@ -39,13 +39,14 @@ Rules:
 
 ## Copper PCB Design System
 
-A precision oscilloscope/PCB workstation: matte dark surfaces, hairline 1px borders, `rounded-md` (6px) panels, `rounded-lg` (8px) hardware nodes.
+A precision oscilloscope/PCB workstation: matte dark surfaces, hairline 1px borders, calm and spacious. Radii: 6px (`rounded-md`) small controls, 8px (`rounded-lg`) panels and primary buttons, 12px (`rounded-xl`) hardware nodes.
 
 | Token (Tailwind) | Hex | Use |
 | --- | --- | --- |
 | `canvas` | `#0A0B0A` | Canvas and status bar |
 | `panel` | `#121512` | Panels, nodes, top bar |
-| `elevated` | `#181D18` | Elevated surfaces |
+| `elevated` | `#181D18` | Elevated surfaces, segmented control track |
+| `segment` | `#354035` | Selected segment (`#FFFFFF` in light) |
 | `terminal` | `#060806` | Code and terminal surfaces |
 | `line` | `#242B24` | Hairline borders, canvas dot grid |
 | `line-hover` | `#354035` | Border hover |
@@ -58,18 +59,29 @@ A precision oscilloscope/PCB workstation: matte dark surfaces, hairline 1px bord
 | `hardened` | `#22C55E` | Hardened / secure |
 | `warning` | `#F59E0B` | Warning / inspecting |
 
+**Light theme** (toggled with `data-theme="light"` on `<html>`, saved in `localStorage`; dark is the default). Override the same token names in `web/app/globals.css`; never add theme-specific classes to components.
+
+`canvas #F5F5F3`, `panel #FFFFFF`, `elevated #ECEDEA`, `terminal #FAFAF8`, `line #DADCD7`, `line-hover #B8BCB4`, `fg #171A17`, `muted #4F564F`, `subtle #626A62`, `copper #A8480F`, `gold #756300`, `vulnerable #B91C1C`, `hardened #136C33`, `warning #855800`.
+
 **Color usage contract**
 
-- Copper is brand UI only: active tab underlines, the primary CTA, selected node/wire rings.
+- Copper is brand UI only: the active scenario underline, primary CTAs, selected node/wire rings.
 - Red and green are live security state only (vulnerable vs. hardened, including completion marks).
 - The default Tailwind palette is removed (`--color-*: initial`). Add colors only as tokens in `web/app/globals.css`.
 
 **Typography**
 
-- `Inter` (`font-sans`) for UI labels and headings.
-- `JetBrains Mono` (`font-mono`) for hex dumps, packet frames, pin labels, the code editor and status badges.
+- `Inter` (`font-sans`) for UI labels, headings, reading text and status badges (sentence case, 12px medium).
+- `JetBrains Mono` (`font-mono`) only for technical data: code, hex, packet frames, pin/interface labels, file names, timestamps.
+- Size floor 12px. Controls 13px, reading text 15px/22px, panel titles 22px semibold.
 - `tabular-nums` on all timestamps, hex bytes and counters.
 - Both load through `next/font/google` in `web/app/layout.tsx`.
+
+**Components**
+
+- Side panel tabs are a segmented control ordered Brief, Inspect, Patch.
+- Status always pairs color with an icon shape (`components/canvas/status.ts`) and a word; wire pills carry the word for screen readers.
+- Motion: hover 120ms, selection 200ms, panel entry 180ms, canvas fit 300ms, `ease-standard`; press scales to 0.98. Honour `prefers-reduced-motion`.
 
 **Banned:** neon cyan/blue cyberpunk styling, heavy drop shadows, glow or blur effects, glassmorphism, decorative gradients.
 
