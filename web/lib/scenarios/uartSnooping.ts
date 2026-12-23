@@ -1,29 +1,13 @@
-import { createFrame } from "@/lib/frames";
 import type {
-  FrameDirection,
-  FrameSeverity,
   PatchResult,
   ScenarioApi,
   ScenarioContext,
   ScenarioDefinition,
 } from "@/lib/types";
+import { stream, type Line } from "./stream";
 
 export const ADMIN_PIN = "4829";
 const WRONG_GUESS = "1234";
-const LINE_DELAY_MS = 350;
-
-type Line = [FrameDirection, string, FrameSeverity?];
-
-/** Writes lines to the log one at a time, like a live serial capture. */
-function stream(api: ScenarioApi, lines: Line[]) {
-  lines.forEach(([direction, ascii, severity], index) => {
-    api.schedule(
-      () => api.appendLog(createFrame(direction, ascii, severity)),
-      index * LINE_DELAY_MS,
-    );
-  });
-}
-
 const bootLines = (isPatched: boolean): Line[] => [
   isPatched
     ? ["TX", "[BOOT] keypad ready", "secure"]

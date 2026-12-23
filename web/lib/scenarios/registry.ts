@@ -5,6 +5,7 @@ import type {
   ScenarioId,
   SignalEdgeType,
 } from "@/lib/types";
+import { sshCredentialsBehaviour } from "./sshCredentials";
 import { ADMIN_PIN, uartSnoopingBehaviour } from "./uartSnooping";
 
 const DEVICES: Record<DeviceKind, string> = {
@@ -148,26 +149,28 @@ const sshCredentials: ScenarioDefinition = {
   ],
   targetFile: "/etc/ssh/sshd_config",
   defaultPatchCode: `# Scenario 02: remote login is wide open.
+# The setup script's default account, pi:raspberry, is still active.
 Port 22
 PermitRootLogin yes
 PasswordAuthentication yes
 PermitEmptyPasswords no
-PubkeyAuthentication no
 MaxAuthTries 20
 `,
   brief: {
     systemContext:
       "A Raspberry Pi hub on the workshop network accepts SSH logins and still uses credentials that shipped with its setup script.",
-    attackObjective: "Find the open service and log in with the hardcoded credentials.",
-    defenseObjective: "Harden sshd so password guessing and root login no longer work.",
+    attackObjective:
+      "Scan for the open service, log in with the default credentials and submit the flag you find.",
+    defenseObjective:
+      "Edit sshd_config so password logins and root password logins are refused, then deploy.",
     start: { nodeId: "pi", label: "Inspect the Raspberry Pi" },
     hints: [
-      "A port scan shows which services answer.",
-      "Keys beat passwords. Enable one before you disable the other.",
-      "Root should never be able to log in directly.",
+      "Start on the Inspect tab: run a port scan to see which service answers and how it lets you in.",
+      "Test the default credentials, then copy the FLAG{...} line from the log into the answer box.",
+      "On the Patch tab, set PasswordAuthentication and PermitRootLogin to no, then run both actions again.",
     ],
   },
-  actions: [{ id: "port-scan", label: "Run Port Scan" }],
+  ...sshCredentialsBehaviour,
   initialLogs: [],
 };
 

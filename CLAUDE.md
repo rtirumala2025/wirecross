@@ -27,6 +27,7 @@ Simulation Mode must keep working with no network and no environment variables.
 - `lib/storage.ts` — SSR-safe `localStorage` access.
 - `lib/frames.ts` — builds every `PacketFrame`. Call it from handlers and timers only.
 - `lib/scenarios/<name>.ts` — one scenario's behaviour, imported by the registry.
+- `lib/scenarios/stream.ts` — timed, cancellable log output shared by scenario modules.
 - `context/LabContext.tsx` — single source of truth (Context + `useReducer`).
 - `components/` — presentational only. No scenario-specific branching.
 
