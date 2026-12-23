@@ -49,8 +49,8 @@ A precision oscilloscope/PCB workstation: matte dark surfaces, hairline 1px bord
 
 | Token (Tailwind) | Hex | Use |
 | --- | --- | --- |
-| `canvas` | `#0A0B0A` | Canvas and status bar |
-| `panel` | `#121512` | Panels, nodes, top bar |
+| `canvas` | `#0A0B0A` | Canvas |
+| `panel` | `#121512` | Panels, nodes, top bar, status bar |
 | `elevated` | `#181D18` | Elevated surfaces, segmented control track |
 | `segment` | `#354035` | Selected segment (`#FFFFFF` in light) |
 | `terminal` | `#060806` | Code and terminal surfaces |
