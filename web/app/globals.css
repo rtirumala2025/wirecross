@@ -72,7 +72,7 @@
   }
 
   .react-flow__attribution a {
-    color: var(--color-subtle);
+    color: var(--color-muted);
   }
 
   .react-flow__handle {

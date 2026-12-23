@@ -53,11 +53,14 @@ function SignalWire({
             // Selecting a node lifts its wires to z-index 1000; stay above them.
             zIndex: 1001,
           }}
-          className={`nodrag nopan pointer-events-auto absolute rounded-md border bg-panel px-2 py-0.5 font-mono text-[10px] whitespace-nowrap ${
+          className={`nodrag nopan pointer-events-auto absolute flex flex-col items-center rounded-md border bg-panel px-2 py-0.5 font-mono text-[11px] leading-4 whitespace-nowrap ${
             selected ? "border-copper text-copper" : "border-line text-muted hover:border-line-hover"
           }`}
         >
-          {data.protocol}
+          <span>{data.protocol}</span>
+          <span className={`uppercase ${STATUS_STYLES[data.status].text}`}>
+            {STATUS_STYLES[data.status].label}
+          </span>
         </button>
       </EdgeLabelRenderer>
     </>

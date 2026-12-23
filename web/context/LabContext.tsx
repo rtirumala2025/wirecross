@@ -136,6 +136,8 @@ interface LabContextValue {
   dispatch: Dispatch<LabAction>;
   scenario: ScenarioDefinition;
   isHardened: boolean;
+  /** Live Hardware mode with no bridge: nothing simulated may be shown as traffic. */
+  isOffline: boolean;
   runScenarioAction: (actionId: string) => void;
   deployPatch: () => void;
 }
@@ -166,6 +168,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
       state,
       dispatch,
       scenario,
+      isOffline: state.mode === "hardware" && state.wsStatus === "disconnected",
       isHardened: [...state.nodes, ...state.edges].every(
         (element) => element.data?.status !== "vulnerable",
       ),

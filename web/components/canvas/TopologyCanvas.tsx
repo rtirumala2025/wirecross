@@ -43,7 +43,7 @@ function CanvasControls() {
   return (
     <Panel position="bottom-left">
       <div className="flex items-center gap-2 rounded-md border border-line bg-panel px-1.5 py-1">
-        <div className="flex">
+        <div className="flex gap-2">
           {controls.map(({ label, icon: Icon, run }) => (
             <button
               key={label}
@@ -51,7 +51,7 @@ function CanvasControls() {
               onClick={run}
               aria-label={label}
               title={label}
-              className="grid size-7 place-items-center rounded text-muted hover:bg-elevated hover:text-fg"
+              className="grid size-8 place-items-center rounded text-muted hover:bg-elevated hover:text-fg"
             >
               <Icon className="size-3.5" aria-hidden />
             </button>
@@ -86,7 +86,7 @@ function useRefitOnResize() {
 }
 
 function Flow() {
-  const { state, dispatch } = useLab();
+  const { state, isOffline, dispatch } = useLab();
   const containerRef = useRefitOnResize();
   const { selectedElement } = state;
 
@@ -103,9 +103,10 @@ function Flow() {
     () =>
       state.edges.map((edge) => ({
         ...edge,
+        data: edge.data && { ...edge.data, active: edge.data.active && !isOffline },
         selected: selectedElement?.kind === "edge" && selectedElement.id === edge.id,
       })),
-    [state.edges, selectedElement],
+    [state.edges, selectedElement, isOffline],
   );
 
   const select = useCallback(

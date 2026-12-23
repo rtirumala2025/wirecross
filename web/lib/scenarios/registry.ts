@@ -27,8 +27,9 @@ function edge(
   source: string,
   target: string,
   data: SignalEdgeType["data"],
+  handles: Pick<SignalEdgeType, "sourceHandle" | "targetHandle"> = {},
 ): SignalEdgeType {
-  return { id, type: "signalEdge", source, target, data };
+  return { id, type: "signalEdge", source, target, data, ...handles };
 }
 
 function bootFrame(message: string): PacketFrame {
@@ -69,7 +70,7 @@ const uartSnooping: ScenarioDefinition = {
         { label: "Firmware", value: "scenario1_serial.ino" },
       ],
     }),
-    node("pi", "raspberry-pi", { x: 500, y: 0 }, {
+    node("pi", "raspberry-pi", { x: 460, y: 0 }, {
       role: "Serial monitor host",
       status: "inspecting",
       interfaces: ["USB · /dev/ttyACM0"],
@@ -135,7 +136,7 @@ const sshCredentials: ScenarioDefinition = {
       interfaces: ["LAN · DHCP"],
       details: [{ label: "Subnet", value: "192.168.1.0/24" }],
     }),
-    node("pi", "raspberry-pi", { x: 500, y: 0 }, {
+    node("pi", "raspberry-pi", { x: 460, y: 0 }, {
       role: "IoT hub with remote login",
       status: "vulnerable",
       interfaces: ["ETH0 · Port 22"],
@@ -183,7 +184,7 @@ const lockReplay: ScenarioDefinition = {
   title: "Smart Lock Replay",
   shortTitle: "Replay",
   nodes: [
-    node("router", "router", { x: 0, y: 80 }, {
+    node("router", "router", { x: 0, y: 0 }, {
       role: "Carries unlock requests",
       status: "inspecting",
       interfaces: ["LAN · TCP 8080"],
@@ -195,7 +196,7 @@ const lockReplay: ScenarioDefinition = {
       interfaces: ["ETH0 · TCP 8080", "USB · 115200"],
       details: [{ label: "Forwards", value: "Network to serial" }],
     }),
-    node("uno", "arduino", { x: 920, y: 80 }, {
+    node("uno", "arduino", { x: 460, y: 320 }, {
       role: "Smart lock actuator",
       status: "vulnerable",
       interfaces: ["TX/RX · 115200", "LED_BUILTIN"],
@@ -212,12 +213,13 @@ const lockReplay: ScenarioDefinition = {
       active: true,
       details: [{ label: "Transport", value: "Plaintext TCP" }],
     }),
-    edge("uart-link", "pi", "uno", {
-      protocol: "UART / Serial (TX/RX)",
-      status: "vulnerable",
-      active: false,
-      details: uartDetails,
-    }),
+    edge(
+      "uart-link",
+      "pi",
+      "uno",
+      { protocol: "UART / Serial (TX/RX)", status: "vulnerable", active: false, details: uartDetails },
+      { sourceHandle: "bottom", targetHandle: "top" },
+    ),
   ],
   targetFile: "scenario3_lock.ino",
   defaultPatchCode: `// Scenario 03: the same unlock frame works forever.

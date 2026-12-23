@@ -36,7 +36,7 @@ function ConnectionPill() {
       <button
         type="button"
         popoverTarget={POPOVER_ID}
-        className="flex h-8 items-center gap-2 rounded-md border border-line px-2.5 font-mono text-xs text-muted hover:border-line-hover"
+        className="flex h-8 items-center gap-2 rounded-md border border-line-hover px-2.5 font-mono text-xs text-muted hover:border-muted"
       >
         <span className={`size-2 rounded-full ${connected ? "bg-gold" : "bg-subtle"}`} />
         {connected ? "Connected" : "Disconnected"}
@@ -62,10 +62,10 @@ function ConnectionPill() {
           />
           {error && <p className="text-xs text-warning">{error}</p>}
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-subtle">Live connection is not wired yet.</p>
+            <p className="text-xs text-muted">Live connection is not wired yet.</p>
             <button
               type="submit"
-              className="rounded-md border border-line px-3 py-1 text-xs font-medium hover:border-line-hover"
+              className="rounded-md border border-line-hover px-3 py-1.5 text-xs font-medium hover:border-muted"
             >
               Save
             </button>
@@ -83,8 +83,8 @@ export function TopBar() {
     <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-4">
       <div className="flex items-center gap-2">
         <Cpu className="size-5 text-copper" aria-hidden />
-        <h1 className="text-sm font-semibold tracking-tight">PinBreach</h1>
-        <span className="rounded-md border border-line px-1.5 font-mono text-[10px] text-muted">
+        <h1 className="text-[15px] font-semibold tracking-tight">PinBreach</h1>
+        <span className="rounded-md border border-line px-1.5 font-mono text-[11px] text-muted">
           v0.1
         </span>
       </div>
@@ -120,7 +120,7 @@ export function TopBar() {
         <div
           role="group"
           aria-label="Engine mode"
-          className="flex h-8 rounded-md border border-line bg-canvas p-0.5"
+          className="flex h-9 rounded-md border border-line-hover bg-canvas p-0.5"
         >
           {MODES.map((mode) => (
             <button
@@ -139,7 +139,7 @@ export function TopBar() {
           onClick={() => dispatch({ type: "LOAD_SCENARIO", id: state.activeScenarioId })}
           aria-label="Reset scenario"
           title="Reset scenario"
-          className="grid size-8 place-items-center rounded-md border border-line text-muted hover:border-line-hover hover:text-fg"
+          className="grid size-9 place-items-center rounded-md border border-line-hover text-muted hover:border-muted hover:text-fg"
         >
           <RotateCcw className="size-4" aria-hidden />
         </button>
