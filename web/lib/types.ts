@@ -86,7 +86,7 @@ export interface PatchResult {
 export interface ScenarioContext {
   /** True once the board runs firmware or config that passed verification. */
   isPatched: boolean;
-  /** The code that passed, or null while the board is still unpatched. */
+  /** The code that passed, or null while unpatched. "" if restored from saved progress. */
   deployedCode: string | null;
   mode: LabMode;
 }
@@ -168,7 +168,7 @@ export interface LabState {
   /** Code left behind in scenarios that are not active. Lasts until reload. */
   patchDrafts: Partial<Record<ScenarioId, string>>;
   patchFeedback: PatchFeedback | null;
-  /** Code that passed verification, per scenario. Lasts until reset or reload. */
+  /** Code that passed verification, per scenario; "" for progress restored after a reload. */
   deployedCode: Partial<Record<ScenarioId, string>>;
   challengeFeedback: PatchFeedback | null;
   completedScenarios: ScenarioId[];

@@ -184,12 +184,19 @@ function reducer(state: LabState, action: LabAction): LabState {
       return state.completedScenarios.includes(action.id)
         ? state
         : { ...state, completedScenarios: [...state.completedScenarios, action.id] };
-    case "HYDRATE_COMPLETED":
+    case "HYDRATE_COMPLETED": {
+      // Restore the secured board. The learner's code is not saved, so it is recorded as "".
+      const deployedCode = { ...state.deployedCode };
+      for (const id of action.ids) deployedCode[id] ??= "";
+      const id = state.activeScenarioId;
       return {
         ...state,
+        ...boardState(state.nodes, state.edges, SCENARIOS[id], deployedCode[id] !== undefined),
+        deployedCode,
         completedScenarios: [...new Set([...state.completedScenarios, ...action.ids])],
         storageHydrated: true,
       };
+    }
   }
 }
 
