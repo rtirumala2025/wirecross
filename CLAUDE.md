@@ -25,6 +25,8 @@ Simulation Mode must keep working with no network and no environment variables.
 - `lib/types.ts` — all shared contracts (scenarios, graph, reducer, WebSocket frames).
 - `lib/scenarios/registry.ts` — scenario data and behaviour hooks. **Tasks 3–6 extend scenarios here (or in modules it imports), not in components.**
 - `lib/storage.ts` — SSR-safe `localStorage` access.
+- `lib/frames.ts` — builds every `PacketFrame`. Call it from handlers and timers only.
+- `lib/scenarios/<name>.ts` — one scenario's behaviour, imported by the registry.
 - `context/LabContext.tsx` — single source of truth (Context + `useReducer`).
 - `components/` — presentational only. No scenario-specific branching.
 
@@ -32,6 +34,9 @@ Rules:
 
 - Node type key is always `hardwareNode`; edge type key is always `signalEdge`. Declare `nodeTypes`/`edgeTypes` outside component bodies.
 - Selection lives in `selectedElement` in `LabContext`. React Flow's `selected` flag is derived from it.
+- `run(api, context)` reads lab state from `context` and schedules output with `api.schedule`, never `setTimeout`, so a reset or scenario switch cancels it.
+- A passing `verifyPatch` hardens the ids listed in `hardening`. "Submit what you recovered" prompts use `challenge`, not custom components.
+- Scenario actions and deploys do nothing in Live Hardware mode until the bridge exists.
 - A scenario action with no `run` handler renders disabled. A scenario with no `verifyPatch` never reports success.
 - Never touch `window`/`localStorage` during render; hydrate inside `useEffect`.
 - `cacheComponents` is on: no `Date.now()`, `Math.random()` or locale formatting during render.

@@ -82,8 +82,24 @@ export interface PatchResult {
   message: string;
 }
 
-/** The capabilities a scenario module is given to drive the lab. */
+/** Read-only view of the lab at the moment an action or submission runs. */
+export interface ScenarioContext {
+  /** True once the board runs firmware or config that passed verification. */
+  isPatched: boolean;
+  /** The code that passed, or null while the board is still unpatched. */
+  deployedCode: string | null;
+  mode: LabMode;
+}
+
+/**
+ * The capabilities a scenario module is given to drive the lab. Every call is
+ * ignored once `signal` aborts: on scenario load or reset, mode change, deploy,
+ * or the next action.
+ */
 export interface ScenarioApi {
+  signal: AbortSignal;
+  /** Use instead of setTimeout; the timer is cleared when the run is cancelled. */
+  schedule: (task: () => void, delayMs: number) => void;
   appendLog: (frame: PacketFrame) => void;
   setNodeStatus: (nodeId: string, status: SecurityStatus) => void;
   setEdgeStatus: (edgeId: string, status: SecurityStatus) => void;
@@ -94,7 +110,20 @@ export interface ScenarioAction {
   id: string;
   label: string;
   /** Omitted until the scenario logic exists; the button renders disabled. */
-  run?: (api: ScenarioApi) => void;
+  run?: (api: ScenarioApi, context: ScenarioContext) => void;
+}
+
+/** A generic "submit what you recovered" prompt, such as a PIN, token or flag. */
+export interface ScenarioChallenge {
+  label: string;
+  placeholder: string;
+  verify: (input: string, context: ScenarioContext) => PatchResult;
+}
+
+/** What a passing patch secures: these turn hardened and their traffic stops. */
+export interface Hardening {
+  nodeIds: string[];
+  edgeIds: string[];
 }
 
 export interface ScenarioDefinition {
@@ -111,6 +140,8 @@ export interface ScenarioDefinition {
   initialLogs: PacketFrame[];
   /** Omitted until the scenario logic exists; deploying never reports success. */
   verifyPatch?: (code: string) => PatchResult;
+  hardening?: Hardening;
+  challenge?: ScenarioChallenge;
 }
 
 /* ---------- Lab state ---------- */
@@ -137,6 +168,9 @@ export interface LabState {
   /** Code left behind in scenarios that are not active. Lasts until reload. */
   patchDrafts: Partial<Record<ScenarioId, string>>;
   patchFeedback: PatchFeedback | null;
+  /** Code that passed verification, per scenario. Lasts until reset or reload. */
+  deployedCode: Partial<Record<ScenarioId, string>>;
+  challengeFeedback: PatchFeedback | null;
   completedScenarios: ScenarioId[];
   storageHydrated: boolean;
 }
@@ -159,5 +193,8 @@ export type LabAction =
   | { type: "SET_PATCH_CODE"; code: string }
   | { type: "RESET_PATCH_CODE" }
   | { type: "SET_PATCH_FEEDBACK"; feedback: PatchFeedback | null }
+  /** `code` is null when the deployed code failed verification. */
+  | { type: "DEPLOY"; id: ScenarioId; code: string | null }
+  | { type: "SET_CHALLENGE_FEEDBACK"; feedback: PatchFeedback | null }
   | { type: "COMPLETE_SCENARIO"; id: ScenarioId }
   | { type: "HYDRATE_COMPLETED"; ids: ScenarioId[] };

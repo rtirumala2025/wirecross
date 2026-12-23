@@ -5,6 +5,7 @@ import type {
   ScenarioId,
   SignalEdgeType,
 } from "@/lib/types";
+import { ADMIN_PIN, uartSnoopingBehaviour } from "./uartSnooping";
 
 const DEVICES: Record<DeviceKind, string> = {
   arduino: "Arduino Uno",
@@ -32,7 +33,7 @@ function edge(
 }
 
 const uartDetails = [
-  { label: "Transport", value: "USB serial" },
+  { label: "Transport", value: "UART via USB serial bridge" },
   { label: "Baud", value: "115200 8N1" },
   { label: "Device", value: "/dev/ttyACM0" },
 ];
@@ -79,7 +80,7 @@ const uartSnooping: ScenarioDefinition = {
   ],
   targetFile: "scenario1_serial.ino",
   defaultPatchCode: `// Scenario 01: the firmware leaks its secret over UART.
-const char* ADMIN_PIN = "4821";
+const char* ADMIN_PIN = "${ADMIN_PIN}";
 
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
@@ -110,7 +111,7 @@ void loop() {
       "Removing the boot banner is not enough. Check the comparison path too.",
     ],
   },
-  actions: [{ id: "sniff", label: "Attach Logic Sniffer" }],
+  ...uartSnoopingBehaviour,
   initialLogs: [],
 };
 

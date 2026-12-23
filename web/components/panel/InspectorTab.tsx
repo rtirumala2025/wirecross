@@ -1,6 +1,7 @@
 "use client";
 
 import { Cable, MousePointerClick } from "lucide-react";
+import { useEffect, useRef, type FormEvent } from "react";
 import { DEVICE_ICONS } from "@/components/canvas/HardwareNode";
 import { StatusBadge } from "@/components/canvas/StatusBadge";
 import { useLab } from "@/context/LabContext";
@@ -88,20 +89,73 @@ function SelectionSummary() {
   );
 }
 
+function ChallengeForm() {
+  const { state, scenario, submitChallenge } = useLab();
+  const { challenge } = scenario;
+  if (!challenge) return null;
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    submitChallenge(String(new FormData(event.currentTarget).get("answer")));
+  }
+
+  const feedback = state.challengeFeedback;
+  return (
+    <form onSubmit={submit} className="shrink-0">
+      <label htmlFor="challenge-answer" className="text-[13px] font-medium text-muted">
+        {challenge.label}
+      </label>
+      <div className="mt-1 flex gap-2">
+        <input
+          id="challenge-answer"
+          name="answer"
+          placeholder={challenge.placeholder}
+          autoComplete="off"
+          spellCheck={false}
+          className="h-9 min-w-0 flex-1 rounded-md border border-line-hover bg-terminal px-2 font-mono text-[13px]"
+        />
+        <button
+          type="submit"
+          className="h-9 rounded-md border border-line-hover px-3 text-[13px] font-semibold hover:border-muted"
+        >
+          Submit
+        </button>
+      </div>
+      <p
+        aria-live="polite"
+        className={`mt-1 min-h-5 text-[13px] ${feedback?.tone === "success" ? "text-hardened" : "text-vulnerable"}`}
+      >
+        {feedback?.message}
+      </p>
+    </form>
+  );
+}
+
 export function InspectorTab() {
   const { state, scenario, isOffline, dispatch, runScenarioAction } = useLab();
   const logs = isOffline ? [] : state.snifferLogs;
+  const logRef = useRef<HTMLDivElement>(null);
+  const lastId = logs.at(-1)?.id;
+
+  useEffect(() => {
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [lastId]);
 
   return (
     <div className="flex h-full flex-col gap-3 px-3 pb-3">
-      {scenario.actions.map(({ id, label, run }) => (
+      {scenario.actions.map(({ id, label, run }, index) => (
         <div key={id} className="shrink-0">
           <button
             type="button"
-            disabled={!run}
+            disabled={!run || state.mode === "hardware"}
             aria-describedby={run ? undefined : `${id}-pending`}
             onClick={() => runScenarioAction(id)}
-            className="h-9 w-full rounded-lg bg-copper text-[13px] font-semibold text-canvas enabled:hover:opacity-90 disabled:bg-elevated disabled:text-muted"
+            className={`h-9 w-full rounded-lg text-[13px] font-semibold disabled:border-transparent disabled:bg-elevated disabled:text-muted ${
+              index === 0
+                ? "bg-copper text-canvas enabled:hover:opacity-90"
+                : "border border-line-hover enabled:hover:border-muted"
+            }`}
           >
             {label}
           </button>
@@ -112,6 +166,8 @@ export function InspectorTab() {
           )}
         </div>
       ))}
+
+      <ChallengeForm />
 
       <SelectionSummary />
 
@@ -128,6 +184,7 @@ export function InspectorTab() {
           </button>
         </div>
         <div
+          ref={logRef}
           role="log"
           aria-label="Serial and network log"
           className="flex min-h-0 flex-1 flex-col overflow-y-auto"
