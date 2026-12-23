@@ -4,27 +4,76 @@
   @import "@xyflow/react/dist/style.css";
 }
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Copper PCB tokens. The default palette is removed on purpose. */
+@theme static {
+  --color-*: initial;
+  --color-canvas: #0a0b0a;
+  --color-panel: #121512;
+  --color-elevated: #181d18;
+  --color-terminal: #060806;
+  --color-line: #242b24;
+  --color-line-hover: #354035;
+  --color-fg: #e6edf3;
+  --color-muted: #8b949e;
+  --color-subtle: #6e7681;
+  --color-copper: #e87a3e;
+  --color-gold: #d4af37;
+  --color-vulnerable: #ef4444;
+  --color-hardened: #22c55e;
+  --color-warning: #f59e0b;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-fg);
+    overflow: hidden;
+  }
+
+  button,
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-fg);
+    outline-offset: 1px;
+  }
+
+  .font-mono {
+    font-variant-ligatures: none;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .react-flow {
+    color-scheme: dark;
+    --xy-background-color: var(--color-canvas);
+    --xy-attribution-background-color: transparent;
+  }
+
+  .react-flow__attribution a {
+    color: var(--color-subtle);
+  }
+
+  .react-flow__handle {
+    width: 7px;
+    height: 7px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line-hover);
+    cursor: default;
+  }
 }
