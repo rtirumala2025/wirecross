@@ -1,10 +1,12 @@
-import type {
-  DeviceKind,
-  HardwareNodeType,
-  ScenarioDefinition,
-  ScenarioId,
-  SignalEdgeType,
+import {
+  SCENARIO_IDS,
+  type DeviceKind,
+  type HardwareNodeType,
+  type ScenarioDefinition,
+  type ScenarioId,
+  type SignalEdgeType,
 } from "@/lib/types";
+import { lockReplayBehaviour } from "./lockReplay";
 import { sshCredentialsBehaviour } from "./sshCredentials";
 import { ADMIN_PIN, uartSnoopingBehaviour } from "./uartSnooping";
 
@@ -12,6 +14,7 @@ const DEVICES: Record<DeviceKind, string> = {
   arduino: "Arduino Uno",
   "raspberry-pi": "Raspberry Pi 3B+",
   router: "Local Router",
+  "logic-probe": "Logic sniffer",
 };
 
 function node(
@@ -198,8 +201,14 @@ const lockReplay: ScenarioDefinition = {
       interfaces: ["TX/RX · 115200", "LED_BUILTIN"],
       details: [
         { label: "Unlock signal", value: "LED_BUILTIN high" },
-        { label: "Firmware", value: "scenario3_lock.ino" },
+        { label: "Firmware", value: "scenario3_replay.ino" },
       ],
+    }),
+    node("probe", "logic-probe", { x: 0, y: 300 }, {
+      role: "Clipped to actuator TX/RX",
+      status: "inspecting",
+      interfaces: ["TX/RX clip"],
+      details: [{ label: "Access", value: "Passive clip, read-only" }],
     }),
   ],
   edges: [
@@ -217,10 +226,26 @@ const lockReplay: ScenarioDefinition = {
       { protocol: "UART / Serial (TX/RX)", shortLabel: "UART", status: "vulnerable", active: false, details: uartDetails },
       { sourceHandle: "bottom", targetHandle: "top" },
     ),
+    edge(
+      "tap-link",
+      "probe",
+      "uno",
+      {
+        protocol: "Logic probe / TX RX clip",
+        shortLabel: "TAP",
+        status: "inspecting",
+        active: false,
+        details: [
+          { label: "Access", value: "Passive clip on TX/RX" },
+          { label: "Baud", value: "115200 8N1" },
+        ],
+      },
+      { sourceHandle: "out", targetHandle: "in" },
+    ),
   ],
-  targetFile: "scenario3_lock.ino",
-  defaultPatchCode: `// Scenario 03: the same unlock frame works forever.
-const char* UNLOCK_FRAME = "UNLOCK:7F3A";
+  targetFile: "scenario3_replay.ino",
+  defaultPatchCode: `// Scenario 03: the lock accepts the same unlock frame forever.
+const char* UNLOCK_FRAME = "CMD:UNLOCK;SEQ:NONE;CRC:A1F2";
 
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
@@ -251,9 +276,8 @@ void loop() {
       "Reject any value the lock has already accepted.",
     ],
   },
-  actions: [{ id: "sniff", label: "Attach Logic Sniffer" }],
+  ...lockReplayBehaviour,
   initialLogs: [],
-  comingSoon: true,
 };
 
 export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
@@ -263,3 +287,17 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
 };
 
 export const SCENARIO_LIST: ScenarioDefinition[] = Object.values(SCENARIOS);
+
+/** Short names used in links, such as /lab?scenario=uart. */
+const SCENARIO_QUERY: Record<string, ScenarioId> = {
+  uart: "uart-snooping",
+  ssh: "ssh-credentials",
+  replay: "lock-replay",
+};
+
+/** The scenario a `?scenario=` value opens, or the first one when it is missing or unknown. */
+export function scenarioFromQuery(value: string | string[] | undefined): ScenarioId {
+  const key = Array.isArray(value) ? value[0] : value;
+  if (!key) return "uart-snooping";
+  return SCENARIO_QUERY[key] ?? (SCENARIO_IDS.includes(key as ScenarioId) ? (key as ScenarioId) : "uart-snooping");
+}

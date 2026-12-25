@@ -49,7 +49,7 @@ const NEUTRAL = new Set(
 const fail = (message: string): PatchResult => ({ passed: false, message });
 
 /** Drops comments and swaps each literal for `§n§`, so its text cannot confuse parsing. */
-function lex(code: string) {
+export function lex(code: string) {
   const literals: string[] = [];
   const source = code.replace(
     /\/\/.*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,

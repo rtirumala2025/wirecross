@@ -75,19 +75,21 @@ function boardState(
   };
 }
 
-const initialState: LabState = {
-  ...scenarioSlice("uart-snooping"),
-  revision: 0,
-  patchDrafts: {},
-  deployedCode: {},
-  challengeFeedback: null,
-  mode: "simulation",
-  wsUrl: DEFAULT_WS_URL,
-  wsStatus: "disconnected",
-  activeTab: "brief",
-  completedScenarios: [],
-  storageHydrated: false,
-};
+function createInitialState(id: ScenarioId): LabState {
+  return {
+    ...scenarioSlice(id),
+    revision: 0,
+    patchDrafts: {},
+    deployedCode: {},
+    challengeFeedback: null,
+    mode: "simulation",
+    wsUrl: DEFAULT_WS_URL,
+    wsStatus: "disconnected",
+    activeTab: "brief",
+    completedScenarios: [],
+    storageHydrated: false,
+  };
+}
 
 const sameElement = (a: ElementRef | null, b: ElementRef) => a?.kind === b.kind && a.id === b.id;
 
@@ -256,8 +258,15 @@ function createApi(dispatch: Dispatch<LabAction>, signal: AbortSignal): Scenario
   };
 }
 
-export function LabProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, initialState);
+export function LabProvider({
+  children,
+  initialScenario = "uart-snooping",
+}: {
+  children: ReactNode;
+  /** The scenario the lab opens on, such as from /lab?scenario=ssh. */
+  initialScenario?: ScenarioId;
+}) {
+  const [state, dispatch] = useReducer(reducer, initialScenario, createInitialState);
 
   useEffect(() => {
     dispatch({ type: "HYDRATE", ids: readCompletedScenarios(), code: readStoredCode() });
@@ -295,10 +304,18 @@ export function LabProvider({ children }: { children: ReactNode }) {
 
   const scenario = SCENARIOS[state.activeScenarioId];
   const deployed = state.deployedCode[state.activeScenarioId] ?? null;
-  const context = useMemo<ScenarioContext>(
-    () => ({ isPatched: deployed !== null, deployedCode: deployed, mode: state.mode }),
-    [deployed, state.mode],
-  );
+  const context = useMemo<ScenarioContext>(() => {
+    // Derived from the sniffer log, so it is cleared with the log on scenario load or reset.
+    let capturedFrame: string | null = null;
+    for (let i = state.snifferLogs.length - 1; i >= 0; i--) {
+      const { direction, ascii } = state.snifferLogs[i];
+      if (direction === "RX" && ascii.startsWith("CMD:UNLOCK")) {
+        capturedFrame = ascii;
+        break;
+      }
+    }
+    return { isPatched: deployed !== null, deployedCode: deployed, mode: state.mode, capturedFrame };
+  }, [deployed, state.mode, state.snifferLogs]);
 
   const runScenarioAction = useCallback(
     (actionId: string) => {

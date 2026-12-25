@@ -5,6 +5,7 @@ import { memo, type ComponentType } from "react";
 import {
   ArduinoIcon,
   GatewayIcon,
+  LogicProbeIcon,
   RaspberryPiIcon,
   type HardwareIconProps,
 } from "@/components/icons/HardwareIcons";
@@ -15,6 +16,7 @@ export const DEVICE_ICONS: Record<DeviceKind, ComponentType<HardwareIconProps>> 
   arduino: ArduinoIcon,
   "raspberry-pi": RaspberryPiIcon,
   router: GatewayIcon,
+  "logic-probe": LogicProbeIcon,
 };
 
 // Level with the card title (its row centre sits 38px down), so wires stay straight when card heights differ.

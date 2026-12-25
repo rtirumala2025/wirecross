@@ -6,7 +6,7 @@ export const SCENARIO_IDS = ["uart-snooping", "ssh-credentials", "lock-replay"] 
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
 export type SecurityStatus = "vulnerable" | "hardened" | "inspecting";
-export type DeviceKind = "arduino" | "raspberry-pi" | "router";
+export type DeviceKind = "arduino" | "raspberry-pi" | "router" | "logic-probe";
 
 export interface DetailRow {
   label: string;
@@ -89,6 +89,8 @@ export interface ScenarioContext {
   /** The code that passed, or null while unpatched. "" if restored from saved progress. */
   deployedCode: string | null;
   mode: LabMode;
+  /** The newest unlock frame the sniffer has captured in this session, or null. */
+  capturedFrame: string | null;
 }
 
 /**
