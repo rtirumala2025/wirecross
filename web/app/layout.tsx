@@ -14,7 +14,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PinBreach",
+  title: "WireCross",
   description: "Interactive hardware and IoT security lab",
 };
 

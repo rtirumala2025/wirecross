@@ -1,6 +1,6 @@
 import { SCENARIO_IDS, type ScenarioId } from "@/lib/types";
 
-const COMPLETED_KEY = "pinbreach.completedScenarios";
+const COMPLETED_KEY = "wirecross.completedScenarios";
 
 const isScenarioId = (value: unknown): value is ScenarioId =>
   (SCENARIO_IDS as readonly unknown[]).includes(value);

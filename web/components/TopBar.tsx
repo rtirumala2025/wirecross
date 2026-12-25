@@ -84,7 +84,7 @@ export function TopBar() {
     <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-4">
       <div className="flex items-center gap-2">
         <Cpu className="size-5 text-copper" aria-hidden />
-        <h1 className="text-[15px] font-semibold tracking-tight">PinBreach</h1>
+        <h1 className="text-[15px] font-semibold tracking-tight">WireCross</h1>
       </div>
 
       <nav aria-label="Scenarios" className="flex h-full min-w-0 items-stretch gap-1">

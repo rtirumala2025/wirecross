@@ -1,4 +1,4 @@
-# PinBreach handoff (2026-12-24)
+# WireCross handoff (2026-12-24)
 
 Read this with `CLAUDE.md`, which holds the architecture, design system and rules.
 

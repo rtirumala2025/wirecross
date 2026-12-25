@@ -1,4 +1,4 @@
-# PinBreach — Project Memory
+# WireCross — Project Memory
 
 Interactive hardware/IoT cybersecurity learning platform: "Tinkercad meets TryHackMe, built for Hardware & IoT Security". Learners inspect a device topology, attack it, patch it, and verify the fix.
 
