@@ -241,17 +241,16 @@
             },
             {
               "id": "check-kept",
-              "label": "The keypad still checks the PIN",
-              "kind": "require",
-              "flags": "i",
-              "patterns": [
-                "[=!]=\\s*(?:ADMIN_PIN|SECRET_PIN)\\b",
-                "\\b(?:ADMIN_PIN|SECRET_PIN)\\s*[=!]=",
-                "\\b(?:strcmp|memcmp|\\w*equals)\\s*\\([^;]*(?:ADMIN_PIN|SECRET_PIN|digest|hash)",
-                "[=!]=\\s*\\w*(?:sha|hash|hmac|digest)\\w*",
-                "\\w*(?:sha|hash|hmac|digest)\\w*(?:\\s*\\([^;{}]*\\))?\\s*[=!]="
+              "label": "Only the correct PIN lights the LED",
+              "kind": "gate",
+              "action": {
+                "write": "LED_BUILTIN"
+              },
+              "facts": [
+                "==(?:ADMIN_PIN|SECRET_PIN)$",
+                "==\\w*(?:sha|hash|hmac|digest)\\w*(?:\\(.*\\))?$"
               ],
-              "fail": "The keypad no longer compares the attempt with the PIN."
+              "fail": "The LED is not controlled by a correct comparison with the PIN."
             }
           ]
         },
@@ -730,7 +729,7 @@
         "brief": {
           "context": "A Raspberry Pi hub on the workshop network accepts SSH logins and still uses credentials that shipped with its setup script.",
           "attack": "Scan for the open service, log in with the default credentials and submit the flag you find.",
-          "defense": "Edit sshd_config so password logins and root password logins are refused, then deploy.",
+          "defense": "Harden sshd_config so a guessed password gets nobody in, least of all as root, then deploy.",
           "start": {
             "nodeId": "pi",
             "label": "Inspect the Raspberry Pi"
@@ -950,6 +949,28 @@
               ],
               "blockKeyword": "Match",
               "fail": "Root password logins are still possible."
+            },
+            {
+              "id": "no-side-door",
+              "label": "No other password prompt is left open",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "im",
+              "patterns": [
+                "^[ \\t]*(?:KbdInteractiveAuthentication|ChallengeResponseAuthentication|PermitEmptyPasswords)(?:[ \\t]*=[ \\t]*|[ \\t]+)yes\\b"
+              ],
+              "fail": "Another setting still lets a password, or none, get through."
+            },
+            {
+              "id": "keys-work",
+              "label": "Key logins still work",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "im",
+              "patterns": [
+                "^[ \\t]*PubkeyAuthentication(?:[ \\t]*=[ \\t]*|[ \\t]+)no\\b"
+              ],
+              "fail": "Nobody could log in at all."
             }
           ]
         },
@@ -1404,7 +1425,7 @@
         "patch": {
           "file": "mosquitto.conf",
           "language": "conf",
-          "starter": "# Broker for door locks and sensors.\nlistener 1883 0.0.0.0\nallow_anonymous true\n# password_file /etc/mosquitto/passwd\n# acl_file /etc/mosquitto/acl\n",
+          "starter": "# Broker for door locks and sensors.\nlistener 1883 0.0.0.0\nallow_anonymous true\n# Nobody is asked who they are, and every client may publish anywhere.\n",
           "success": "Patched. Clients must prove who they are, stay in their lane and use TLS.",
           "rules": [
             {
@@ -1424,9 +1445,10 @@
               "scope": "text",
               "flags": "m",
               "patterns": [
-                "^[ \\t]*password_file[ \\t]+\\S+"
+                "^[ \\t]*password_file[ \\t]+\\S+",
+                "^[ \\t]*require_certificate[ \\t]+true"
               ],
-              "fail": "There is no credential store."
+              "fail": "There is no credential to check clients against."
             },
             {
               "id": "acl",
@@ -1446,9 +1468,10 @@
               "scope": "text",
               "flags": "m",
               "patterns": [
-                "^[ \\t]*listener[ \\t]+1883(?![ \\t]+(?:127\\.0\\.0\\.1|localhost|::1))"
+                "^[ \\t]*listener[ \\t]+1883(?![ \\t]+(?:127\\.0\\.0\\.1|localhost|::1))",
+                "^[ \\t]*listener[ \\t]+\\d+(?![ \\t]+(?:127\\.0\\.0\\.1|localhost|::1))[^\\n]*(?:\\n(?![ \\t]*(?:listener|certfile)[ \\t])[^\\n]*)*(?:\\n[ \\t]*listener[ \\t]|(?![\\s\\S]))"
               ],
-              "fail": "The unencrypted port is still reachable from the LAN."
+              "fail": "An unencrypted port is still reachable from the LAN."
             },
             {
               "id": "tls",
@@ -1457,7 +1480,7 @@
               "scope": "text",
               "flags": "m",
               "patterns": [
-                "^[ \\t]*(?:cafile|certfile)[ \\t]+\\S+"
+                "^(?=[\\s\\S]*^[ \\t]*certfile[ \\t]+\\S)(?=[\\s\\S]*^[ \\t]*keyfile[ \\t]+\\S)"
               ],
               "fail": "Credentials and commands cross the network unencrypted."
             }
@@ -1740,17 +1763,20 @@
                 "\\bUNLOCK_FRAME\\s*\\.\\s*equals\\s*\\(",
                 "\\b(?:strcmp|memcmp|equals)\\s*\\([^;]*\\bUNLOCK_FRAME\\b",
                 "(?:[=!]=\\s*|\\b(?:strcmp|memcmp|equals)\\s*\\([^;]*)\"[^\"\\n]*CMD:UNLOCK;SEQ:NONE",
-                "\"[^\"\\n]*CMD:UNLOCK;SEQ:NONE[^\"\\n]*\"\\s*[=!]="
+                "\"[^\"\\n]*CMD:UNLOCK;SEQ:NONE[^\"\\n]*\"\\s*[=!]=",
+                "\\b(?:startsWith|endsWith|indexOf|strstr|strncmp)\\s*\\([^;]*(?:SEQ:NONE|\\bUNLOCK_FRAME\\b)"
               ],
               "fail": "The lock still accepts one fixed frame."
             },
             {
               "id": "fresh",
               "label": "Every frame must be new",
-              "kind": "fresh-value",
-              "names": "seq|nonce|counter|challenge",
-              "allowMac": true,
-              "fail": "Nothing changes between frames, so a recording stays valid."
+              "kind": "gate",
+              "action": {
+                "write": "LED_BUILTIN"
+              },
+              "fresh": "seq|nonce|counter|challenge",
+              "fail": "The lock can open without proof that the frame is new, so a recording stays valid."
             }
           ]
         },
@@ -1954,14 +1980,15 @@
             {
               "id": "integrity",
               "label": "Altered frames are detected",
-              "kind": "require",
-              "patterns": [
-                "[=!]=\\s*(?:crc\\w*|checksum\\w*|hmac\\w*)\\s*\\(",
-                "\\b(?:crc\\w*|checksum\\w*|hmac\\w*)\\s*\\([^;{}]*\\)\\s*[=!]=",
-                "\\breceived\\w*\\s*[=!]=\\s*\\w*(?:crc|sum|expected|computed|mac)\\w*",
-                "\\b\\w*(?:expected|computed|crc|sum|mac)\\w*\\s*[=!]=\\s*received\\w*"
+              "kind": "gate",
+              "action": {
+                "call": "analogWrite"
+              },
+              "facts": [
+                "==(?:crc|checksum|hmac)\\w*\\(",
+                "^received\\w*==\\w*(?:crc|sum|expected|computed|mac)"
               ],
-              "fail": "The received check value is never compared with one computed from the frame."
+              "fail": "The motor can run without the check value matching one computed from the frame."
             },
             {
               "id": "range",
@@ -2204,23 +2231,23 @@
             {
               "id": "forward",
               "label": "Older counters are refused",
-              "kind": "require",
-              "patterns": [
-                "\\bcounter\\s*<=\\s*lastCounter",
-                "\\blastCounter\\s*>=\\s*counter",
-                "\\bcounter\\s*>\\s*lastCounter\\b",
-                "\\blastCounter\\s*<\\s*counter"
-              ],
+              "kind": "gate",
+              "action": {
+                "call": "openDoor"
+              },
+              "fresh": "counter",
               "fail": "A code from the past is still accepted."
             },
             {
               "id": "bounded",
               "label": "Look-ahead is bounded",
-              "kind": "require",
-              "patterns": [
-                "\\bcounter\\s*-\\s*lastCounter\\s*(?:<=?|>=?)\\s*WINDOW",
-                "\\bcounter\\s*(?:<=?|>=?)\\s*lastCounter\\s*\\+\\s*WINDOW",
-                "\\bWINDOW\\s*(?:<=?|>=?)\\s*\\(?\\s*counter\\s*-\\s*lastCounter"
+              "kind": "gate",
+              "action": {
+                "call": "openDoor"
+              },
+              "facts": [
+                "^counter-lastCounter<=?WINDOW$",
+                "^counter<=?lastCounter\\+WINDOW$"
               ],
               "fail": "A code from far in the future is accepted without question."
             },
@@ -2236,13 +2263,14 @@
             {
               "id": "authentic",
               "label": "Forged codes are refused",
-              "kind": "require",
-              "patterns": [
-                "[=!]=\\s*hmacTag\\s*\\(",
-                "\\bhmacTag\\s*\\([^;{}]*\\)\\s*[=!]=",
-                "=\\s*hmacTag\\s*\\([\\s\\S]*(?:\\btag\\s*[=!]=\\s*\\w+|\\b\\w+\\s*[=!]=\\s*tag\\b)"
+              "kind": "gate",
+              "action": {
+                "call": "openDoor"
+              },
+              "facts": [
+                "^tag==hmacTag\\("
               ],
-              "fail": "The tag is never checked, so anyone can invent a counter."
+              "fail": "The door can open without a matching tag, so anyone can invent a counter."
             },
             {
               "id": "persist",
@@ -2454,7 +2482,8 @@
               "patterns": [
                 "\\b\\w*(?:key|secret|token|passw)\\w*\\s*(?:\\[[^\\]]*\\])?\\s*=\\s*\\{?\\s*[\"'][^\"'\\n]+[\"']",
                 "#\\s*define\\s+\\w*(?:key|secret|token|passw)\\w*\\s+[\"']",
-                "\"sk_\\w+"
+                "\"(?:sk|live|pk)_\\w+",
+                "\\bsendReading\\s*\\(\\s*(?:String\\s*\\(\\s*)?\""
               ],
               "fail": "A credential is still written into the source."
             },
@@ -2667,14 +2696,33 @@
             {
               "id": "bounded",
               "label": "Every write is bounds-checked",
-              "kind": "require",
-              "patterns": [
-                "\\b\\w+\\s*<\\s*\\(?\\s*(?:sizeof\\s*\\(?\\s*cmd\\s*\\)?|CMD_\\w+)\\s*-\\s*1",
-                "\\b\\w+\\s*<\\s*1[0-5]\\b",
-                "\\b\\w+\\s*<=\\s*(?:sizeof\\s*\\(?\\s*cmd\\s*\\)?|CMD_\\w+)\\s*-\\s*2",
-                "\\b\\w+\\s*>=\\s*(?:sizeof\\s*\\(?\\s*cmd\\s*\\)?|CMD_\\w+)\\s*-\\s*1",
-                "\\b\\w+\\s*\\+\\s*1\\s*<\\s*(?:sizeof\\s*\\(?\\s*cmd\\s*\\)?|CMD_\\w+)",
-                "readBytesUntil\\s*\\([^;]*sizeof\\s*\\(?\\s*cmd\\s*\\)?\\s*-\\s*1"
+              "kind": "any",
+              "rules": [
+                {
+                  "id": "index",
+                  "label": "Index is checked",
+                  "kind": "gate",
+                  "action": {
+                    "store": "cmd"
+                  },
+                  "facts": [
+                    "^\\w+<\\(?(?:sizeof\\(?cmd\\)?|CMD_\\w+)-1\\)?$",
+                    "^\\w+<1[0-5]$",
+                    "^\\w+<=1[0-4]$",
+                    "^\\w+<=(?:sizeof\\(?cmd\\)?|CMD_\\w+)-2$",
+                    "^\\w+\\+1<(?:sizeof\\(?cmd\\)?|CMD_\\w+)$"
+                  ],
+                  "fail": "A byte can be stored without checking the index."
+                },
+                {
+                  "id": "helper",
+                  "label": "Bounded read",
+                  "kind": "require",
+                  "patterns": [
+                    "readBytesUntil\\s*\\([^;]*sizeof\\s*\\(?\\s*cmd\\s*\\)?\\s*-\\s*1"
+                  ],
+                  "fail": "No bounded read is used."
+                }
               ],
               "fail": "The buffer index can still grow past the end."
             },
@@ -3377,17 +3425,18 @@
               "scope": "text",
               "flags": "i",
               "patterns": [
-                "^(?![\\s\\S]*(?:wpa_passphrase|sae_password)=(?:[^\\n]{0,11}(?:\\n|$)|(?:password|smarthub|admin|qwerty|1234)))(?=[\\s\\S]*(?:wpa_passphrase|sae_password)=\\S)"
+                "^(?![\\s\\S]*(?:wpa_passphrase|sae_password)=(?:[^\\n]{0,11}(?:\\n|$)|\\d+(?:\\n|$)|(?:password|smarthub|admin|qwerty|1234)))(?=[\\s\\S]*(?:wpa_passphrase|sae_password)=\\S)"
               ],
               "fail": "The passphrase is short, common or missing."
             },
             {
               "id": "wps",
               "label": "WPS is disabled",
-              "kind": "directive",
-              "key": "wps_state",
-              "allowed": [
-                "0"
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*wps_state=[12]"
               ],
               "fail": "WPS offers a second, weaker way in."
             },
@@ -3872,20 +3921,24 @@
             {
               "id": "authentic",
               "label": "Forged frames are rejected",
-              "kind": "require",
-              "patterns": [
-                "[=!]=\\s*cmac\\s*\\(",
-                "\\bcmac\\s*\\([^;{}]*\\)\\s*[=!]=",
-                "=\\s*cmac\\s*\\([\\s\\S]*(?:\\bmac\\s*[=!]=\\s*\\w+|\\b\\w+\\s*[=!]=\\s*mac\\b)"
+              "kind": "gate",
+              "action": {
+                "call": "unlockDoors"
+              },
+              "facts": [
+                "^mac==cmac\\("
               ],
-              "fail": "The frame's authentication code is never checked."
+              "fail": "The doors can unlock without a matching authentication code."
             },
             {
               "id": "fresh",
               "label": "Recorded frames cannot be replayed",
-              "kind": "fresh-value",
-              "names": "counter|nonce|seq",
-              "fail": "A captured frame would stay valid."
+              "kind": "gate",
+              "action": {
+                "call": "unlockDoors"
+              },
+              "fresh": "counter|nonce|seq",
+              "fail": "A captured frame can still unlock the doors."
             },
             {
               "id": "unlocks",
@@ -4372,22 +4425,21 @@
             {
               "id": "auth",
               "label": "Commands still require the token",
-              "kind": "require",
-              "flags": "i",
-              "patterns": [
-                "[=!]=\\s*\\w*token\\b",
-                "\\w*token\\s*[=!]=",
-                "\\b(?:strcmp|memcmp|\\w*equals)\\s*\\([^;]*token",
-                "[=!]=\\s*hmac\\w*\\s*\\(",
-                "hmac\\w*\\s*\\([^;{}]*\\)\\s*[=!]="
+              "kind": "gate",
+              "action": {
+                "write": "RELAY_PIN"
+              },
+              "facts": [
+                "==\\w*token\\w*(?:\\(.*\\))?$",
+                "==hmac\\w*\\("
               ],
-              "fail": "The relay no longer checks who is asking."
+              "fail": "The relay can switch without a matching token."
             },
             {
               "id": "lockout",
               "label": "Repeated failures are locked out",
               "kind": "fresh-value",
-              "names": "fail|attempt|strike",
+              "names": "fail|attempt|strike|tries|retry|retries|bad|wrong|miss",
               "fail": "An attacker can guess forever."
             },
             {

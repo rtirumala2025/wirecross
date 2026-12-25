@@ -2,6 +2,7 @@
  * The declarative lab format. A LabSpec is plain JSON (no functions), so new labs are
  * data. See docs/LAB_AUTHORING_GUIDE.md before adding one.
  */
+import type { GateAction } from "./guards";
 import type { DetailRow, DeviceKind, FrameDirection, FrameSeverity, SecurityStatus } from "@/lib/types";
 
 export type TrackId = "embedded" | "iot" | "firmware-rf";
@@ -75,8 +76,10 @@ export type VerifierRule =
   | (RuleBase & { kind: "no-leak"; secrets: string[]; literals?: string[]; ports: string[]; strict?: boolean })
   /** Every active `key value` line uses an allowed value, and at least one exists. */
   | (RuleBase & { kind: "directive"; key: string; allowed: string[]; blockKeyword?: string })
-  /** A counter or nonce is stored and compared, or (with `allowMac`) a MAC is checked. */
-  | (RuleBase & { kind: "fresh-value"; names: string; allowMac?: boolean })
+  /** A counter or similar value is stored and compared. */
+  | (RuleBase & { kind: "fresh-value"; names: string })
+  /** Every time the action can happen, a condition matching `facts` or proving `fresh` controls it. */
+  | (RuleBase & { kind: "gate"; action: GateAction; facts?: string[]; fresh?: string })
   | (RuleBase & { kind: "any"; rules: VerifierRule[] });
 
 export type PatchLanguage = "c" | "python" | "conf";

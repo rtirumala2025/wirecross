@@ -5,6 +5,7 @@ import { Fragment, useRef, type KeyboardEvent } from "react";
 import { ConfirmPopover } from "@/components/ConfirmPopover";
 import { PatchDiagnostics } from "@/components/lab/PatchDiagnostics";
 import { useLab } from "@/context/LabContext";
+import { MAX_CODE_CHARS } from "@/lib/engine/verifier";
 import { highlightLine, type Token } from "@/lib/highlight";
 
 const INDENT = "  ";
@@ -71,7 +72,7 @@ export function PatchEditorTab() {
         <div className="flex min-h-full w-max min-w-full">
           <div
             aria-hidden
-            className="sticky left-0 z-10 w-10 shrink-0 bg-terminal py-3 pr-2 text-right font-mono text-[13px] leading-5 text-subtle tabular-nums select-none"
+            className="sticky left-0 z-10 w-10 shrink-0 bg-terminal py-3 pr-2 text-right font-mono text-[13px] leading-5 text-muted tabular-nums select-none"
           >
             {lines.map((_, index) => (
               <div key={index}>{index + 1}</div>
@@ -97,6 +98,7 @@ export function PatchEditorTab() {
               onChange={(event) => setCode(event.target.value)}
               onKeyDown={onKeyDown}
               spellCheck={false}
+            maxLength={MAX_CODE_CHARS}
               autoCapitalize="off"
               autoCorrect="off"
               wrap="off"

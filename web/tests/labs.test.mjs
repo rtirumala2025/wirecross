@@ -91,6 +91,12 @@ test("fixes that only look safe are rejected", () => {
   fails("can-bus-spoofing", "if (counter <= lastCounter) return;", "// if (counter <= lastCounter) return;");
 });
 
+test("rule failures always carry a message", () => {
+  // `any` treats an empty message as a pass, so a blank one would let everything through.
+  const walk = (rule) => [rule, ...(rule.rules ?? []).flatMap(walk)];
+  for (const lab of LABS) for (const rule of lab.patch.rules.flatMap(walk)) assert.ok(rule.fail, `${lab.slug} ${rule.id}`);
+});
+
 test("flag attempts are told apart", () => {
   const lab = LABS.find((l) => l.slug === "open-telnet-daemon");
   const status = (input) => checkAnswer(lab, input, LABS).status;

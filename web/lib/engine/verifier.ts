@@ -2,7 +2,11 @@
  * Declarative patch verifier. This is a static check of the text, not a compiler: it
  * accepts any fix that satisfies each security property, and reports them one by one.
  */
+import { guardsOf, provesFresh } from "./guards";
 import type { PatchLanguage, PatchSpec, RuleCheck, VerifierRule, VerifyResult } from "./types";
+
+/** Longer input is refused, so the checks stay fast. */
+export const MAX_CODE_CHARS = 20_000;
 
 export interface Source {
   /** Comments removed, string literals replaced with `§n§`. */
@@ -21,7 +25,11 @@ const TOKENS: Record<Exclude<PatchLanguage, "conf">, RegExp> = {
 /** Drops comments and hides literals, so their text cannot confuse parsing. */
 export function lex(raw: string, language: PatchLanguage): Source {
   if (language === "conf") {
-    const text = raw.replace(/(^|\s)#.*/g, "$1").replace(/[ \t\r]+$/gm, "");
+    const text = raw
+      .replace(/(^|\s)#.*/g, "$1")
+      .split("\n")
+      .map((line) => line.trimEnd())
+      .join("\n");
     return { code: text, text, literals: [], raw };
   }
   const literals: string[] = [];
@@ -57,12 +65,18 @@ function closing(source: string, open: number) {
   return source.length;
 }
 
-/** Every `name(args)` in `text`, outermost first. */
+/** Every `name(args)` in `text`, outermost first. One pass pairs the brackets. */
 function calls(text: string) {
+  const ends = new Map<number, number>();
+  const open: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "(") open.push(i);
+    else if (text[i] === ")" && open.length) ends.set(open.pop()!, i + 1);
+  }
   return Array.from(text.matchAll(/\b([A-Za-z_]\w*)\s*\(/g), (match) => {
-    const open = match.index + match[0].length - 1;
-    const end = closing(text, open);
-    return { name: match[1], start: match.index, end, args: text.slice(open + 1, end - 1) };
+    const at = match.index + match[0].length - 1;
+    const end = ends.get(at) ?? text.length;
+    return { name: match[1], start: match.index, end, args: text.slice(at + 1, end - 1) };
   });
 }
 
@@ -94,23 +108,41 @@ const identifiers = (expression: string) =>
     ([name]) => name,
   ).filter((name) => !NEUTRAL.has(name));
 
+const LITERAL = String.raw`(?:F\s*\(\s*)?(?:§\d+§|\d+|true|false|HIGH|LOW)(?:\s*\))?`;
+/** `condition ? "OK" : "DENIED"` sends one of two fixed values, whatever it compares. */
+const FIXED_TERNARY = new RegExp(`^[^?,+]+\\?\\s*${LITERAL}\\s*:\\s*${LITERAL}$`);
+/** A comparison sends only yes or no. */
+const YES_OR_NO = /^[\w.\s()]+(?:==|!=)[\w.\s()§]+$|^[\w.]+\.equals\w*\([\w.\s§]*\)$/;
+
+const fixed = (expression: string) => {
+  const text = expression.trim().replace(/^\((.*)\)$/, "$1");
+  return FIXED_TERNARY.test(text) || YES_OR_NO.test(text) ? " §T " : expression;
+};
+
 /** Why output could carry a secret, or "" when it cannot. */
 function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" }>): string {
   const { code, literals } = source;
   const defined = helpers(code, literals);
   const isTransform = (name: string) =>
     defined.has(name) ? defined.get(name) === true && (HELPER.test(name) || PRIMITIVE.test(name)) : PRIMITIVE.test(name);
-  const ports = rule.ports.map((port) => `${port}\\d?`).join("|");
+  // Serial objects declared in the sketch are ports too.
+  const declared = Array.from(code.matchAll(/\b(?:SoftwareSerial|HardwareSerial|AltSoftSerial)\s*&?\s+(\w+)/g), ([, n]) => n);
+  const ports = [...rule.ports.map((port) => `${port}\\d?`), ...declared].join("|");
 
   if (new RegExp(`#\\s*define\\b.*\\b(?:${ports})\\b|=\\s*&?\\s*(?:${ports})\\s*[;,)]`).test(code)) {
     return "An alias or macro for the output port hides what is sent. Call it directly.";
   }
 
   const sink = new RegExp(`\\b(?:${ports})\\s*\\.\\s*(?:print|println|printf|write)\\s*(?=\\()`, "g");
-  const prints = Array.from(code.matchAll(sink), (match) => {
+  // A print inside another print's brackets is already part of the outer one.
+  const prints: string[] = [];
+  let covered = 0;
+  for (const match of code.matchAll(sink)) {
+    if (match.index < covered) continue;
     const open = match.index + match[0].length;
-    return code.slice(open + 1, closing(code, open) - 1);
-  });
+    covered = closing(code, open);
+    prints.push(code.slice(open + 1, covered - 1));
+  }
 
   // Joined so that splitting a secret across several prints is still caught.
   const printed = prints.join(" ");
@@ -121,7 +153,8 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
 
   /** Removes transform results, leaving whatever would be sent as it is. */
   const strip = (expression: string) => {
-    let rest = expression;
+    let rest = expression.replace(/\(([^()]*\?[^()]*)\)/g, (all, inner: string) => (FIXED_TERNARY.test(inner.trim()) ? " §T " : all));
+    rest = fixed(rest);
     for (;;) {
       const call = calls(rest).find((c) => isTransform(c.name));
       if (!call) break;
@@ -235,23 +268,29 @@ function checkDirective(source: Source, rule: Extract<VerifierRule, { kind: "dir
 
 /* ---------- Freshness ---------- */
 
-const MAC_CALL = /\b(?:hmac\w*|sha\d*\w*|md5\w*|verify\w*mac\w*|check_?mac)\s*\(([^;]*)/gi;
-
 function hasFreshValue({ code }: Source, rule: Extract<VerifierRule, { kind: "fresh-value" }>): boolean {
   const pattern = new RegExp(rule.names, "i");
   const names = new Set(Array.from(code.matchAll(/\b[A-Za-z_]\w*\b/g), ([n]) => n).filter((n) => pattern.test(n)));
-  const storedAndCompared = Array.from(names).some((name) => {
+  return Array.from(names).some((name) => {
     const stored = new RegExp(
       `\\b${name}\\s*(?:\\[[^\\]]*\\]\\s*)?(?:=(?!=)|\\+=|-=|\\+\\+|--)|(?:\\+\\+|--)\\s*${name}\\b`,
     ).test(code);
     const compared = new RegExp(`(?:<=?|>=?|[=!]=)\\s*${name}\\b|\\b${name}\\s*(?:<=?|>=?|[=!]=)`).test(code);
     return stored && compared;
   });
-  if (storedAndCompared) return true;
-  // A MAC check counts only when it is given an input, such as the received frame.
+}
+
+/* ---------- Guarded actions ---------- */
+
+function isGated({ code }: Source, rule: Extract<VerifierRule, { kind: "gate" }>): boolean {
+  const names = rule.fresh ? new RegExp(rule.fresh, "i") : null;
+  const wanted = (rule.facts ?? []).map((pattern) => new RegExp(pattern, "i"));
+  const places = guardsOf(code, rule.action);
   return (
-    rule.allowMac === true &&
-    Array.from(code.matchAll(MAC_CALL)).some(([, args]) => /[A-Za-z_]\w*/.test(args.replace(/§\d+§/g, "")))
+    places.length > 0 &&
+    places.every((facts) =>
+      facts.some((fact) => wanted.some((w) => w.test(fact)) || (names !== null && provesFresh(fact, names, code))),
+    )
   );
 }
 
@@ -272,12 +311,18 @@ function failure(source: Source, rule: VerifierRule): string {
       return checkDirective(source, rule);
     case "fresh-value":
       return hasFreshValue(source, rule) ? "" : rule.fail;
+    case "gate":
+      return isGated(source, rule) ? "" : rule.fail;
     case "any":
       return rule.rules.some((child) => failure(source, child) === "") ? "" : rule.fail;
   }
 }
 
 export function verifyPatch(patch: PatchSpec, code: string): VerifyResult {
+  if (code.length > MAX_CODE_CHARS) {
+    const detail = `Keep the file under ${MAX_CODE_CHARS} characters.`;
+    return { passed: false, checks: patch.rules.map((r) => ({ id: r.id, label: r.label, passed: false, detail })), message: detail };
+  }
   const source = lex(code, patch.language);
   const checks: RuleCheck[] = patch.rules.map((rule) => {
     const detail = failure(source, rule);
