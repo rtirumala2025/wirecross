@@ -172,6 +172,13 @@ class ProgressTests(ApiTest):
                 self.assertEqual(self.call("PUT", LAB, body=body)[0], 400)
         self.assertEqual(self.repo.progress, {})
 
+    def test_hostile_json_and_unstorable_text_are_400(self):
+        bad = ["[" * 60000, '{"attempts": ' + "9" * 5000 + "}", {"status": "in_progress", "bestPatchCode": "a\x00b"}]
+        for body in bad:
+            with self.subTest(body=str(body)[:30]):
+                self.assertEqual(self.call("PUT", LAB, body=body)[0], 400)
+        self.assertEqual(self.call("PUT", "/profile", body='{"handle": "\\ud800"}')[0], 400)
+
     def test_accepts_base64_bodies(self):
         self.assertEqual(self.call("PUT", LAB, body={"status": "in_progress"}, b64=True)[0], 200)
 

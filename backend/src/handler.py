@@ -270,11 +270,16 @@ def _body(event: dict[str, Any]) -> Row:
         raise BadRequest("Body is too large.")
     try:
         data = json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError) as exc:  # also absurdly deep or long values
         raise BadRequest("Body must be JSON.") from exc
     if not isinstance(data, dict):
         raise BadRequest("Body must be a JSON object.")
     return data
+
+
+def _storable(value: str) -> bool:
+    """Postgres text cannot hold NUL or unpaired surrogates."""
+    return "\x00" not in value and not any("\ud800" <= char <= "\udfff" for char in value)
 
 
 def _count(data: Row, name: str, maximum: int) -> int:
@@ -347,7 +352,7 @@ def put_profile(tx: Any, user_id: str, data: Row, now: datetime) -> Row:
             changes[column] = data[field]
     handle = data.get("handle")
     if handle is not None:
-        if not isinstance(handle, str) or len(handle) > MAX_HANDLE_CHARS:
+        if not isinstance(handle, str) or len(handle) > MAX_HANDLE_CHARS or not _storable(handle):
             raise BadRequest(f"handle must be a string of at most {MAX_HANDLE_CHARS} characters.")
         changes["handle"] = handle
 
@@ -362,7 +367,9 @@ def put_progress(tx: Any, user_id: str, lab_id: str, reward: int, data: Row, now
     if status not in STATUSES:
         raise BadRequest("status must be in_progress or completed.")
     patch_code = data.get("bestPatchCode")
-    if patch_code is not None and (not isinstance(patch_code, str) or len(patch_code) > MAX_PATCH_CODE_CHARS):
+    if patch_code is not None and (
+        not isinstance(patch_code, str) or len(patch_code) > MAX_PATCH_CODE_CHARS or not _storable(patch_code)
+    ):
         raise BadRequest(f"bestPatchCode must be a string of at most {MAX_PATCH_CODE_CHARS} characters, or null.")
     attempts = _count(data, "attempts", MAX_ATTEMPTS)
     tier = _count(data, "coachTierUsed", 3)

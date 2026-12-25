@@ -70,11 +70,11 @@ export PGPASSWORD=$(aws dsql generate-db-connect-admin-auth-token --hostname "$D
 ```
 
 ```bash
-psql "host=$DSQL dbname=postgres user=admin sslmode=require" -v ON_ERROR_STOP=1 -f schema.sql
+psql "host=$DSQL dbname=postgres user=admin sslmode=verify-full sslrootcert=system" -v ON_ERROR_STOP=1 -f schema.sql
 ```
 
 ```bash
-psql "host=$DSQL dbname=postgres user=admin sslmode=require" -v ON_ERROR_STOP=1 -v role_arn="$ROLE_ARN" -f roles.sql
+psql "host=$DSQL dbname=postgres user=admin sslmode=verify-full sslrootcert=system" -v ON_ERROR_STOP=1 -v role_arn="$ROLE_ARN" -f roles.sql
 ```
 
 `schema.sql` creates the `wirecross` schema and is not idempotent; add later DDL as new files.
