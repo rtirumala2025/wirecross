@@ -58,7 +58,6 @@
   body {
     background: var(--color-canvas);
     color: var(--color-fg);
-    overflow: hidden;
   }
 
   button,
