@@ -95,12 +95,19 @@ function decodeJwtClaims(jwt: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
+const claim = (claims: Record<string, unknown>, key: string): string => {
+  const value = claims[key];
+  return typeof value === "string" ? value.trim() : "";
+};
+
+/**
+ * With email sign-up, `cognito:username` is a random UUID, so the part of the email before
+ * the @ is the readable choice. It is also the only part the API stores.
+ */
 function pickHandle(claims: Record<string, unknown>): string {
-  for (const key of ["preferred_username", "cognito:username", "email", "name"]) {
-    const value = claims[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  return "Signed in";
+  const handle =
+    claim(claims, "preferred_username") || claim(claims, "name") || claim(claims, "email").split("@")[0];
+  return handle.slice(0, 64) || "Signed in";
 }
 
 /**
@@ -142,6 +149,7 @@ export async function completeSignIn(config: CognitoConfig, code: string, state:
     idToken,
     sub: claims.sub,
     handle: pickHandle(claims),
+    email: claim(claims, "email") || undefined,
     expiresAt: Date.now() + expiresIn * 1000,
   };
   writeSession(session);

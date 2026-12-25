@@ -5,6 +5,7 @@
  * sync with the AWS API. Every read and write happens in an effect or event handler.
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { expireSession, readSession, removeSession, type AuthSession } from "@/lib/auth/session";
 import { useAuth } from "@/lib/auth/useAuth";
 import { LABS, findLab } from "@/lib/curriculum/seed-labs";
 import type { CoachTier, LabProgress, Profile, UserProgress } from "@/lib/engine/types";
@@ -36,8 +37,8 @@ const emptyLab = (): LabProgress => ({
 /* ---------- Dates ---------- */
 
 /** Local calendar day as YYYY-MM-DD, shifted by whole days. */
-function dayKey(offset = 0): string {
-  const date = new Date();
+function dayKey(offset = 0, from = new Date()): string {
+  const date = new Date(from);
   date.setDate(date.getDate() + offset);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -157,7 +158,8 @@ function read(): UserProgress {
 /** Forgets everything saved in this browser. The way out of a broken save. */
 export function resetProgress(): void {
   try {
-    for (const key of [KEY, "wirecross.completedScenarios"]) window.localStorage.removeItem(key);
+    const legacy = ["uart-snooping", "ssh-credentials", "lock-replay"].map((id) => `wirecross:code:${id}`);
+    for (const key of [KEY, "wirecross.completedScenarios", ...legacy]) window.localStorage.removeItem(key);
   } catch {
     // Storage blocked: there is nothing saved to remove.
   }
@@ -225,21 +227,37 @@ export const saveProfile = (profile: Profile) => updateProgress((progress) => ({
 
 /* ---------- Cloud sync ---------- */
 
+/** The request cannot be made with this sign-in any more. Signing in again fixes it. */
+export class SessionEnded extends Error {}
+
 /** Null until NEXT_PUBLIC_AWS_API_URL is set. */
 function apiBase(): string | null {
   const value = process.env.NEXT_PUBLIC_AWS_API_URL?.trim();
   return value ? value.replace(/\/+$/, "") : null;
 }
 
-async function api(token: string, path: string, body?: unknown): Promise<Record<string, unknown>> {
+async function api(
+  token: string,
+  path: string,
+  body?: unknown,
+  method = body === undefined ? "GET" : "PUT",
+): Promise<Record<string, unknown>> {
+  // Signed out, or the token ran out, since this request was queued.
+  if (readSession()?.idToken !== token) throw new SessionEnded();
   const response = await fetch(`${apiBase()}${path}`, {
-    method: body === undefined ? "GET" : "PUT",
+    method,
     headers: {
       authorization: `Bearer ${token}`,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  // 410: the account was deleted from another device.
+  if (response.status === 401 || response.status === 410) {
+    if (response.status === 401) expireSession();
+    else removeSession();
+    throw new SessionEnded();
+  }
   if (!response.ok) throw new Error(`Sync request failed (${response.status}).`);
   const data: unknown = await response.json();
   if (!isRecord(data)) throw new Error("Unexpected sync response.");
@@ -318,11 +336,15 @@ async function syncAll(token: string, sub: string, handle: string): Promise<void
     const profile =
       local.profile ??
       (skillLevel && focusTrack && hardwareSetup ? ({ skillLevel, focusTrack, hardwareSetup } as Profile) : null);
+    // A longer streak earned on another device counts, along with the day it was last extended.
+    const { lastActiveAt } = remoteProfile ?? {};
+    const longer = typeof streakDays === "number" && streakDays > local.streakDays && typeof lastActiveAt === "string";
     return {
       ...local,
       labs,
       profile,
-      streakDays: Math.max(local.streakDays, typeof streakDays === "number" ? streakDays : 0),
+      streakDays: longer ? streakDays : local.streakDays,
+      lastActiveOn: longer ? dayKey(0, new Date(lastActiveAt)) : local.lastActiveOn,
     };
   });
 
@@ -339,6 +361,20 @@ async function syncAll(token: string, sub: string, handle: string): Promise<void
   });
   for (const { slug } of stale) await pushLab(token, slug);
   if (snapshot.progress.profile) await pushProfile(token, handle);
+}
+
+/** Whether this build can save progress to, and delete it from, an account. */
+export const cloudSyncAvailable = () => apiBase() !== null;
+
+/**
+ * Deletes the account and everything stored for it, then this browser's copy and sign-in.
+ * Throws without touching local data if the server did not confirm.
+ */
+export async function deleteAccount(session: AuthSession): Promise<void> {
+  const result = await api(session.idToken, "/profile", undefined, "DELETE");
+  if (result.deleted !== true) throw new Error("The account was not deleted.");
+  resetProgress();
+  removeSession();
 }
 
 /** One sync per account per page load, shared by every component. */

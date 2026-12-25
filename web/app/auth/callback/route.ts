@@ -11,7 +11,7 @@ export function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const state = searchParams.get("state");
   if (searchParams.has("error") || !code || !state) {
-    target.searchParams.set("error", "1");
+    target.searchParams.set("error", searchParams.get("error") === "access_denied" ? "cancelled" : "failed");
   } else {
     target.searchParams.set("code", code);
     target.searchParams.set("state", state);
