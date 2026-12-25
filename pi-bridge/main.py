@@ -3,6 +3,7 @@
 Two modes:
 - sim:    no hardware attached. Streams short canned frames per scenario, always labelled as simulated.
 - serial: reads lines from SERIAL_PORT at 115200 baud and forwards them to every connected client.
+          If the device is unplugged or fails, the bridge says so and retries every few seconds.
 
 Run locally (no hardware):  SIM_MODE=true python main.py
 Run on the Raspberry Pi:    SERIAL_PORT=/dev/ttyACM0 python main.py   (or SERIAL_PORT=auto)
@@ -26,12 +27,17 @@ from typing import Annotated, Literal, NamedTuple
 import serial
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator
 from serial.tools import list_ports
 
 BAUD_RATE = 115200
 SIM_DELAY_SECONDS = 0.35
-# Browsers on these origins may use the bridge. Browsers block ws:// from https pages,
+# A device that stops reading must fail the write, not freeze the event loop.
+WRITE_TIMEOUT_SECONDS = 1.0
+SERIAL_RETRY_SECONDS = 3.0
+# Counted in UTF-8 bytes, because that is what the device receives.
+MAX_WRITE_BYTES = 256
+# Browsers may use the bridge from these pages. Browsers block ws:// from https pages,
 # so the hosted site needs wss:// (or local hosting) once Task 6 ships.
 ALLOWED_ORIGINS = ["http://localhost:3000", "https://wirecross.io"]
 SCENARIOS = ("uart-snooping", "ssh-credentials", "lock-replay")
@@ -68,7 +74,14 @@ class StatusMessage(BaseModel):
 
 class WriteMessage(BaseModel):
     type: Literal["write"]
-    data: str = Field(max_length=256)
+    data: str
+
+    @field_validator("data")
+    @classmethod
+    def fits_one_write(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > MAX_WRITE_BYTES:
+            raise ValueError(f"data must be {MAX_WRITE_BYTES} bytes or fewer")
+        return value
 
 
 class SubscribeMessage(BaseModel):
@@ -197,43 +210,73 @@ def current_status(state: BridgeState) -> StatusMessage:
 def list_serial_ports() -> list[str]:
     try:
         return [port.device for port in list_ports.comports()]
-    except Exception:  # pyserial can fail on some platforms; /health must still answer
+    except Exception:  # pyserial can fail on some platforms; startup must still succeed
         return []
 
 
 # ---------- Serial mode ----------
 
 
+def drop_serial(state: BridgeState, port: serial.Serial | None, reason: str) -> None:
+    """Record a lost device and close its handle. Ignored if that handle is no longer the current one."""
+    if port is None or state.serial_port is not port:
+        return
+    state.serial_port = None
+    state.serial_error = reason
+    try:
+        port.close()
+    except (serial.SerialException, OSError):
+        pass
+
+
+def write_serial_line(state: BridgeState, port: serial.Serial, payload: bytes) -> None:
+    """Runs in a worker thread, so a device that stops reading cannot block the event loop."""
+    with state.write_lock:
+        port.write(payload)
+
+
 def open_serial(state: BridgeState, loop: asyncio.AbstractEventLoop) -> None:
-    """Open the port and start the reader thread. Failures are recorded, never faked."""
+    """Open the port and start its reader thread. Failures are recorded, never faked."""
     assert state.port is not None
     try:
-        state.serial_port = serial.Serial(state.port, BAUD_RATE, timeout=0.5)
+        port = serial.Serial(state.port, BAUD_RATE, timeout=0.5, write_timeout=WRITE_TIMEOUT_SECONDS)
     except (serial.SerialException, OSError, ValueError) as exc:
         state.serial_error = str(exc) or exc.__class__.__name__
         return
+    state.serial_port = port
+    state.serial_error = None
     threading.Thread(
-        target=read_serial_lines, args=(state, loop), name="serial-reader", daemon=True
+        target=read_serial_lines, args=(state, port, loop), name="serial-reader", daemon=True
     ).start()
 
 
-def read_serial_lines(state: BridgeState, loop: asyncio.AbstractEventLoop) -> None:
+def read_serial_lines(state: BridgeState, port: serial.Serial, loop: asyncio.AbstractEventLoop) -> None:
     """Worker thread: read lines and hand each one to the event loop, thread-safely."""
-    port = state.serial_port
     frames = state.frames
-    assert port is not None and frames is not None
+    assert frames is not None
     while not state.stop_reader.is_set():
         try:
             raw_line = port.readline()
         except (serial.SerialException, OSError) as exc:
             if state.stop_reader.is_set():
                 return  # port closed on shutdown
-            state.serial_error = str(exc)
+            drop_serial(state, port, f"read failed: {exc}")
             loop.call_soon_threadsafe(frames.put_nowait, build_frame("SYS", f"serial read failed: {exc}", "alert"))
             return
         text = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
         if text:
             loop.call_soon_threadsafe(frames.put_nowait, build_frame("RX", text, "info"))
+
+
+async def serial_supervisor(state: BridgeState, loop: asyncio.AbstractEventLoop) -> None:
+    """Re-open the device after it is unplugged or fails. Runs until shutdown."""
+    while True:
+        await asyncio.sleep(SERIAL_RETRY_SECONDS)
+        if state.serial_port is not None:
+            continue
+        await asyncio.to_thread(open_serial, state, loop)
+        if state.serial_port is not None and state.frames is not None:
+            state.frames.put_nowait(build_frame("SYS", f"serial device {state.port} reconnected", "info"))
 
 
 async def broadcast_serial_frames(state: BridgeState) -> None:
@@ -268,22 +311,32 @@ async def stream_sim_scenario(ws: WebSocket, scenario: ScenarioId) -> None:
 
 async def handle_write(ws: WebSocket, state: BridgeState, data: str) -> None:
     """Sim: echo a labelled RX frame. Serial: forward data + newline and echo the TX frame."""
+    if "\n" in data or "\r" in data:
+        await ws.send_json(
+            StatusMessage(serialConnected=serial_ok(state), detail="Write rejected: one line at a time.").model_dump(
+                exclude_none=True
+            )
+        )
+        return
     if state.mode == "sim":
         echo = build_frame("RX", f"echo: {data} (simulated: no device attached)", "info")
         await ws.send_json(FrameMessage(frame=echo).model_dump())
         return
-    if "\n" in data or "\r" in data:
-        await ws.send_json(StatusMessage(serialConnected=serial_ok(state), detail="Write rejected: one line at a time.").model_dump(exclude_none=True))
-        return
-    if not serial_ok(state) or state.serial_port is None or state.frames is None:
-        await ws.send_json(StatusMessage(serialConnected=False, detail="Write not sent: no serial device is attached.").model_dump(exclude_none=True))
+    port = state.serial_port
+    if port is None or state.serial_error is not None or state.frames is None:
+        await ws.send_json(
+            StatusMessage(serialConnected=False, detail="Write not sent: no serial device is attached.").model_dump(
+                exclude_none=True
+            )
+        )
         return
     try:
-        with state.write_lock:
-            state.serial_port.write(f"{data}\n".encode("utf-8"))
+        await asyncio.to_thread(write_serial_line, state, port, f"{data}\n".encode("utf-8"))
     except (serial.SerialException, OSError) as exc:
-        state.serial_error = str(exc)
-        await ws.send_json(StatusMessage(serialConnected=False, detail=f"Write failed: {exc}").model_dump(exclude_none=True))
+        drop_serial(state, port, f"write failed: {exc}")
+        await ws.send_json(
+            StatusMessage(serialConnected=False, detail=f"Write failed: {exc}").model_dump(exclude_none=True)
+        )
         return
     state.frames.put_nowait(build_frame("TX", data, "info"))
 
@@ -298,39 +351,44 @@ def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        loop = asyncio.get_running_loop()
         state.frames = asyncio.Queue()
+        tasks = [asyncio.create_task(broadcast_serial_frames(state))]
         if state.mode == "serial":
-            open_serial(state, asyncio.get_running_loop())
-        broadcaster = asyncio.create_task(broadcast_serial_frames(state))
+            open_serial(state, loop)  # first attempt is synchronous, so the startup status is accurate
+            tasks.append(asyncio.create_task(serial_supervisor(state, loop)))
         yield
-        broadcaster.cancel()
+        for task in tasks:
+            task.cancel()
         state.stop_reader.set()
-        if state.serial_port is not None:
-            state.serial_port.close()
+        port_handle, state.serial_port = state.serial_port, None
+        if port_handle is not None:
+            port_handle.close()
 
     app = FastAPI(title="WireCross Pi bridge", lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["GET"], allow_headers=["*"])
 
     @app.get("/health")
     def health() -> dict[str, object]:
+        # Deliberately no device list: this endpoint is reachable from the whole LAN.
         return {
             "status": "ok",
             "mode": state.mode,
             "serialConnected": serial_ok(state),
-            "serialPorts": list_serial_ports(),
+            "serialError": state.serial_error,
             "scenarios": list(SCENARIOS),
         }
 
     @app.websocket("/ws")
     @app.websocket("/ws/hardware")
     async def bridge_socket(ws: WebSocket) -> None:
-        # Browsers always send Origin on WebSocket handshakes. Refusing unknown origins stops
-        # a random web page from driving a USB device on the local network.
-        origin = ws.headers.get("origin")
-        if origin is not None and origin not in ALLOWED_ORIGINS:
-            await ws.close(code=1008)
-            return
+        # Browsers always send Origin on WebSocket handshakes, so a missing or unknown Origin is refused.
+        # This stops other websites from driving the device. It is not authentication: a script on the
+        # LAN can forge Origin. The 1008 close is sent after the handshake so the browser can read it.
         await ws.accept()
+        if ws.headers.get("origin") not in ALLOWED_ORIGINS:
+            await ws.close(code=1008, reason="origin not allowed")
+            return
         state.clients.add(ws)
         stream: asyncio.Task[None] | None = None
         try:
