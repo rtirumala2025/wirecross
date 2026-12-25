@@ -4,7 +4,7 @@ Read this with `CLAUDE.md`, which holds the architecture, design system and rule
 
 ## Where things stand
 
-`main` is the working branch. The last code commit is `4f8a3c0`.
+`main` is the working branch. Latest commit when this note was written: `f83c804`.
 
 | Item | State |
 | --- | --- |
@@ -57,3 +57,5 @@ The brief already sets the goal: capture one unlock frame, replay it, then make 
 - The log's hex column makes long network lines hard to read.
 - Phone widths are unusable. Reset popups do not take focus or have a dialog name.
 - `web/README.md` and `web/public/*.svg` are starter leftovers.
+- There is no automated test suite. Verification is lint, build and manual browser checks.
+- Live Hardware mode has never been run. No physical Arduino or Raspberry Pi has been used with this project.

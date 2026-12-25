@@ -7,7 +7,7 @@ Interactive hardware/IoT cybersecurity learning platform: "Tinkercad meets TryHa
 | Mode | Path | Backend |
 | --- | --- | --- |
 | **Browser Simulation** | Entirely client-side TypeScript in `web/` | None |
-| **Live Hardware-in-the-Loop** (Task 6) | `web/` ⇄ WebSocket ⇄ FastAPI on Raspberry Pi 3B+ ⇄ USB/UART ⇄ Arduino Uno | `pi-bridge/` |
+| **Live Hardware-in-the-Loop** (Task 6, not started) | `web/` ⇄ WebSocket ⇄ FastAPI on Raspberry Pi 3B+ ⇄ USB/UART ⇄ Arduino Uno | `pi-bridge/` (not built yet) |
 
 Simulation Mode must keep working with no network and no environment variables.
 
@@ -16,8 +16,8 @@ Simulation Mode must keep working with no network and no environment variables.
 | Folder | Responsibility |
 | --- | --- |
 | `web/` | Next.js App Router + TypeScript + Tailwind v4 + React Flow UI and the simulation engine |
-| `pi-bridge/` | FastAPI + WebSocket + pyserial bridge running on the Raspberry Pi 3B+ |
-| `firmware/` | Arduino C++ sketches, one folder per scenario |
+| `pi-bridge/` | FastAPI + WebSocket + pyserial bridge for the Raspberry Pi 3B+. **Not built yet:** `main.py` and `requirements.txt` are empty. |
+| `firmware/` | Arduino C++ sketches, one folder per scenario. **Not built yet:** `scenario1_serial/scenario1_serial.ino` is empty. The Scenario 1 firmware currently exists only as `defaultPatchCode` in `web/lib/scenarios/registry.ts`. |
 | `docs/` | Project documentation |
 
 ### `web/` layout
@@ -106,7 +106,7 @@ Aurora DSQL stores optional club workshop metrics.
 - The Arduino Uno uses **5V logic**; the Raspberry Pi 3B+ GPIO uses **3.3V** and is not 5V tolerant.
 - v1 connects them over **USB** (`/dev/ttyACM0` or `/dev/ttyUSB0`) at **115200 baud**.
 - Direct TX/RX GPIO wiring **requires a 5V-to-3.3V logic level shifter**.
-- Default bridge URL: `ws://raspberrypi.local:8000/ws/hardware`. Browsers block `ws://` from an `https://` page, so Task 6 needs local hosting or `wss://`.
+- Planned default bridge URL (not built yet): `ws://raspberrypi.local:8000/ws/hardware`. Browsers block `ws://` from an `https://` page, so Task 6 needs local hosting or `wss://`.
 - Frame contract: see `PacketFrame` in `web/lib/types.ts`. `timestamp` is ISO-8601 UTC.
 
 ## Verification Commands
