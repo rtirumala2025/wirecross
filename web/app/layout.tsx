@@ -15,7 +15,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "WireCross",
-  description: "Interactive hardware and IoT security lab",
+  description: "WireCross: the hands-on hardware & IoT security lab",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
