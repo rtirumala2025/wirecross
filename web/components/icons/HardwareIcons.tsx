@@ -124,6 +124,24 @@ export function HostTerminalIcon({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Mac mini, seen from above: rounded-square enclosure, rear port row along the top edge,
+ * two vent slots, and a single front LED at the bottom corner that takes the status accent.
+ * Not used by a scenario yet; exported so a future scenario can place a Mac mini host.
+ */
+export function MacMiniIcon({ status, className }: HardwareIconProps) {
+  return (
+    <Frame className={className}>
+      <rect x="8" y="8" width="32" height="32" rx="6" />
+      <rect x="13" y="12" width="4" height="2.5" rx="0.6" />
+      <rect x="20" y="12" width="4" height="2.5" rx="0.6" />
+      <rect x="27" y="12" width="6" height="2.5" rx="0.6" />
+      <path d="M15 23h18M15 27h18" />
+      <circle cx="36" cy="36" r="1.3" fill="currentColor" stroke="none" className={accentOf(status)} />
+    </Frame>
+  );
+}
+
 /** Network service: shield badge. Locked when hardened, open otherwise; the shield takes the status accent. */
 export function SshServiceIcon({ status, className }: HardwareIconProps) {
   const locked = status === "hardened";
