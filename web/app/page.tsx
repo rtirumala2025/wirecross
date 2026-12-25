@@ -1,11 +1,18 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Cpu, ExternalLink } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ArduinoIcon, RaspberryPiIcon } from "@/components/icons/HardwareIcons";
+import { getCognitoConfig } from "@/lib/auth/cognito";
 import { labsInUnit } from "@/lib/curriculum/seed-labs";
 import { UNITS } from "@/lib/curriculum/units";
 
 const REPO = "https://github.com/rtirumala2025/wirecross";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+/** Sign-in links appear only once accounts are configured. */
+const accountsAvailable = getCognitoConfig() !== null;
 
 const STEPS = [
   {
@@ -34,12 +41,12 @@ const PARTS = [
   {
     name: "Pi Bridge",
     stack: "FastAPI + WebSocket",
-    note: "Reads the Arduino serial port on a Raspberry Pi. Simulation mode runs without hardware.",
+    note: "Reads an Arduino serial port on a Raspberry Pi or Mac mini. Written and tested in simulation, not yet connected to the labs.",
   },
   {
     name: "Target hardware",
     stack: "Arduino Uno + Raspberry Pi 3B+",
-    note: "Linked over USB serial at 115200 baud.",
+    note: "Planned. The sketches are written but not yet compiled or flashed to a board.",
   },
 ];
 
@@ -64,7 +71,7 @@ function Nav() {
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-6 text-[13px] text-muted md:flex">
           <a href="#curriculum" className="hover:text-fg">Curriculum</a>
-          <Link href="/login" className="hover:text-fg">Sign in</Link>
+          {accountsAvailable && <Link href="/login" className="hover:text-fg">Sign in</Link>}
           <a href="#architecture" className="hover:text-fg">Architecture</a>
           <a href={REPO} className="hover:text-fg" target="_blank" rel="noopener noreferrer">
             GitHub
@@ -84,7 +91,7 @@ function Nav() {
       </div>
       <nav aria-label="Sections" className="flex gap-5 border-t border-line px-5 text-[13px] text-muted md:hidden">
         <a href="#curriculum" className="py-2.5 hover:text-fg">Curriculum</a>
-        <Link href="/login" className="py-2.5 hover:text-fg">Sign in</Link>
+        {accountsAvailable && <Link href="/login" className="py-2.5 hover:text-fg">Sign in</Link>}
         <a href="#architecture" className="py-2.5 hover:text-fg">Architecture</a>
         <a href={REPO} className="py-2.5 hover:text-fg" target="_blank" rel="noopener noreferrer">
           GitHub
@@ -106,8 +113,8 @@ function Hero() {
           TryHackMe for Hardware.
         </h1>
         <p className="max-w-xl text-[17px] leading-7 text-muted">
-          Intercept UART signals, exploit weak SSH configs, replay RF/serial frames, and patch live
-          firmware—right in your browser, with a FastAPI bridge for Arduino &amp; Raspberry Pi hardware.
+          Intercept UART signals, exploit weak SSH configs, replay serial frames, and patch simulated
+          firmware—right in your browser. No hardware needed.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link
@@ -188,7 +195,7 @@ function Curriculum() {
                 href="/learn"
                 className="group flex h-full flex-col gap-3 rounded-xl border border-line bg-panel p-6 transition-colors duration-150 ease-standard hover:border-line-hover motion-reduce:transition-none"
               >
-                <span className="font-mono text-xs text-muted tabular-nums">UNIT 0{unit.order}</span>
+                <span className="font-mono text-xs text-muted tabular-nums">UNIT {String(unit.order).padStart(2, "0")}</span>
                 <h3 className="text-[18px] leading-6 font-semibold">{unit.title}</h3>
                 <p className="text-[15px] leading-6 text-muted">{unit.description}</p>
                 <ul className="mt-auto flex flex-wrap gap-1 pt-2">
@@ -272,7 +279,7 @@ function Footer() {
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1">
           <Link href="/learn" className="py-2 hover:text-fg">Skill map</Link>
-          <Link href="/login" className="py-2 hover:text-fg">Sign in</Link>
+          {accountsAvailable && <Link href="/login" className="py-2 hover:text-fg">Sign in</Link>}
           <a href="#curriculum" className="py-2 hover:text-fg">Curriculum</a>
           <a href="#architecture" className="py-2 hover:text-fg">Architecture</a>
           <a href={REPO} className="py-2 hover:text-fg" target="_blank" rel="noopener noreferrer">
@@ -281,6 +288,9 @@ function Footer() {
           </a>
         </nav>
       </div>
+      <p className="mx-auto max-w-6xl px-5 pb-8 text-xs text-muted">
+        Practise only on devices you own or are allowed to test. WireCross is not affiliated with TryHackMe.
+      </p>
     </footer>
   );
 }

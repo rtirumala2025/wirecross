@@ -104,16 +104,64 @@ function migrateLegacy(): UserProgress {
   return progress;
 }
 
+const text = (value: unknown) => (typeof value === "string" ? value : null);
+const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
+
+/** Saved data can be hand-edited or out of date, so every field is checked before use. */
+function sanitize(saved: Record<string, unknown>): UserProgress {
+  const progress = emptyProgress();
+  for (const [slug, entry] of Object.entries(saved.labs as Record<string, unknown>)) {
+    if (!findLab(slug) || !isRecord(entry)) continue;
+    progress.labs[slug] = {
+      status: entry.status === "completed" ? "completed" : "in_progress",
+      attempts: count(entry.attempts),
+      coachTier: Math.min(3, Math.floor(count(entry.coachTier))) as LabProgress["coachTier"],
+      xpEarned: count(entry.xpEarned),
+      bestPatchCode: text(entry.bestPatchCode),
+      draft: text(entry.draft),
+      deployedCode: text(entry.deployedCode),
+      flagCaptured: entry.flagCaptured === true,
+      completedAt: text(entry.completedAt),
+      updatedAt: text(entry.updatedAt) ?? new Date(0).toISOString(),
+    };
+  }
+  const { profile } = saved;
+  if (
+    isRecord(profile) &&
+    ["beginner", "basics", "vet"].includes(profile.skillLevel as string) &&
+    ["embedded", "iot", "firmware-rf", "all"].includes(profile.focusTrack as string) &&
+    ["browser", "arduino", "raspberry-pi", "mac-mini"].includes(profile.hardwareSetup as string)
+  ) {
+    progress.profile = profile as unknown as UserProgress["profile"];
+  }
+  return {
+    ...progress,
+    ownerSub: text(saved.ownerSub),
+    streakDays: count(saved.streakDays),
+    lastActiveOn: text(saved.lastActiveOn),
+  };
+}
+
 function read(): UserProgress {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw === null) return migrateLegacy();
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed) || parsed.version !== 2 || !isRecord(parsed.labs)) return emptyProgress();
-    return { ...emptyProgress(), ...parsed } as UserProgress;
+    return sanitize(parsed);
   } catch {
     return emptyProgress();
   }
+}
+
+/** Forgets everything saved in this browser. The way out of a broken save. */
+export function resetProgress(): void {
+  try {
+    for (const key of [KEY, "wirecross.completedScenarios"]) window.localStorage.removeItem(key);
+  } catch {
+    // Storage blocked: there is nothing saved to remove.
+  }
+  publish(emptyProgress());
 }
 
 /** Loads saved progress once. Call from an effect or event handler. */

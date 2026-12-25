@@ -47,7 +47,7 @@ export function LoginPanel() {
     }
   }
 
-  const locked = !config || busy || exchanging;
+  const locked = busy || exchanging;
 
   return (
     <section
@@ -60,10 +60,12 @@ export function LoginPanel() {
       </div>
 
       <h1 id="login-title" className="mt-6 text-[22px] font-semibold tracking-tight">
-        Sign in
+        {config ? "Sign in" : "No account needed"}
       </h1>
       <p className="mt-2 text-[15px] leading-[22px] text-muted">
-        Sign in to sync progress, XP and streaks. Guests keep their progress in this browser.
+        {config
+          ? "Sign in to sync progress, XP and streaks. Guests keep their progress in this browser."
+          : "Accounts are not available yet. Your progress is saved in this browser."}
       </p>
 
       {exchanging && (
@@ -76,31 +78,27 @@ export function LoginPanel() {
           Sign-in did not complete. Try again, or continue as a guest.
         </p>
       )}
-      {!config && (
-        <p className="mt-4 text-[13px] text-muted">
-          Sign-in is not set up in this build. Guest mode works without it.
-        </p>
+      {config && (
+        <div className="mt-6 flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => start("Google")}
+            disabled={locked}
+            className="flex h-10 items-center justify-center rounded-lg border border-line-hover text-[13px] font-medium text-fg hover:border-muted disabled:opacity-50"
+          >
+            Continue with Google
+          </button>
+          <button
+            type="button"
+            onClick={() => start()}
+            disabled={locked}
+            className="flex h-10 items-center justify-center gap-2 rounded-lg bg-copper text-[13px] font-medium text-canvas hover:opacity-90 disabled:opacity-50"
+          >
+            <Mail className="size-4" aria-hidden />
+            Sign in with email
+          </button>
+        </div>
       )}
-
-      <div className="mt-6 flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={() => start("Google")}
-          disabled={locked}
-          className="flex h-10 items-center justify-center rounded-lg border border-line-hover text-[13px] font-medium text-fg hover:border-muted disabled:opacity-50"
-        >
-          Continue with Google
-        </button>
-        <button
-          type="button"
-          onClick={() => start()}
-          disabled={locked}
-          className="flex h-10 items-center justify-center gap-2 rounded-lg bg-copper text-[13px] font-medium text-canvas hover:opacity-90 disabled:opacity-50"
-        >
-          <Mail className="size-4" aria-hidden />
-          Sign in with email
-        </button>
-      </div>
 
       <div className="mt-6 border-t border-line pt-4">
         <Link

@@ -49,7 +49,7 @@ export function UnitRail({
     <section aria-labelledby={`unit-${unit.id}`} className="flex flex-col items-center gap-4">
       <div className="w-full max-w-md rounded-lg border border-line bg-panel p-4">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span className="font-mono tabular-nums">UNIT 0{unit.order}</span>
+          <span className="font-mono tabular-nums">UNIT {String(unit.order).padStart(2, "0")}</span>
           <span className="rounded border border-line-hover px-1.5 py-px">{TRACKS.find((t) => t.id === unit.track)?.label}</span>
           {focused && <span className="rounded border border-copper px-1.5 py-px text-copper">Your focus</span>}
           <span className="ml-auto tabular-nums">

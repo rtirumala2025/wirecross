@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { getCognitoConfig } from "@/lib/auth/cognito";
 import { useAuth } from "@/lib/auth/useAuth";
+
+const accountsAvailable = getCognitoConfig() !== null;
 
 /** Guests see a quiet "Sign in" link. Signed-in users see their handle and Sign out. */
 export function AccountControl() {
   const { state, signOut } = useAuth();
 
-  if (state.status === "loading") return null;
+  if (!accountsAvailable || state.status === "loading") return null;
 
   if (state.status === "signed-out") {
     return (

@@ -1,6 +1,6 @@
 # WireCross web
 
-The browser lab: a Next.js App Router app with a React Flow topology canvas and the simulation engine for Scenarios 1 and 2.
+The browser lab: a Next.js App Router app with a React Flow topology canvas and the simulation engine for all the labs.
 
 For what WireCross is, the curriculum and the quickstart, see the [root README](../README.md).
 
@@ -22,7 +22,7 @@ Simulation Mode needs no environment variables and no network.
 - **Environment variables:** none for Simulation Mode. Sign-in and cloud sync use the variables in `.env.example`.
 - **Domain:** `wirecross.vercel.app`.
 
-No `vercel.json` is needed. The app has no custom routing or headers.
+No `vercel.json` is needed. Security headers, including the Content-Security-Policy, are set in `next.config.ts`; the policy allows calls to other origins only for the `NEXT_PUBLIC_` cloud URLs present at build time.
 
 ## Where things live
 

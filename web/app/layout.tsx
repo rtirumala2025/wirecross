@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { SITE_URL } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -13,10 +14,9 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
-const SITE_URL = "https://wirecross.vercel.app";
 const TITLE = "WireCross — TryHackMe for Hardware";
 const DESCRIPTION =
-  "The hands-on hardware & IoT security lab. Intercept UART signals, exploit weak SSH configs, and patch live firmware—right in your browser.";
+  "The hands-on hardware & IoT security lab. Intercept UART signals, exploit weak SSH configs, and patch simulated firmware—right in your browser.";
 
 // metadataBase makes the relative og/twitter URLs absolute to the public domain,
 // so no build falls back to localhost.
