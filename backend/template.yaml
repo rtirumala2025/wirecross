@@ -1,35 +1,101 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: WireCross progress API. HTTP API with a Cognito JWT authorizer, one Python Lambda, and Aurora DSQL.
+Description: >-
+  WireCross API. Cognito sign-in, HTTP API with a Cognito JWT authorizer, one Python Lambda
+  and Aurora DSQL. Every part is serverless and billed by use.
 
-# The user pool, app client, Google identity provider and DSQL cluster are created by hand
-# (see README.md). This stack only wires the API to them, so it cannot delete your user data.
+# The user pool and DSQL cluster are retained when the stack is deleted and have deletion
+# protection, so removing the stack cannot remove user data.
 
 Parameters:
-  UserPoolId:
+  CognitoDomainPrefix:
     Type: String
-    Description: Cognito user pool id, for example us-east-2_AbC123xyz.
-    AllowedPattern: "^[a-z0-9-]+_[A-Za-z0-9]+$"
-  UserPoolClientId:
-    Type: String
-    Description: Public app client id. The ID token's aud claim must match this value.
-    AllowedPattern: "^[A-Za-z0-9]+$"
-  DsqlEndpoint:
-    Type: String
-    Description: Aurora DSQL cluster endpoint hostname, for example abc123.dsql.us-east-2.on.aws.
+    Description: Hosted UI domain prefix. Must be unique in the region.
+    AllowedPattern: "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+  CallbackUrls:
+    Type: CommaDelimitedList
+    Default: "http://localhost:3000/auth/callback,https://wirecross.vercel.app/auth/callback"
+  LogoutUrls:
+    Type: CommaDelimitedList
+    Default: "http://localhost:3000/,https://wirecross.vercel.app/"
   AllowedOrigins:
     Type: CommaDelimitedList
-    Default: "https://wirecross.io,https://wirecross.vercel.app,http://localhost:3000"
+    Default: "http://localhost:3000,https://wirecross.vercel.app"
     Description: Browser origins allowed to call the API (CORS).
+  GoogleClientId:
+    Type: String
+    Default: ""
+    Description: Google OAuth client id. Leave empty to deploy without Google sign-in.
+  GoogleClientSecret:
+    Type: String
+    Default: ""
+    NoEcho: true
 
-Globals:
-  Function:
-    Runtime: python3.12
-    Architectures: [x86_64]
-    Timeout: 10
-    MemorySize: 256
+Conditions:
+  HasGoogle: !Not [!Equals [!Ref GoogleClientId, ""]]
 
 Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-users"
+      UserPoolTier: ESSENTIALS
+      DeletionProtection: ACTIVE
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref CognitoDomainPrefix
+      UserPoolId: !Ref UserPool
+
+  GoogleProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: HasGoogle
+    Properties:
+      UserPoolId: !Ref UserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleClientId
+        client_secret: !Ref GoogleClientSecret
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
+        username: sub
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: wirecross-web
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      CallbackURLs: !Ref CallbackUrls
+      LogoutURLs: !Ref LogoutUrls
+      SupportedIdentityProviders:
+        - COGNITO
+        - !If [HasGoogle, !Ref GoogleProvider, !Ref "AWS::NoValue"]
+      PreventUserExistenceErrors: ENABLED
+
+  DsqlCluster:
+    Type: AWS::DSQL::Cluster
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      DeletionProtectionEnabled: true
+
   ProgressApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -39,56 +105,73 @@ Resources:
         AllowMethods: [GET, PUT, OPTIONS]
         AllowHeaders: [authorization, content-type]
         MaxAge: 600
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
       Auth:
         DefaultAuthorizer: CognitoJwt
         Authorizers:
           CognitoJwt:
             IdentitySource: "$request.header.Authorization"
             JwtConfiguration:
-              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPoolId}"
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
               audience:
-                - !Ref UserPoolClientId
+                - !Ref UserPoolClient
 
   ProgressFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: .
+      CodeUri: src/
       Handler: handler.lambda_handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      Timeout: 10
+      MemorySize: 256
       Environment:
         Variables:
-          DSQL_ENDPOINT: !Ref DsqlEndpoint
-          DSQL_USER: admin
+          DSQL_CLUSTER_ENDPOINT: !GetAtt DsqlCluster.Endpoint
+          DSQL_DB_ROLE: wirecross_api
           DSQL_DATABASE: postgres
       Policies:
-        # Admin connect is required while the schema is applied with the admin role.
-        # TODO: replace with a scoped database role (dsql:DbConnect) once one is created.
+        # Non-admin connect only. roles.sql maps this IAM role to the wirecross_api database role.
         - Statement:
             - Effect: Allow
-              Action: dsql:DbConnectAdmin
-              Resource: !Sub "arn:${AWS::Partition}:dsql:${AWS::Region}:${AWS::AccountId}:cluster/*"
+              Action: dsql:DbConnect
+              Resource: !GetAtt DsqlCluster.ResourceArn
       Events:
         Health:
           Type: HttpApi
-          Properties:
-            ApiId: !Ref ProgressApi
-            Path: /health
-            Method: GET
-            Auth:
-              Authorizer: NONE
+          Properties: { ApiId: !Ref ProgressApi, Path: /health, Method: GET, Auth: { Authorizer: NONE } }
+        Curriculum:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ProgressApi, Path: /curriculum, Method: GET }
+        GetProfile:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ProgressApi, Path: /profile, Method: GET }
+        PutProfile:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ProgressApi, Path: /profile, Method: PUT }
         ListProgress:
           Type: HttpApi
-          Properties:
-            ApiId: !Ref ProgressApi
-            Path: /progress
-            Method: GET
+          Properties: { ApiId: !Ref ProgressApi, Path: /progress, Method: GET }
         PutProgress:
           Type: HttpApi
-          Properties:
-            ApiId: !Ref ProgressApi
-            Path: /progress/{scenario_id}
-            Method: PUT
+          Properties: { ApiId: !Ref ProgressApi, Path: "/progress/{lab_id}", Method: PUT }
 
 Outputs:
   ApiUrl:
-    Description: Set this as NEXT_PUBLIC_AWS_API_URL (no trailing slash).
+    Description: NEXT_PUBLIC_AWS_API_URL
     Value: !Sub "https://${ProgressApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/prod"
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Description: NEXT_PUBLIC_COGNITO_CLIENT_ID
+    Value: !Ref UserPoolClient
+  CognitoDomain:
+    Description: NEXT_PUBLIC_COGNITO_DOMAIN
+    Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
+  DsqlEndpoint:
+    Value: !GetAtt DsqlCluster.Endpoint
+  ApiRoleArn:
+    Description: Pass to roles.sql as role_arn.
+    Value: !GetAtt ProgressFunctionRole.Arn
