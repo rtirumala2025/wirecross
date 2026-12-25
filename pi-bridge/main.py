@@ -39,7 +39,7 @@ SERIAL_RETRY_SECONDS = 3.0
 MAX_WRITE_BYTES = 256
 # Browsers may use the bridge from these pages. Browsers block ws:// from https pages,
 # so the hosted site needs wss:// (or local hosting) once Task 6 ships.
-ALLOWED_ORIGINS = ["http://localhost:3000", "https://wirecross.io"]
+ALLOWED_ORIGINS = ["http://localhost:3000", "https://wirecross.vercel.app"]
 SCENARIOS = ("uart-snooping", "ssh-credentials", "lock-replay")
 PARSE_ERROR_DETAIL = "Ignored a message the bridge could not parse."
 

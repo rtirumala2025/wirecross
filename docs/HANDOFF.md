@@ -43,7 +43,7 @@ cd backend && python3 -m unittest discover -s tests
 
 - The `signal-replay` lab replaces the old Scenario 3; its actions are scripted and nothing in the browser reads a serial port.
 - `pi-bridge/main.py` serves `GET /health`, `WS /ws` and `WS /ws/hardware`. Quickstart is in the README. `SERIAL_PORT=auto` finds a USB Arduino on macOS or Linux. `SIM_MODE=true` wins over `SERIAL_PORT`.
-- Bridge choices beyond the spec: the WebSocket checks the `Origin` header against the CORS list (a browser from another origin gets close code 1008; clients without an `Origin` header are allowed). Write data is capped at 256 characters and must be one line.
+- Bridge choices beyond the spec: the WebSocket checks the `Origin` header against the CORS list (a browser from another origin gets close code 1008; clients without an `Origin` header are refused too). Write data is capped at 256 characters and must be one line.
 - Next step for Live Hardware: add a WebSocket client in `web/` that follows `BridgeServerMessage` and `BridgeClientMessage` in `web/lib/types.ts`, then compile and flash the sketches with `arduino-cli` and check the 5V and 3.3V rules in `CLAUDE.md`.
 
 ## Known limits
