@@ -17,28 +17,28 @@ Simulation Mode must keep working with no network and no environment variables.
 | --- | --- |
 | `web/` | Next.js App Router + TypeScript + Tailwind v4 + React Flow UI and the simulation engine |
 | `pi-bridge/` | FastAPI + WebSocket + pyserial bridge. Runs on a Raspberry Pi 3B+ (Linux) or a Mac mini (macOS). `SERIAL_PORT=auto` finds a USB Arduino (`/dev/ttyACM*`, `/dev/ttyUSB*`, `/dev/cu.usbmodem*`, `/dev/cu.usbserial*`). Without a serial device it runs in simulation. Tests: `test_bridge.py`. |
-| `firmware/` | Arduino C++ sketches, one folder per scenario: `scenario1_serial/` (UART leak, with a vulnerable debug line) and `scenario3_replay/` (static unlock frame). Neither has been compiled or flashed; no `arduino-cli` was available. The Scenario 1 starter firmware also lives as `defaultPatchCode` in `web/lib/scenarios/registry.ts`. |
+| `firmware/` | Arduino C++ sketches, one folder per original scenario: `scenario1_serial/` (UART leak, with a vulnerable debug line) and `scenario3_replay/` (static unlock frame). Neither has been compiled or flashed; no `arduino-cli` was available. The Scenario 1 starter firmware also lives as the starter code of the `uart-snooping` lab. |
 | `docs/` | Project documentation |
 
 ### `web/` layout
 
-- `lib/types.ts` — all shared contracts (scenarios, graph, reducer, WebSocket frames).
-- `lib/scenarios/registry.ts` — scenario data and behaviour hooks. **Tasks 3–6 extend scenarios here (or in modules it imports), not in components.**
-- `lib/storage.ts` — SSR-safe `localStorage` access.
+- `lib/curriculum/` — the labs (`seed-labs.ts`, plain JSON), units and unlock rules. **New labs are data here; see `docs/LAB_AUTHORING_GUIDE.md`.**
+- `lib/engine/` — `types.ts` (`LabSpec`), `verifier.ts`, `coach.ts`, `simulator.ts`.
+- `lib/types.ts` — graph, log frame and WebSocket contracts.
+- `lib/storage/progress-store.ts` — SSR-safe `localStorage` progress and cloud sync.
 - `lib/frames.ts` — builds every `PacketFrame`. Call it from handlers and timers only.
-- `lib/scenarios/<name>.ts` — one scenario's behaviour, imported by the registry.
-- `lib/scenarios/stream.ts` — timed, cancellable log output shared by scenario modules.
-- `context/LabContext.tsx` — single source of truth (Context + `useReducer`).
-- `components/` — presentational only. No scenario-specific branching.
+- `context/LabContext.tsx` — lab state (Context + `useReducer`), one provider per lab.
+- `components/` — presentational only. No lab-specific branching.
 
 Rules:
 
 - Node type key is always `hardwareNode`; edge type key is always `signalEdge`. Declare `nodeTypes`/`edgeTypes` outside component bodies.
 - Selection lives in `selectedElement` in `LabContext`. React Flow's `selected` flag is derived from it.
-- `run(api, context)` reads lab state from `context` and schedules output with `api.schedule`, never `setTimeout`, so a reset or scenario switch cancels it.
-- A passing `verifyPatch` hardens the ids listed in `hardening`. "Submit what you recovered" prompts use `challenge`, not custom components.
-- Scenario actions and deploys do nothing in Live Hardware mode until the bridge exists.
-- A scenario action with no `run` handler renders disabled. A scenario with no `verifyPatch` never reports success.
+- Lab output is scheduled with `api.schedule`, never `setTimeout`, so a reset or lab switch cancels it.
+- A lab is complete when its patch passes. A passing patch hardens the ids in `hardening`.
+- Coach tiers never print a flag, PIN or pasteable code.
+- After changing labs, run `npm run export:curriculum` (the backend prices XP from the export) and `npm run test:labs`.
+- Lab actions and deploys do nothing in Live Hardware mode until the bridge exists.
 - Never touch `window`/`localStorage` during render; hydrate inside `useEffect`.
 - `cacheComponents` is on: no `Date.now()`, `Math.random()` or locale formatting during render.
 - This Next.js and React Flow are newer than most references. Read `web/node_modules/next/dist/docs/` and the installed type definitions before using an API (React Flow 13: `onNodesChange` receives a changeset; apply it with `changes.applyTo(nodes)`; a numeric `fitView` padding means pixels, so use `"8%"`).
@@ -71,7 +71,7 @@ A precision oscilloscope/PCB workstation: matte dark surfaces, hairline 1px bord
 
 **Color usage contract**
 
-- Copper is brand UI only: the active scenario underline, primary CTAs, selected node/wire rings.
+- Copper is brand UI only: the active lab underline, primary CTAs, selected node/wire rings.
 - Red and green are live security state only (vulnerable vs. hardened, including completion marks).
 - The default Tailwind palette is removed (`--color-*: initial`). Add colors only as tokens in `web/app/globals.css`.
 
@@ -91,12 +91,12 @@ A precision oscilloscope/PCB workstation: matte dark surfaces, hairline 1px bord
 
 **Banned:** neon cyan/blue cyberpunk styling, heavy drop shadows, glow or blur effects, glassmorphism, decorative gradients.
 
-## Database & Security Guardrails (Aurora DSQL — Task 7)
+## Database & Security Guardrails (Aurora DSQL)
 
-Aurora DSQL stores optional club workshop metrics.
+Aurora DSQL stores profiles and lab progress for signed-in users (`backend/`).
 
 - Server-side only. Never expose AWS credentials to the client (no `NEXT_PUBLIC_` AWS variables).
-- IAM authentication with `@aws-sdk/dsql-signer`. No static database passwords.
+- IAM token authentication (boto3 `dsql` client) as the non-admin `wirecross_api` role. No static database passwords.
 - UUID primary keys. No `SERIAL` or sequences.
 - One DDL statement per transaction.
 - When AWS environment variables are unset, fall back gracefully to `localStorage`.
@@ -114,7 +114,7 @@ Aurora DSQL stores optional club workshop metrics.
 These must pass before finishing any frontend task:
 
 ```bash
-cd web && npm run lint && npm run build
+cd web && npm run test:labs && npm run lint && npm run build
 ```
 
 Keep React Flow's stylesheet imported inside `@layer base` directly below `@import "tailwindcss";` in `web/app/globals.css`.
