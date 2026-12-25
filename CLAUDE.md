@@ -7,7 +7,7 @@ Interactive hardware/IoT cybersecurity learning platform: "TryHackMe for Hardwar
 | Mode | Path | Backend |
 | --- | --- | --- |
 | **Browser Simulation** | Entirely client-side TypeScript in `web/` | None |
-| **Live Hardware-in-the-Loop** (Task 6, not started) | `web/` ⇄ WebSocket ⇄ FastAPI on Raspberry Pi 3B+ ⇄ USB/UART ⇄ Arduino Uno | `pi-bridge/` (not built yet) |
+| **Live Hardware-in-the-Loop** (Task 6, bridge and firmware written; the web client is not wired yet) | `web/` ⇄ WebSocket ⇄ FastAPI on Raspberry Pi 3B+ or Mac mini ⇄ USB/UART ⇄ Arduino Uno | `pi-bridge/` (`SIM_MODE=true` runs without hardware) |
 
 Simulation Mode must keep working with no network and no environment variables.
 
@@ -16,8 +16,8 @@ Simulation Mode must keep working with no network and no environment variables.
 | Folder | Responsibility |
 | --- | --- |
 | `web/` | Next.js App Router + TypeScript + Tailwind v4 + React Flow UI and the simulation engine |
-| `pi-bridge/` | FastAPI + WebSocket + pyserial bridge for the Raspberry Pi 3B+. **Not built yet:** `main.py` and `requirements.txt` are empty. |
-| `firmware/` | Arduino C++ sketches, one folder per scenario. **Not built yet:** `scenario1_serial/scenario1_serial.ino` is empty. The Scenario 1 firmware currently exists only as `defaultPatchCode` in `web/lib/scenarios/registry.ts`. |
+| `pi-bridge/` | FastAPI + WebSocket + pyserial bridge. Runs on a Raspberry Pi 3B+ (Linux) or a Mac mini (macOS). `SERIAL_PORT=auto` finds a USB Arduino (`/dev/ttyACM*`, `/dev/ttyUSB*`, `/dev/cu.usbmodem*`, `/dev/cu.usbserial*`). Without a serial device it runs in simulation. Tests: `test_bridge.py`. |
+| `firmware/` | Arduino C++ sketches, one folder per scenario: `scenario1_serial/` (UART leak, with a vulnerable debug line) and `scenario3_replay/` (static unlock frame). Neither has been compiled or flashed; no `arduino-cli` was available. The Scenario 1 starter firmware also lives as `defaultPatchCode` in `web/lib/scenarios/registry.ts`. |
 | `docs/` | Project documentation |
 
 ### `web/` layout
