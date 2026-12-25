@@ -127,6 +127,10 @@ function reducer(state: LabState, action: LabAction): LabState {
         ),
         deployedCode,
         challengeFeedback: null,
+        // A reset takes the scenario back to Vulnerable, so it no longer counts as patched.
+        completedScenarios: reset
+          ? state.completedScenarios.filter((id) => id !== action.id)
+          : state.completedScenarios,
         patchCode: reset ? slice.patchCode : (patchDrafts[action.id] ?? slice.patchCode),
         patchDrafts,
         // A new scenario opens on its brief; resetting the current one keeps the tab.
@@ -135,7 +139,8 @@ function reducer(state: LabState, action: LabAction): LabState {
       };
     }
     case "SET_MODE":
-      return { ...state, mode: action.mode };
+      // Feedback about the old engine (e.g. "needs the bridge") must not outlive the switch.
+      return { ...state, mode: action.mode, patchFeedback: null };
     case "SET_WS_URL":
       return { ...state, wsUrl: action.url, wsStatus: "disconnected" };
     case "SET_WS_STATUS":
@@ -191,6 +196,11 @@ function reducer(state: LabState, action: LabAction): LabState {
         ...state,
         ...boardState(state.nodes, state.edges, SCENARIOS[action.id], action.code !== null),
         deployedCode,
+        // A rejected redeploy sends the board back to Vulnerable, so the footer count must drop too.
+        completedScenarios:
+          action.code === null
+            ? state.completedScenarios.filter((id) => id !== action.id)
+            : state.completedScenarios,
       };
     }
     case "SET_CHALLENGE_FEEDBACK":

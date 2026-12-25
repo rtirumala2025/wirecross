@@ -23,7 +23,7 @@ const SCENARIOS = [
   {
     index: "03",
     href: "/lab?scenario=replay",
-    title: "Signal Replay Attack",
+    title: "Smart Lock Replay",
     level: "Hard · Protocol/Auth",
     body: "Capture and replay an unauthenticated frame to unlock a smart actuator, then add rolling nonce/HMAC verification.",
   },
@@ -103,6 +103,14 @@ function Nav() {
           </Link>
         </div>
       </div>
+      <nav aria-label="Sections" className="flex gap-5 border-t border-line px-5 text-[13px] text-muted md:hidden">
+        <a href="#scenarios" className="py-2.5 hover:text-fg">Scenarios</a>
+        <a href="#architecture" className="py-2.5 hover:text-fg">Architecture</a>
+        <a href={REPO} className="py-2.5 hover:text-fg" target="_blank" rel="noopener noreferrer">
+          GitHub
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </nav>
     </header>
   );
 }
@@ -281,11 +289,11 @@ function Footer() {
           <span aria-hidden>·</span>
           <span>wirecross.io</span>
         </div>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link href="/lab" className="hover:text-fg">Lab</Link>
-          <a href="#scenarios" className="hover:text-fg">Scenarios</a>
-          <a href="#architecture" className="hover:text-fg">Architecture</a>
-          <a href={REPO} className="hover:text-fg" target="_blank" rel="noopener noreferrer">
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1">
+          <Link href="/lab" className="py-2 hover:text-fg">Lab</Link>
+          <a href="#scenarios" className="py-2 hover:text-fg">Scenarios</a>
+          <a href="#architecture" className="py-2 hover:text-fg">Architecture</a>
+          <a href={REPO} className="py-2 hover:text-fg" target="_blank" rel="noopener noreferrer">
             GitHub
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -300,7 +308,7 @@ export default function Home() {
     <div className="min-h-dvh bg-canvas text-fg">
       <SkipLink />
       <Nav />
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <Hero />
         <Scenarios />
         <HowItWorks />

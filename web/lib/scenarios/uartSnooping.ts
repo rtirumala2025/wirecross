@@ -111,11 +111,7 @@ export function verifyUartPatch(code: string): PatchResult {
     const open = match.index + match[0].length;
     return source.slice(open + 1, closing(source, open) - 1);
   });
-  if (prints.length === 0) {
-    return fail(
-      "All serial output is gone. Deleting logs hides the symptom: keep a log line and print a hashed or masked value.",
-    );
-  }
+  // Silence and fixed text are fine: the rules below only refuse output that could carry the PIN.
 
   // Joined so that splitting the PIN across several prints is still caught.
   const printed = prints.join(" ");
@@ -141,7 +137,8 @@ export function verifyUartPatch(code: string): PatchResult {
   const names = (expression: string) =>
     Array.from(
       expression
-        .replace(/§\w*§?|sizeof\s*\([^)]*\)|\[[^\]]*\]/g, " ")
+        // Lengths reveal nothing about the PIN's digits, so `attempt.length()` is allowed.
+        .replace(/§\w*§?|sizeof\s*\([^)]*\)|\[[^\]]*\]|\b[A-Za-z_]\w*\s*\.\s*length\s*\(\s*\)/g, " ")
         .matchAll(/(?<![\w.])[A-Za-z_]\w*/g),
       ([name]) => name,
     ).filter((name) => !NEUTRAL.has(name));
@@ -170,7 +167,6 @@ export function verifyUartPatch(code: string): PatchResult {
     if (names(strip(value)).length > 0) exposed.add(name);
   }
 
-  let sendsTransform = false;
   for (const args of prints) {
     const fake = calls(args).find((c) => HELPER.test(c.name) && !isTransform(c.name));
     if (fake) {
@@ -181,11 +177,8 @@ export function verifyUartPatch(code: string): PatchResult {
       );
     }
     const rest = strip(args);
-    if (rest.includes("§T")) sendsTransform = true;
     for (const name of names(rest)) {
-      if (transformed.has(name) && !exposed.has(name)) {
-        sendsTransform = true;
-      } else {
+      if (!transformed.has(name) || exposed.has(name)) {
         return fail(
           name === "ADMIN_PIN"
             ? "ADMIN_PIN is still printed in plain text. Hash or mask it, or leave it out."
@@ -193,11 +186,6 @@ export function verifyUartPatch(code: string): PatchResult {
         );
       }
     }
-  }
-  if (!sendsTransform) {
-    return fail(
-      "Only fixed text is printed now. Log something useful safely, for example a SHA-256 or masked form of the attempt.",
-    );
   }
 
   const compares =
@@ -225,9 +213,11 @@ export const uartSnoopingBehaviour = {
   challenge: {
     label: "Recovered admin PIN",
     placeholder: "4 digits",
-    verify: (input) =>
-      input.trim() === ADMIN_PIN
+    verify: (input) => {
+      if (input.trim() === "") return { passed: false, message: "Enter the 4-digit PIN you recovered from the board." };
+      return input.trim() === ADMIN_PIN
         ? { passed: true, message: "Correct. You recovered the admin PIN." }
-        : { passed: false, message: "That is not the PIN. Check what the board prints." },
+        : { passed: false, message: "That is not the PIN. Check what the board prints." };
+    },
   },
 } satisfies Partial<ScenarioDefinition>;
