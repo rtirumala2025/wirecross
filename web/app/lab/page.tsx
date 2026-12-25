@@ -1,52 +1,32 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { StatusBar } from "@/components/StatusBar";
-import { TopBar } from "@/components/TopBar";
-import { TopologyCanvas } from "@/components/canvas/TopologyCanvas";
-import { SidePanel } from "@/components/panel/SidePanel";
-import { LabProvider } from "@/context/LabContext";
-import { scenarioFromQuery } from "@/lib/scenarios/registry";
+import { findLab } from "@/lib/curriculum/seed-labs";
 
-export const metadata: Metadata = {
-  title: "Interactive lab · WireCross",
-  alternates: { canonical: "/lab" },
+export const metadata: Metadata = { title: "Lab · WireCross", robots: { index: false } };
+
+/** Links from the three-scenario release. */
+const LEGACY: Record<string, string> = {
+  uart: "uart-snooping",
+  ssh: "ssh-default-creds",
+  replay: "signal-replay",
+  "ssh-credentials": "ssh-default-creds",
+  "lock-replay": "signal-replay",
 };
 
 type LabSearchParams = Promise<{ scenario?: string | string[] }>;
 
-/** Reads the URL inside Suspense so the page shell stays shared across links. */
-async function Workspace({ searchParams }: { searchParams: LabSearchParams }) {
+async function LegacyRedirect({ searchParams }: { searchParams: LabSearchParams }): Promise<null> {
   const { scenario } = await searchParams;
-  const scenarioId = scenarioFromQuery(scenario);
-  return (
-    // Keyed by scenario: LabProvider reads initialScenario only on mount, so a client-side
-    // link to another scenario would otherwise keep the previous one on screen.
-    <LabProvider key={scenarioId} initialScenario={scenarioId}>
-      <div className="flex h-dvh w-screen flex-col overflow-hidden">
-        <h1 className="sr-only">WireCross interactive lab</h1>
-        <TopBar />
-        <div className="flex min-h-0 flex-1">
-          <main className="min-w-0 flex-1" aria-label="Device topology">
-            <TopologyCanvas />
-          </main>
-          <SidePanel />
-        </div>
-        <StatusBar />
-      </div>
-    </LabProvider>
-  );
+  const value = (Array.isArray(scenario) ? scenario[0] : scenario) ?? "";
+  const slug = Object.hasOwn(LEGACY, value) ? LEGACY[value] : value;
+  redirect(findLab(slug) ? `/lab/${slug}` : "/learn");
 }
 
-export default function LabPage({ searchParams }: { searchParams: LabSearchParams }) {
+export default function LabIndexPage({ searchParams }: { searchParams: LabSearchParams }) {
   return (
-    <Suspense
-      fallback={
-        <div className="grid h-dvh w-screen place-items-center text-[13px] text-muted">
-          Loading the lab…
-        </div>
-      }
-    >
-      <Workspace searchParams={searchParams} />
+    <Suspense fallback={<p className="grid min-h-dvh place-items-center text-[13px] text-muted">Opening the lab…</p>}>
+      <LegacyRedirect searchParams={searchParams} />
     </Suspense>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Cpu } from "lucide-react";
+import { Check, ChevronLeft } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { AccountControl } from "@/components/AccountControl";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useLab } from "@/context/LabContext";
-import { useAuth } from "@/lib/auth/useAuth";
-import { SCENARIO_LIST } from "@/lib/scenarios/registry";
+import { labsInUnit } from "@/lib/curriculum/seed-labs";
+import { useProgress } from "@/lib/storage/progress-store";
 import type { LabMode } from "@/lib/types";
 
 const MODES: { id: LabMode; label: string }[] = [
@@ -39,7 +40,7 @@ function ConnectionPill() {
       <button
         type="button"
         popoverTarget={POPOVER_ID}
-        className="flex h-8 items-center gap-2 rounded-md border border-line-hover px-2.5 text-[13px] text-muted hover:border-muted"
+        className="hidden h-9 items-center gap-2 rounded-md border border-line-hover px-2.5 text-[13px] text-muted hover:border-muted md:flex"
       >
         <span className={`size-2 rounded-full ${connected ? "bg-gold" : "bg-subtle"}`} />
         {connected ? "Connected" : "Disconnected"}
@@ -79,39 +80,37 @@ function ConnectionPill() {
   );
 }
 
-/** Guests see a quiet "Sign in" link. Signed-in users see their handle and Sign out. */
-function AccountControl() {
-  const { state, signOut } = useAuth();
-
-  if (state.status === "loading") return null;
-
-  if (state.status === "signed-out") {
-    return (
-      <Link
-        href="/login"
-        className="flex h-8 items-center rounded-md px-2.5 text-[13px] text-muted hover:text-fg"
-      >
-        Sign in
-      </Link>
-    );
-  }
+/** The labs of the current unit, with the active one underlined. */
+function UnitTabs() {
+  const { lab } = useLab();
+  const { progress } = useProgress();
 
   return (
-    <div className="flex items-center gap-2">
-      <span
-        className="max-w-[9rem] truncate text-[13px] text-muted"
-        title={state.session.handle}
-      >
-        {state.session.handle}
-      </span>
-      <button
-        type="button"
-        onClick={signOut}
-        className="h-8 rounded-md border border-line-hover px-2.5 text-[13px] text-muted hover:border-muted hover:text-fg"
-      >
-        Sign out
-      </button>
-    </div>
+    <nav aria-label="Labs in this unit" className="order-last flex h-11 w-full min-w-0 items-stretch justify-center-safe gap-1 overflow-x-auto lg:order-none lg:h-full lg:w-auto">
+      {labsInUnit(lab.unitId).map((item) => {
+        const active = item.slug === lab.slug;
+        const done = progress.labs[item.slug]?.status === "completed";
+        return (
+          <Link
+            key={item.slug}
+            href={`/lab/${item.slug}`}
+            aria-current={active ? "page" : undefined}
+            className={`flex items-center gap-2 border-b-2 px-2.5 text-[13px] whitespace-nowrap ${
+              active ? "border-copper text-fg" : "border-transparent text-muted hover:text-fg"
+            }`}
+          >
+            <span
+              className={`grid size-[18px] place-items-center rounded-full border text-xs tabular-nums ${
+                done ? "border-hardened text-hardened" : "border-line-hover"
+              }`}
+            >
+              {done ? <Check className="size-3" aria-label="Completed" /> : item.order}
+            </span>
+            {item.shortTitle}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -119,68 +118,18 @@ export function TopBar() {
   const { state, dispatch } = useLab();
 
   return (
-    <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-4">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-line bg-panel px-3 lg:h-13 lg:flex-nowrap">
+      <Link href="/learn" className="flex h-12 shrink-0 items-center gap-1 rounded-md text-[13px] font-medium text-muted hover:text-fg">
+        <ChevronLeft className="size-4" aria-hidden />
+        Skill map
+      </Link>
+
+      <UnitTabs />
+
       <div className="flex min-w-0 items-center gap-2">
-        <Link
-          href="/"
-          aria-label="WireCross home"
-          className="flex shrink-0 items-center gap-2 rounded-md hover:opacity-90"
-        >
-          <Cpu className="size-5 shrink-0 text-copper" aria-hidden />
-          <span className="text-[15px] font-semibold tracking-tight">WireCross</span>
-        </Link>
-        <p className="hidden min-w-0 truncate border-l border-line pl-3 text-[13px] text-muted xl:block">
-          The hands-on hardware &amp; IoT security lab
-        </p>
-      </div>
-
-      <nav aria-label="Scenarios" className="flex h-full min-w-0 items-stretch gap-1">
-        {SCENARIO_LIST.map((scenario) => {
-          const active = scenario.id === state.activeScenarioId;
-          const completed = state.completedScenarios.includes(scenario.id);
-          return (
-            <button
-              key={scenario.id}
-              type="button"
-              aria-current={active ? "true" : undefined}
-              onClick={() => {
-                if (!active) dispatch({ type: "LOAD_SCENARIO", id: scenario.id });
-              }}
-              className={`flex items-center gap-2 border-b-2 px-2.5 text-[13px] whitespace-nowrap ${
-                active ? "border-copper text-fg" : "border-transparent text-muted hover:text-fg"
-              }`}
-            >
-              <span
-                className={`grid size-[18px] place-items-center rounded-full border text-xs tabular-nums ${
-                  completed ? "border-hardened text-hardened" : "border-line-hover"
-                }`}
-              >
-                {completed ? (
-                  <Check className="size-3" aria-label="Completed" />
-                ) : (
-                  Number(scenario.index)
-                )}
-              </span>
-              <span className="xl:hidden">{scenario.shortTitle}</span>
-              <span className="hidden xl:inline">{scenario.title}</span>
-              {scenario.comingSoon && (
-                <span className="rounded border border-line-hover px-1.5 py-px text-xs text-muted">
-                  Soon
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="flex items-center gap-2">
         {state.mode === "hardware" && <ConnectionPill />}
         <AccountControl />
-        <div
-          role="group"
-          aria-label="Engine mode"
-          className="flex h-9 rounded-md border border-line-hover bg-canvas p-0.5"
-        >
+        <div role="group" aria-label="Engine mode" className="hidden h-9 rounded-md border border-line-hover bg-canvas p-0.5 sm:flex">
           {MODES.map((mode) => (
             <button
               key={mode.id}

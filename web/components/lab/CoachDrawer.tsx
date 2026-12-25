@@ -1,0 +1,81 @@
+"use client";
+
+import { Lock, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { useLab } from "@/context/LabContext";
+import { COACH_TIERS, xpFor } from "@/lib/engine/coach";
+
+/** Three tiers of guidance, revealed in order. None of them prints a flag or editor code. */
+export function CoachDrawer() {
+  const { lab, state, record, completed, dispatch, revealTier } = useLab();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const open = state.coachOpen;
+  const spent = record?.coachTier ?? 0;
+
+  useEffect(() => {
+    if (open) heading.current?.focus();
+  }, [open]);
+
+  if (!open) return null;
+
+  function close() {
+    dispatch({ type: "COACH", open: false });
+    document.getElementById("coach-toggle")?.focus();
+  }
+
+  return (
+    <aside
+      id="coach-drawer"
+      aria-labelledby="coach-title"
+      onKeyDown={(event) => event.key === "Escape" && close()}
+      className="panel-enter fixed inset-x-0 bottom-0 z-30 flex max-h-[75dvh] flex-col rounded-t-lg border border-line-hover bg-elevated lg:inset-x-auto lg:bottom-10 lg:left-4 lg:w-[380px] lg:rounded-lg"
+    >
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-hover p-4">
+        <div>
+          <h2 id="coach-title" ref={heading} tabIndex={-1} className="text-[15px] font-semibold">
+            Socratic coach
+          </h2>
+          <p className="text-[13px] text-muted tabular-nums">
+            {completed ? "Lab complete: every tier is free now." : `This lab is worth ${xpFor(lab.xp, spent)} XP now.`}
+          </p>
+        </div>
+        <button type="button" onClick={close} aria-label="Close coach" className="grid size-8 place-items-center rounded-md text-muted hover:text-fg">
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+      <ol className="flex min-h-0 flex-col gap-2 overflow-y-auto p-3">
+        {COACH_TIERS.map(({ tier, title, summary, penalty }, index) => {
+          const revealed = state.coachRevealed >= tier;
+          const available = state.coachRevealed >= tier - 1;
+          const cost = completed || penalty === 0 ? "Free" : `-${penalty * 100}% XP`;
+          return (
+            <li key={tier} className="rounded-md border border-line bg-panel p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-[13px] font-semibold">
+                  Tier {tier} · {title}
+                </h3>
+                <span className="text-xs whitespace-nowrap text-muted tabular-nums">{cost}</span>
+              </div>
+              {revealed ? (
+                <p className="mt-2 text-[15px] leading-[22px]">{lab.coach[index]}</p>
+              ) : (
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <p className="text-[13px] text-muted">{summary}</p>
+                  <button
+                    type="button"
+                    disabled={!available}
+                    onClick={() => revealTier(tier)}
+                    className="flex h-8 items-center gap-1.5 rounded-md border border-line-hover px-3 text-[13px] font-medium enabled:hover:border-muted disabled:opacity-50"
+                  >
+                    {!available && <Lock className="size-3.5" aria-hidden />}
+                    Reveal<span className="sr-only"> tier {tier}</span>
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
+  );
+}

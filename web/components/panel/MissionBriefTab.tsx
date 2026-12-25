@@ -1,36 +1,89 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, Circle, ExternalLink } from "lucide-react";
 import { useLab } from "@/context/LabContext";
+import { LABS } from "@/lib/curriculum/seed-labs";
+
+const DIFFICULTY = { intro: "Intro", core: "Core", boss: "Boss" };
+
+function Objective({ done, label }: { done: boolean; label: string }) {
+  const Icon = done ? Check : Circle;
+  return (
+    <li className={`flex items-center gap-2 text-[13px] ${done ? "text-hardened" : "text-muted"}`}>
+      <Icon className="size-3.5" aria-hidden />
+      {label}
+      <span className="sr-only">{done ? "done" : "not done"}</span>
+    </li>
+  );
+}
+
+function Debrief() {
+  const { lab, record } = useLab();
+  const { summary, realWorld, cwe } = lab.debrief;
+  const next = LABS[LABS.findIndex((item) => item.slug === lab.slug) + 1];
+
+  return (
+    <section aria-labelledby="debrief-title" className="rounded-lg border border-hardened p-4">
+      <h3 id="debrief-title" className="flex items-center gap-2 text-[15px] font-semibold text-hardened">
+        <Check className="size-4" aria-hidden />
+        Debrief · <span className="tabular-nums">{record?.xpEarned ?? 0} XP earned</span>
+      </h3>
+      <p className="mt-2 text-[15px] leading-[22px]">{summary}</p>
+      <p className="mt-3 text-[13px] leading-5 text-muted">{realWorld}</p>
+      <a
+        href={`https://cwe.mitre.org/data/definitions/${cwe.id.replace("CWE-", "")}.html`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 flex items-start gap-1.5 text-[13px] text-muted underline hover:text-fg"
+      >
+        <span>
+          <span className="font-mono text-xs">{cwe.id}</span> {cwe.name}
+        </span>
+        <ExternalLink className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <span className="sr-only">(opens in a new tab)</span>
+      </a>
+      <Link
+        href={next ? `/lab/${next.slug}` : "/learn"}
+        className="mt-4 flex h-9 items-center justify-center gap-1.5 rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:opacity-90"
+      >
+        {next ? `Next: ${next.title}` : "Back to the skill map"}
+        <ArrowRight className="size-4" aria-hidden />
+      </Link>
+    </section>
+  );
+}
 
 export function MissionBriefTab() {
-  const { scenario, dispatch } = useLab();
-  const { systemContext, attackObjective, defenseObjective, hints, start } = scenario.brief;
+  const { lab, record, completed, dispatch } = useLab();
+  const { context, attack, defense, start } = lab.brief;
   const sections = [
-    { title: "System context", body: systemContext },
-    { title: "Attack objective", body: attackObjective },
-    { title: "Defense objective", body: defenseObjective },
+    { title: "System context", body: context },
+    { title: "Attack objective", body: attack },
+    { title: "Defense objective", body: defense },
   ];
 
   return (
     <article className="flex flex-col gap-6 px-5 pt-2 pb-5">
-      <div className="flex flex-col gap-4">
-        <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">{scenario.title}</h2>
-        {scenario.comingSoon && (
-          <p className="rounded-md border border-line bg-elevated px-3 py-2 text-[13px] text-muted">
-            Coming soon. The topology and brief are a preview. Actions and patch checks arrive in a later update.
-          </p>
-        )}
+      <div className="flex flex-col gap-3">
+        <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">{lab.title}</h2>
+        <p className="text-xs font-medium text-muted tabular-nums">
+          {DIFFICULTY[lab.difficulty]} · {lab.xp} XP
+        </p>
         <button
           type="button"
-          onClick={() =>
-            dispatch({ type: "SELECT", element: { kind: "node", id: start.nodeId } })
-          }
+          onClick={() => dispatch({ type: "SELECT", element: { kind: "node", id: start.nodeId } })}
           className="h-9 w-full rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:opacity-90"
         >
           {start.label}
         </button>
+        <ul aria-label="Progress" className="flex flex-col gap-1">
+          <Objective done={record?.flagCaptured ?? false} label="Attack: capture the secret" />
+          <Objective done={completed} label="Defense: deploy a verified patch" />
+        </ul>
       </div>
+
+      {completed && <Debrief />}
 
       {sections.map((section) => (
         <section key={section.title}>
@@ -39,22 +92,13 @@ export function MissionBriefTab() {
         </section>
       ))}
 
-      <details className="group">
-        <summary className="flex list-none items-center gap-1.5 text-[13px] font-semibold text-muted [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-4 group-open:rotate-90" aria-hidden />
-          Hints ({hints.length})
-        </summary>
-        <ol className="mt-2 border-t border-line">
-          {hints.map((hint, index) => (
-            <li key={hint} className="border-b border-line">
-              <details>
-                <summary className="py-2 text-[13px] tabular-nums">Hint {index + 1}</summary>
-                <p className="pb-3 text-[15px] leading-[22px] text-muted">{hint}</p>
-              </details>
-            </li>
-          ))}
-        </ol>
-      </details>
+      <button
+        type="button"
+        onClick={() => dispatch({ type: "COACH", open: true })}
+        className="h-9 rounded-lg border border-line-hover text-[13px] font-medium hover:border-muted"
+      >
+        Stuck? Ask the coach
+      </button>
     </article>
   );
 }

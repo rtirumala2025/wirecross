@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Cpu, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { beginSignIn, completeSignIn, getCognitoConfig } from "@/lib/auth/cognito";
+import { useProgress } from "@/lib/storage/progress-store";
 
 const config = getCognitoConfig();
 
@@ -20,12 +21,13 @@ export function LoginPanel() {
   const [exchanging, setExchanging] = useState(() => config !== null && code !== null && state !== null);
   const [failed, setFailed] = useState(() => params.has("error") || (code !== null && state === null));
   const [busy, setBusy] = useState(false);
+  const { progress } = useProgress();
 
   useEffect(() => {
     if (!config || !code || !state || redeemedCodes.has(code)) return;
     redeemedCodes.add(code);
     completeSignIn(config, code, state).then(
-      () => router.replace("/lab"),
+      () => router.replace("/learn"),
       () => {
         setExchanging(false);
         setFailed(true);
@@ -61,7 +63,7 @@ export function LoginPanel() {
         Sign in
       </h1>
       <p className="mt-2 text-[15px] leading-[22px] text-muted">
-        Signing in is optional. Guests keep their progress in this browser.
+        Sign in to sync progress, XP and streaks. Guests keep their progress in this browser.
       </p>
 
       {exchanging && (
@@ -102,10 +104,10 @@ export function LoginPanel() {
 
       <div className="mt-6 border-t border-line pt-4">
         <Link
-          href="/lab"
+          href={progress.profile ? "/learn" : "/onboarding"}
           className="flex h-10 items-center justify-center rounded-lg text-[13px] font-medium text-muted hover:text-fg"
         >
-          Continue as guest
+          Continue as Guest
         </Link>
       </div>
     </section>

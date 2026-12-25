@@ -1,0 +1,295 @@
+/**
+ * Declarative patch verifier. This is a static check of the text, not a compiler: it
+ * accepts any fix that satisfies each security property, and reports them one by one.
+ */
+import type { PatchLanguage, PatchSpec, RuleCheck, VerifierRule, VerifyResult } from "./types";
+
+export interface Source {
+  /** Comments removed, string literals replaced with `§n§`. */
+  code: string;
+  /** Comments removed, strings kept. */
+  text: string;
+  literals: string[];
+  raw: string;
+}
+
+const TOKENS: Record<Exclude<PatchLanguage, "conf">, RegExp> = {
+  c: /\/\/.*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,
+  python: /#.*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,
+};
+
+/** Drops comments and hides literals, so their text cannot confuse parsing. */
+export function lex(raw: string, language: PatchLanguage): Source {
+  if (language === "conf") {
+    const text = raw.replace(/(^|\s)#.*/g, "$1").replace(/[ \t\r]+$/gm, "");
+    return { code: text, text, literals: [], raw };
+  }
+  const literals: string[] = [];
+  const quoted: string[] = [];
+  const code = raw.replace(TOKENS[language], (token) => {
+    if (token.startsWith("/") || token.startsWith("#")) return " ";
+    literals.push(token.replace(/^("""|'''|"|')|("""|'''|"|')$/g, ""));
+    return `§${quoted.push(token) - 1}§`;
+  });
+  return { code, text: code.replace(/§(\d+)§/g, (_, i: string) => quoted[Number(i)]), literals, raw };
+}
+
+/* ---------- Secret-leak analysis ---------- */
+
+/** Library hashes a sketch may call without defining them. */
+const PRIMITIVE = /^(?:hmac_?)?(?:sha_?(?:1|224|256|384|512)?|md5|hmac)(?:_?hmac)?$/i;
+/** Helper names that claim to transform; the sketch must define them. */
+const HELPER = /hash|hmac|sha\d|mask|redact|encrypt|cipher|xor/i;
+const XOR = /\^(?!\s*(?:0x0+|0b0+|0+)(?![\dxb]))/;
+/** Casts, wrappers and print formats that reveal nothing by themselves. */
+const NEUTRAL = new Set(
+  "F String char byte int long unsigned uint8_t uint16_t uint32_t const static HEX DEC BIN OCT".split(" "),
+);
+
+/** Index just past the bracket that closes the one at `open`. */
+function closing(source: string, open: number) {
+  const [start, end] = source[open] === "{" ? ["{", "}"] : ["(", ")"];
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === start) depth++;
+    if (source[i] === end && --depth === 0) return i + 1;
+  }
+  return source.length;
+}
+
+/** Every `name(args)` in `text`, outermost first. */
+function calls(text: string) {
+  return Array.from(text.matchAll(/\b([A-Za-z_]\w*)\s*\(/g), (match) => {
+    const open = match.index + match[0].length - 1;
+    const end = closing(text, open);
+    return { name: match[1], start: match.index, end, args: text.slice(open + 1, end - 1) };
+  });
+}
+
+/** Functions defined in the sketch, with whether each one actually transforms its input. */
+function helpers(source: string, literals: string[]) {
+  const found = new Map<string, boolean>();
+  for (const { name, end } of calls(source)) {
+    const brace = /^\s*\{/.exec(source.slice(end));
+    if (!brace || /^(?:if|for|while|switch)$/.test(name)) continue;
+    const open = end + brace[0].length - 1;
+    const body = source.slice(open, closing(source, open));
+    const works =
+      XOR.test(body) ||
+      /<<|>>|%|\*\s*\d|\*=/.test(body) ||
+      calls(body).some((call) => PRIMITIVE.test(call.name)) ||
+      // Masking: the output is built from filler characters.
+      Array.from(body.matchAll(/§(\d+)§/g)).some(([, i]) => /^[*#•]+$/.test(literals[Number(i)]));
+    found.set(name, works);
+  }
+  return found;
+}
+
+const identifiers = (expression: string) =>
+  Array.from(
+    expression
+      // Lengths reveal nothing about a secret's characters.
+      .replace(/§\w*§?|sizeof\s*\([^)]*\)|\[[^\]]*\]|\b[A-Za-z_]\w*\s*\.\s*length\s*\(\s*\)/g, " ")
+      .matchAll(/(?<![\w.])[A-Za-z_]\w*/g),
+    ([name]) => name,
+  ).filter((name) => !NEUTRAL.has(name));
+
+/** Why output could carry a secret, or "" when it cannot. */
+function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" }>): string {
+  const { code, literals } = source;
+  const defined = helpers(code, literals);
+  const isTransform = (name: string) =>
+    defined.has(name) ? defined.get(name) === true && (HELPER.test(name) || PRIMITIVE.test(name)) : PRIMITIVE.test(name);
+  const ports = rule.ports.map((port) => `${port}\\d?`).join("|");
+
+  if (new RegExp(`#\\s*define\\b.*\\b(?:${ports})\\b|=\\s*&?\\s*(?:${ports})\\s*[;,)]`).test(code)) {
+    return "An alias or macro for the output port hides what is sent. Call it directly.";
+  }
+
+  const sink = new RegExp(`\\b(?:${ports})\\s*\\.\\s*(?:print|println|printf|write)\\s*(?=\\()`, "g");
+  const prints = Array.from(code.matchAll(sink), (match) => {
+    const open = match.index + match[0].length;
+    return code.slice(open + 1, closing(code, open) - 1);
+  });
+
+  // Joined so that splitting a secret across several prints is still caught.
+  const printed = prints.join(" ");
+  const text = Array.from(printed.matchAll(/§(\d+)§/g), ([, i]) => literals[Number(i)]).join("");
+  if ((rule.literals ?? []).some((value) => text.includes(value) || new RegExp(`\\b${value}\\b`).test(printed))) {
+    return "The secret value is typed straight into your output.";
+  }
+
+  /** Removes transform results, leaving whatever would be sent as it is. */
+  const strip = (expression: string) => {
+    let rest = expression;
+    for (;;) {
+      const call = calls(rest).find((c) => isTransform(c.name));
+      if (!call) break;
+      rest = `${rest.slice(0, call.start)} §T ${rest.slice(call.end)}`;
+    }
+    // XOR with a non-zero key counts as a cipher.
+    return rest
+      .split(/[,+]/)
+      .map((part) => (XOR.test(part) ? " §T " : part))
+      .join(",");
+  };
+
+  const assignments = Array.from(
+    code.matchAll(/\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)?(?:\+=|=(?!=))\s*([^;{}]+)/g),
+    ([, name, value]) => ({ name, value }),
+  ).concat(
+    Array.from(code.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*concat\s*\(([^;]*)\)/g), ([, name, value]) => ({ name, value })),
+    Array.from(
+      code.matchAll(/\b(?:strn?cpy|strn?cat|memcpy|sn?printf)\s*\(\s*([A-Za-z_]\w*)\s*,([^;]*)\)/g),
+      ([, name, value]) => ({ name, value }),
+    ),
+    Array.from(
+      code.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*(?:toCharArray|getBytes)\s*\(\s*([A-Za-z_]\w*)/g),
+      ([, value, name]) => ({ name, value }),
+    ),
+  );
+
+  // Taint: the secrets, plus anything built from them without a transform.
+  const tainted = new Set(rule.secrets);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const { name, value } of assignments) {
+      if (!tainted.has(name) && identifiers(strip(value)).some((n) => tainted.has(n))) {
+        tainted.add(name);
+        grew = true;
+      }
+    }
+  }
+
+  // Strict mode: a variable is safe only if everything stored in it was transformed.
+  const transformed = new Set<string>();
+  const exposed = new Set<string>(tainted);
+  for (const { name, value } of assignments) {
+    const rest = strip(value);
+    if (identifiers(rest).length > 0) exposed.add(name);
+    else if (rest.includes("§T")) transformed.add(name);
+  }
+  // Library style: sha256(input, digest) writes the result into its last argument.
+  for (const { name, args } of calls(code)) {
+    const output = /,\s*([A-Za-z_]\w*)\s*$/.exec(args)?.[1];
+    if (output && PRIMITIVE.test(name) && !defined.has(name)) transformed.add(output);
+  }
+
+  for (const args of prints) {
+    const fake = calls(args).find((c) => HELPER.test(c.name) && !isTransform(c.name));
+    if (fake) {
+      return defined.has(fake.name)
+        ? `${fake.name}() returns its input unchanged, so it protects nothing.`
+        : `${fake.name}() is never defined in this file.`;
+    }
+    for (const name of identifiers(strip(args))) {
+      if (rule.secrets.includes(name)) return `${name} is still sent in plain text.`;
+      if (rule.strict ? !transformed.has(name) || exposed.has(name) : tainted.has(name)) {
+        return `"${name}" is sent without protection. Copies and echoed input leak too.`;
+      }
+    }
+  }
+  return "";
+}
+
+/* ---------- Config directives ---------- */
+
+interface Setting {
+  line: number;
+  key: string;
+  value: string;
+  conditional: boolean;
+}
+
+function parseDirectives(text: string, blockKeyword?: string): Setting[] {
+  let conditional = false;
+  return text.split("\n").flatMap((line, index) => {
+    const match = /^([\w.-]+)(?:\s*[=:]\s*|\s+|$)(.*)$/.exec(line.trim());
+    if (!match) return [];
+    const key = match[1].toLowerCase();
+    const value = match[2].replace(/["';]/g, "").trim().toLowerCase();
+    if (blockKeyword && key === blockKeyword.toLowerCase()) {
+      conditional = value !== "all";
+      return [];
+    }
+    return [{ line: index + 1, key, value, conditional }];
+  });
+}
+
+function checkDirective(source: Source, rule: Extract<VerifierRule, { kind: "directive" }>): string {
+  const found = parseDirectives(source.text, rule.blockKeyword).filter((s) => s.key === rule.key.toLowerCase());
+  const insecure = found.find((s) => !rule.allowed.includes(s.value));
+  if (insecure) {
+    const extra = found.length > 1 ? " Another line in the file does not cancel it out." : "";
+    return `${rule.fail} Line ${insecure.line} still sets ${rule.key} to an unsafe value.${extra}`;
+  }
+  if (found.some((s) => !s.conditional)) return "";
+  if (found.length > 0) return `${rule.key} is only set inside a ${rule.blockKeyword} block, so most connections skip it.`;
+  const commented = source.raw
+    .split("\n")
+    .findIndex((line) => new RegExp(`^\\s*#+\\s*${rule.key.replace(/\./g, "\\.")}\\b`, "i").test(line));
+  return commented === -1
+    ? `${rule.fail} ${rule.key} is missing, so the insecure default applies.`
+    : `${rule.key} is commented out on line ${commented + 1}, so the default applies.`;
+}
+
+/* ---------- Freshness ---------- */
+
+const MAC_CALL = /\b(?:hmac\w*|sha\d*\w*|md5\w*|verify\w*mac\w*|check_?mac)\s*\(([^;]*)/gi;
+
+function hasFreshValue({ code }: Source, rule: Extract<VerifierRule, { kind: "fresh-value" }>): boolean {
+  const pattern = new RegExp(rule.names, "i");
+  const names = new Set(Array.from(code.matchAll(/\b[A-Za-z_]\w*\b/g), ([n]) => n).filter((n) => pattern.test(n)));
+  const storedAndCompared = Array.from(names).some((name) => {
+    const stored = new RegExp(
+      `\\b${name}\\s*(?:\\[[^\\]]*\\]\\s*)?(?:=(?!=)|\\+=|-=|\\+\\+|--)|(?:\\+\\+|--)\\s*${name}\\b`,
+    ).test(code);
+    const compared = new RegExp(`(?:<=?|>=?|[=!]=)\\s*${name}\\b|\\b${name}\\s*(?:<=?|>=?|[=!]=)`).test(code);
+    return stored && compared;
+  });
+  if (storedAndCompared) return true;
+  // A MAC check counts only when it is given an input, such as the received frame.
+  return (
+    rule.allowMac === true &&
+    Array.from(code.matchAll(MAC_CALL)).some(([, args]) => /[A-Za-z_]\w*/.test(args.replace(/§\d+§/g, "")))
+  );
+}
+
+/* ---------- Rules ---------- */
+
+/** The failure detail, or "" when the property holds. */
+function failure(source: Source, rule: VerifierRule): string {
+  switch (rule.kind) {
+    case "require":
+    case "forbid": {
+      const target = rule.scope === "text" ? source.text : source.code;
+      const matched = rule.patterns.some((pattern) => new RegExp(pattern, rule.flags).test(target));
+      return matched === (rule.kind === "require") ? "" : rule.fail;
+    }
+    case "no-leak":
+      return findLeak(source, rule);
+    case "directive":
+      return checkDirective(source, rule);
+    case "fresh-value":
+      return hasFreshValue(source, rule) ? "" : rule.fail;
+    case "any":
+      return rule.rules.some((child) => failure(source, child) === "") ? "" : rule.fail;
+  }
+}
+
+export function verifyPatch(patch: PatchSpec, code: string): VerifyResult {
+  const source = lex(code, patch.language);
+  const checks: RuleCheck[] = patch.rules.map((rule) => {
+    const detail = failure(source, rule);
+    return { id: rule.id, label: rule.label, passed: detail === "", detail };
+  });
+  const failed = checks.filter((check) => !check.passed).length;
+  return {
+    passed: failed === 0,
+    checks,
+    message:
+      failed === 0
+        ? patch.success
+        : `${failed} of ${checks.length} security ${checks.length === 1 ? "property" : "properties"} still failing.`,
+  };
+}

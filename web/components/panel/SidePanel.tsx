@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageCircleQuestion } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { useLab } from "@/context/LabContext";
 import type { PanelTab } from "@/lib/types";
@@ -29,17 +30,17 @@ export function SidePanel() {
 
   return (
     <aside
-      className={`flex w-[380px] shrink-0 flex-col border-l border-line bg-panel ${
+      className={`flex h-[40rem] w-full shrink-0 flex-col border-t border-line bg-panel lg:h-auto lg:w-[400px] lg:border-t-0 lg:border-l ${
         // Code needs more room than prose.
         state.activeTab === "patch" ? "xl:w-[480px]" : "xl:w-[440px]"
       }`}
     >
-      <div className="shrink-0 p-3">
+      <div className="flex shrink-0 items-center gap-2 p-3">
         <div
           role="tablist"
           aria-label="Lab panels"
           onKeyDown={onKeyDown}
-          className="relative flex h-8 rounded-lg bg-elevated p-0.5"
+          className="relative flex h-8 flex-1 rounded-lg bg-elevated p-0.5"
         >
           <span
             aria-hidden
@@ -58,21 +59,30 @@ export function SidePanel() {
                 aria-controls="lab-panel"
                 tabIndex={active ? 0 : -1}
                 onClick={() => dispatch({ type: "SET_TAB", tab: tab.id })}
-                className={`relative flex-1 rounded-md text-[13px] font-medium ${
-                  active ? "text-fg" : "text-muted hover:text-fg"
-                }`}
+                className={`relative flex-1 rounded-md text-[13px] font-medium ${active ? "text-fg" : "text-muted hover:text-fg"}`}
               >
                 {tab.label}
               </button>
             );
           })}
         </div>
+        <button
+          id="coach-toggle"
+          type="button"
+          aria-expanded={state.coachOpen}
+          aria-controls="coach-drawer"
+          onClick={() => dispatch({ type: "COACH", open: !state.coachOpen })}
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-line-hover px-2.5 text-[13px] font-medium hover:border-muted"
+        >
+          <MessageCircleQuestion className="size-4" aria-hidden />
+          Coach
+        </button>
       </div>
       <div
         id="lab-panel"
         role="tabpanel"
         aria-labelledby={`tab-${state.activeTab}`}
-        // Keyed so scroll position and open hints reset with the scenario.
+        // Keyed so scroll position resets with the lab.
         key={`${state.revision}-${state.activeTab}`}
         className="panel-enter min-h-0 flex-1 overflow-y-auto"
       >

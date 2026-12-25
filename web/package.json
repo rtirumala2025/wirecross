@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:labs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/labs.test.mjs",
+    "export:curriculum": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/export-curriculum.mjs"
   },
   "dependencies": {
     "@xyflow/react": "^13.1.0",

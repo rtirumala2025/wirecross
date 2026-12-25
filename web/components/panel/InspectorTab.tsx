@@ -6,6 +6,7 @@ import { DEVICE_ICONS } from "@/components/canvas/HardwareNode";
 import { StatusBadge } from "@/components/canvas/StatusBadge";
 import type { HardwareIconProps } from "@/components/icons/HardwareIcons";
 import { useLab } from "@/context/LabContext";
+import { answerPlaceholder } from "@/lib/engine/coach";
 import type { DetailRow, FrameSeverity, SecurityStatus } from "@/lib/types";
 
 const SEVERITY: Record<FrameSeverity, { text: string; tag?: string }> = {
@@ -15,7 +16,10 @@ const SEVERITY: Record<FrameSeverity, { text: string; tag?: string }> = {
   secure: { text: "text-hardened", tag: "SECURE" },
 };
 
-const LOG_GRID = "grid grid-cols-[5.75rem_2rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 px-3";
+/** Narrow screens put the hex bytes on a second line under the text. */
+const LOG_GRID =
+  "grid grid-cols-[5.75rem_2rem_minmax(0,1fr)] gap-x-2 px-3 sm:grid-cols-[5.75rem_2rem_minmax(0,1fr)_minmax(0,1fr)]";
+const HEX_CELL = "col-start-3 row-start-2 break-words opacity-80 sm:col-auto sm:row-auto sm:opacity-100";
 
 interface Selection {
   icon: ComponentType<HardwareIconProps>;
@@ -91,16 +95,18 @@ function SelectionSummary() {
 }
 
 function ChallengeForm() {
-  const { state, scenario, submitChallenge } = useLab();
-  const { challenge } = scenario;
-  if (!challenge) return null;
+  const { lab, state, submitAnswer } = useLab();
+  const { challenge } = lab;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    submitChallenge(String(new FormData(event.currentTarget).get("answer")));
+    submitAnswer(String(new FormData(event.currentTarget).get("answer")));
   }
 
-  const feedback = state.challengeFeedback;
+  const feedback = state.answer;
+  const tone =
+    feedback?.status === "correct" ? "text-hardened" : feedback?.status === "incorrect" ? "text-vulnerable" : "text-warning";
+
   return (
     <form onSubmit={submit} className="shrink-0">
       <label htmlFor="challenge-answer" className="text-[13px] font-medium text-muted">
@@ -110,8 +116,9 @@ function ChallengeForm() {
         <input
           id="challenge-answer"
           name="answer"
-          placeholder={challenge.placeholder}
+          placeholder={answerPlaceholder(lab)}
           autoComplete="off"
+          autoCapitalize="off"
           spellCheck={false}
           className="h-9 min-w-0 flex-1 rounded-md border border-line-hover bg-terminal px-2 font-mono text-[13px]"
         />
@@ -122,10 +129,7 @@ function ChallengeForm() {
           Submit
         </button>
       </div>
-      <p
-        aria-live="polite"
-        className={`mt-1 min-h-5 text-[13px] ${feedback?.tone === "success" ? "text-hardened" : "text-vulnerable"}`}
-      >
+      <p aria-live="polite" className={`mt-1 min-h-5 text-[13px] ${tone}`}>
         {feedback?.message}
       </p>
     </form>
@@ -133,8 +137,8 @@ function ChallengeForm() {
 }
 
 export function InspectorTab() {
-  const { state, scenario, isOffline, dispatch, runScenarioAction } = useLab();
-  const logs = isOffline ? [] : state.snifferLogs;
+  const { lab, state, isOffline, dispatch, runScenarioAction } = useLab();
+  const logs = isOffline ? [] : state.logs;
   const logRef = useRef<HTMLDivElement>(null);
   const lastId = logs.at(-1)?.id;
 
@@ -144,35 +148,28 @@ export function InspectorTab() {
   }, [lastId]);
 
   return (
-    <div className="flex h-full flex-col gap-3 px-3 pb-3">
-      {scenario.actions.map(({ id, label, run }, index) => (
-        <div key={id} className="shrink-0">
+    <div className="flex min-h-full flex-col gap-3 px-3 pb-3">
+      <div className="flex shrink-0 flex-col gap-2">
+        {lab.actions.map(({ id, label }, index) => (
           <button
+            key={id}
             type="button"
-            disabled={!run || state.mode === "hardware"}
-            aria-describedby={run ? undefined : `${id}-pending`}
+            disabled={state.mode === "hardware"}
             onClick={() => runScenarioAction(id)}
             className={`h-9 w-full rounded-lg text-[13px] font-semibold disabled:border-transparent disabled:bg-elevated disabled:text-muted ${
-              index === 0
-                ? "bg-copper text-canvas enabled:hover:opacity-90"
-                : "border border-line-hover enabled:hover:border-muted"
+              index === 0 ? "bg-copper text-canvas enabled:hover:opacity-90" : "border border-line-hover enabled:hover:border-muted"
             }`}
           >
             {label}
           </button>
-          {!run && (
-            <p id={`${id}-pending`} className="mt-1 text-center text-xs text-muted">
-              Arrives in a future update
-            </p>
-          )}
-        </div>
-      ))}
+        ))}
+      </div>
 
       <ChallengeForm />
 
       <SelectionSummary />
 
-      <div className="flex min-h-48 flex-1 flex-col rounded-lg border border-line bg-terminal">
+      <div className="flex min-h-56 flex-1 flex-col rounded-lg border border-line bg-terminal">
         <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
           <h2 className="text-[13px] font-semibold">Log</h2>
           <button
@@ -188,7 +185,7 @@ export function InspectorTab() {
           ref={logRef}
           role="log"
           aria-label="Serial and network log"
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+          className="flex max-h-72 min-h-0 flex-1 flex-col overflow-y-auto"
         >
           {logs.length === 0 ? (
             <p className="m-auto p-3 text-[13px] text-muted">
@@ -199,15 +196,15 @@ export function InspectorTab() {
               <div aria-hidden className={`${LOG_GRID} py-1 text-muted`}>
                 <span>TIME</span>
                 <span>DIR</span>
-                <span>HEX</span>
+                <span className="hidden sm:inline">HEX</span>
                 <span>ASCII</span>
               </div>
               {logs.map((entry) => (
                 <div key={entry.id} className={`${LOG_GRID} py-0.5 ${SEVERITY[entry.severity].text}`}>
                   <span>{entry.timestamp.slice(11, 23)}</span>
                   <span>{entry.direction}</span>
-                  <span className="break-words">{entry.hex}</span>
-                  <span className="break-words whitespace-pre-wrap">
+                  <span className={HEX_CELL}>{entry.hex}</span>
+                  <span className="break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {SEVERITY[entry.severity].tag && `[${SEVERITY[entry.severity].tag}] `}
                     {entry.ascii}
                   </span>

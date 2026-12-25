@@ -1,0 +1,111 @@
+/** Curriculum and engine checks. Run with `npm run test:labs` (Node 23.6 or newer). */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import "./loader.mjs";
+import { SOLUTIONS } from "./lab-solutions.mjs";
+
+const { LABS } = await import("@/lib/curriculum/seed-labs");
+const { UNITS } = await import("@/lib/curriculum/units");
+const { verifyPatch } = await import("@/lib/engine/verifier");
+const { checkAnswer, xpFor } = await import("@/lib/engine/coach");
+const { actionLines } = await import("@/lib/engine/simulator");
+
+const failures = (result) => result.checks.filter((c) => !c.passed).map((c) => `${c.id}: ${c.detail}`);
+
+test("every unit is a numbered run of plain-JSON labs ending in a boss", () => {
+  assert.equal(new Set(LABS.map((l) => l.slug)).size, LABS.length);
+  assert.equal(new Set(LABS.map((l) => l.challenge.answer)).size, LABS.length);
+  assert.deepEqual(JSON.parse(JSON.stringify(LABS)), LABS);
+  for (const lab of LABS) assert.ok(UNITS.some((u) => u.id === lab.unitId), `${lab.slug} has no unit`);
+  for (const unit of UNITS) {
+    const labs = LABS.filter((l) => l.unitId === unit.id);
+    assert.deepEqual(labs.map((l) => l.order), labs.map((_, i) => i + 1), unit.id);
+    assert.equal(labs.at(-1)?.difficulty, "boss", unit.id);
+  }
+});
+
+test("topology and action references resolve", () => {
+  for (const lab of LABS) {
+    const nodes = new Set(lab.nodes.map((n) => n.id));
+    const edges = new Set(lab.edges.map((e) => e.id));
+    for (const edge of lab.edges) assert.ok(nodes.has(edge.from) && nodes.has(edge.to), `${lab.slug} ${edge.id}`);
+    for (const id of lab.hardening.nodeIds) assert.ok(nodes.has(id), `${lab.slug} hardens ${id}`);
+    for (const id of lab.hardening.edgeIds) assert.ok(edges.has(id), `${lab.slug} hardens ${id}`);
+    assert.ok(nodes.has(lab.brief.start.nodeId), lab.slug);
+    const captured = new Set(lab.actions.map((a) => a.capture?.key));
+    for (const action of lab.actions) {
+      for (const id of action.traffic ?? []) assert.ok(edges.has(id), `${lab.slug} traffic ${id}`);
+      if (action.needs) assert.ok(captured.has(action.needs.key), `${lab.slug} needs ${action.needs.key}`);
+    }
+  }
+});
+
+test("every answer can be captured before the patch and not after", () => {
+  for (const lab of LABS) {
+    const captures = Object.fromEntries(lab.actions.filter((a) => a.capture).map((a) => [a.capture.key, a.capture.value]));
+    const output = (patched) =>
+      lab.actions.flatMap((a) => actionLines(a, { patched, captures }).map((line) => line[1])).join("\n");
+    assert.ok(output(false).includes(lab.challenge.answer), `${lab.slug} never leaks its answer`);
+    assert.ok(!output(true).includes(lab.challenge.answer), `${lab.slug} leaks after patching`);
+  }
+});
+
+test("starter code and coach text do not print the answer", () => {
+  for (const lab of LABS) {
+    for (const text of [lab.patch.starter, ...lab.coach, lab.brief.context]) {
+      assert.ok(!text.includes(lab.challenge.answer), `${lab.slug} spoils its answer`);
+    }
+  }
+});
+
+for (const lab of LABS) {
+  test(`${lab.slug}: starter fails, reference fixes pass`, () => {
+    assert.equal(verifyPatch(lab.patch, lab.patch.starter).passed, false);
+    assert.equal(verifyPatch(lab.patch, "").passed, false, "an empty file must not pass");
+    const solutions = SOLUTIONS[lab.slug];
+    assert.ok(solutions?.length, "no reference solution");
+    solutions.forEach((solve, i) => {
+      assert.deepEqual(failures(verifyPatch(lab.patch, solve(lab.patch.starter))), [], `solution ${i}`);
+    });
+  });
+}
+
+test("fixes that only look safe are rejected", () => {
+  const fails = (slug, from, to) => {
+    const lab = LABS.find((l) => l.slug === slug);
+    const [solve] = SOLUTIONS[slug];
+    const code = solve(lab.patch.starter);
+    assert.ok(code.includes(from), `${slug}: ${from}`);
+    assert.equal(verifyPatch(lab.patch, code.replace(from, () => to)).passed, false, `${slug}: ${to}`);
+  };
+  fails("uart-snooping", `Serial.println("[BOOT] keypad ready");`, "Serial.println(ADMIN_PIN);");
+  fails("uart-snooping", `Serial.println("[BOOT] keypad ready");`, "String copy = ADMIN_PIN; Serial.println(copy);");
+  fails("uart-snooping", `Serial.println("[BOOT] keypad ready");`, `Serial.println("4829");`);
+  fails("baud-rate-mismatch", "maint.begin(9600);", "maint.begin(1200); maint.println(SERVICE_KEY);");
+  fails("ssh-default-creds", "PasswordAuthentication no", "PasswordAuthentication no\nPasswordAuthentication yes");
+  fails("ssh-default-creds", "PasswordAuthentication no", "# PasswordAuthentication no");
+  fails("serial-buffer-overflow", "len < sizeof(cmd) - 1", "len < sizeof(cmd)");
+  fails("unsigned-ota-update", `raise ValueError("bad signature")`, "print('bad signature')");
+  fails("wifi-default-ap", "maple-orbit-quartz-91", "password1234567");
+  fails("can-bus-spoofing", "if (counter <= lastCounter) return;", "// if (counter <= lastCounter) return;");
+});
+
+test("flag attempts are told apart", () => {
+  const lab = LABS.find((l) => l.slug === "open-telnet-daemon");
+  const status = (input) => checkAnswer(lab, input, LABS).status;
+  assert.equal(status("  "), "empty");
+  assert.equal(status("telnet_sends_it_all"), "malformed");
+  assert.equal(status("FLAG{ssh_default_creds_pwned}"), "other-lab");
+  assert.equal(status("FLAG{nope}"), "incorrect");
+  assert.equal(status(` ${lab.challenge.answer} `), "correct");
+});
+
+test("coach penalties use the deepest tier only", () => {
+  assert.deepEqual([0, 1, 2, 3].map((tier) => xpFor(200, tier)), [200, 200, 180, 150]);
+});
+
+test("the backend curriculum export is current", async () => {
+  const { curriculumJson, OUTPUT } = await import("../scripts/export-curriculum.mjs");
+  assert.equal(readFileSync(OUTPUT, "utf8"), await curriculumJson(), "run `npm run export:curriculum`");
+});

@@ -2,32 +2,10 @@ import Link from "next/link";
 import { ArrowRight, Cpu, ExternalLink } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ArduinoIcon, RaspberryPiIcon } from "@/components/icons/HardwareIcons";
+import { labsInUnit } from "@/lib/curriculum/seed-labs";
+import { UNITS } from "@/lib/curriculum/units";
 
 const REPO = "https://github.com/rtirumala2025/wirecross";
-
-const SCENARIOS = [
-  {
-    index: "01",
-    href: "/lab?scenario=uart",
-    title: "UART Snooping",
-    level: "Easy · Serial/Firmware",
-    body: "Capture plaintext debug output to recover an admin PIN, then strip debug prints.",
-  },
-  {
-    index: "02",
-    href: "/lab?scenario=ssh",
-    title: "Open SSH / Hardcoded Creds",
-    level: "Medium · Network/Linux",
-    body: "Exploit default credentials on a workshop Pi gateway, then harden sshd_config.",
-  },
-  {
-    index: "03",
-    href: "/lab?scenario=replay",
-    title: "Smart Lock Replay",
-    level: "Hard · Protocol/Auth",
-    body: "Capture and replay an unauthenticated frame to unlock a smart actuator, then add rolling nonce/HMAC verification.",
-  },
-];
 
 const STEPS = [
   {
@@ -43,7 +21,7 @@ const STEPS = [
   {
     index: "03",
     title: "Patch",
-    body: "Rewrite the firmware or config and deploy. The lab checks the fix and keeps it across reloads.",
+    body: "Rewrite the firmware or config and deploy. The lab checks each security property and keeps the fix across reloads.",
   },
 ];
 
@@ -85,7 +63,8 @@ function Nav() {
           <span className="text-[15px] font-semibold tracking-tight">WireCross</span>
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-6 text-[13px] text-muted md:flex">
-          <a href="#scenarios" className="hover:text-fg">Scenarios</a>
+          <a href="#curriculum" className="hover:text-fg">Curriculum</a>
+          <Link href="/login" className="hover:text-fg">Sign in</Link>
           <a href="#architecture" className="hover:text-fg">Architecture</a>
           <a href={REPO} className="hover:text-fg" target="_blank" rel="noopener noreferrer">
             GitHub
@@ -95,16 +74,17 @@ function Nav() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <Link
-            href="/lab"
+            href="/learn"
             className="flex h-9 items-center gap-1.5 rounded-lg bg-copper px-3 text-[13px] font-semibold whitespace-nowrap text-canvas hover:opacity-90"
           >
-            Launch Lab
+            Start Learning
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
       </div>
       <nav aria-label="Sections" className="flex gap-5 border-t border-line px-5 text-[13px] text-muted md:hidden">
-        <a href="#scenarios" className="py-2.5 hover:text-fg">Scenarios</a>
+        <a href="#curriculum" className="py-2.5 hover:text-fg">Curriculum</a>
+        <Link href="/login" className="py-2.5 hover:text-fg">Sign in</Link>
         <a href="#architecture" className="py-2.5 hover:text-fg">Architecture</a>
         <a href={REPO} className="py-2.5 hover:text-fg" target="_blank" rel="noopener noreferrer">
           GitHub
@@ -131,11 +111,17 @@ function Hero() {
         </p>
         <div className="flex flex-wrap gap-3">
           <Link
-            href="/lab"
+            href="/learn"
             className="flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:opacity-90"
           >
-            Launch Interactive Lab
+            Open the Skill Map
             <ArrowRight className="size-4" aria-hidden />
+          </Link>
+          <Link
+            href="/onboarding"
+            className="flex h-11 items-center rounded-lg border border-line-hover px-5 text-[15px] font-semibold hover:border-muted"
+          >
+            Find your level
           </Link>
           <a
             href={REPO}
@@ -185,38 +171,33 @@ function Hero() {
   );
 }
 
-function Scenarios() {
+function Curriculum() {
   return (
-    <section id="scenarios" aria-labelledby="scenarios-title" className="border-t border-line">
+    <section id="curriculum" aria-labelledby="curriculum-title" className="border-t border-line">
       <div className="mx-auto max-w-6xl px-5 py-16">
-        <h2 id="scenarios-title" className="text-[28px] font-semibold tracking-tight">
-          Three scenarios, one board.
+        <h2 id="curriculum-title" className="text-[28px] font-semibold tracking-tight">
+          Six units, eighteen labs.
         </h2>
         <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted">
-          Each one starts on a simulated device. Attack it, then patch the firmware and watch the fix hold.
+          Each lab starts on a simulated device. Attack it, then patch it and watch the fix hold.
         </p>
-        <ul className="mt-10 grid gap-4 md:grid-cols-3">
-          {SCENARIOS.map((scenario) => (
-            <li key={scenario.href}>
+        <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {UNITS.map((unit) => (
+            <li key={unit.id}>
               <Link
-                href={scenario.href}
-                className="group flex h-full flex-col gap-4 rounded-xl border border-line bg-panel p-6 transition-colors duration-150 ease-standard hover:border-line-hover motion-reduce:transition-none"
+                href="/learn"
+                className="group flex h-full flex-col gap-3 rounded-xl border border-line bg-panel p-6 transition-colors duration-150 ease-standard hover:border-line-hover motion-reduce:transition-none"
               >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-mono text-xs text-muted tabular-nums">{scenario.index}</span>
-                  <span className="rounded border border-line-hover px-2 py-0.5 text-xs text-muted">
-                    {scenario.level}
-                  </span>
-                </div>
-                <h3 className="text-[18px] leading-6 font-semibold">{scenario.title}</h3>
-                <p className="text-[15px] leading-6 text-muted">{scenario.body}</p>
-                <span className="mt-auto flex items-center gap-1.5 pt-2 text-[13px] font-semibold text-copper">
-                  Open in the lab
-                  <ArrowRight
-                    className="size-4 transition-transform duration-150 ease-standard group-hover:translate-x-0.5 motion-reduce:transition-none"
-                    aria-hidden
-                  />
-                </span>
+                <span className="font-mono text-xs text-muted tabular-nums">UNIT 0{unit.order}</span>
+                <h3 className="text-[18px] leading-6 font-semibold">{unit.title}</h3>
+                <p className="text-[15px] leading-6 text-muted">{unit.description}</p>
+                <ul className="mt-auto flex flex-wrap gap-1 pt-2">
+                  {labsInUnit(unit.id).map((lab) => (
+                    <li key={lab.slug} className="rounded border border-line px-1.5 py-0.5 text-xs text-muted">
+                      {lab.shortTitle}
+                    </li>
+                  ))}
+                </ul>
               </Link>
             </li>
           ))}
@@ -259,7 +240,7 @@ function Architecture() {
           Architecture
         </h2>
         <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted">
-          Browser Sim is complete. The Live Hardware connection is not wired into the lab yet, so the lab
+          Browser Sim runs every lab. The Live Hardware connection is not wired into the lab yet, so the lab
           shows a disconnected notice instead of simulated traffic.
         </p>
         <ul className="mt-10 divide-y divide-line border-y border-line">
@@ -290,8 +271,9 @@ function Footer() {
           <span>wirecross.io</span>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1">
-          <Link href="/lab" className="py-2 hover:text-fg">Lab</Link>
-          <a href="#scenarios" className="py-2 hover:text-fg">Scenarios</a>
+          <Link href="/learn" className="py-2 hover:text-fg">Skill map</Link>
+          <Link href="/login" className="py-2 hover:text-fg">Sign in</Link>
+          <a href="#curriculum" className="py-2 hover:text-fg">Curriculum</a>
           <a href="#architecture" className="py-2 hover:text-fg">Architecture</a>
           <a href={REPO} className="py-2 hover:text-fg" target="_blank" rel="noopener noreferrer">
             GitHub
@@ -310,7 +292,7 @@ export default function Home() {
       <Nav />
       <main id="main" tabIndex={-1}>
         <Hero />
-        <Scenarios />
+        <Curriculum />
         <HowItWorks />
         <Architecture />
       </main>

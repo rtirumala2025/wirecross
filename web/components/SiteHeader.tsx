@@ -1,0 +1,21 @@
+import Link from "next/link";
+import { Cpu } from "lucide-react";
+import { AccountControl } from "@/components/AccountControl";
+import { ThemeToggle } from "@/components/ThemeToggle";
+
+export function SiteHeader() {
+  return (
+    <header className="sticky top-0 z-20 border-b border-line bg-panel">
+      <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-3 px-4">
+        <Link href="/" aria-label="WireCross home" className="flex items-center gap-2 rounded-md">
+          <Cpu className="size-5 shrink-0 text-copper" aria-hidden />
+          <span className="text-[15px] font-semibold tracking-tight">WireCross</span>
+        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <AccountControl />
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,16 +1,19 @@
 "use client";
 
 import { useLab } from "@/context/LabContext";
-import { SCENARIO_LIST } from "@/lib/scenarios/registry";
+import { LABS } from "@/lib/curriculum/seed-labs";
+import { useProgress } from "@/lib/storage/progress-store";
 
 export function StatusBar() {
   const { state } = useLab();
+  const { progress } = useProgress();
+  const done = LABS.filter((lab) => progress.labs[lab.slug]?.status === "completed").length;
 
   return (
     <footer className="flex h-7 shrink-0 items-center justify-between gap-4 border-t border-line bg-panel px-4 text-xs text-muted tabular-nums">
       <span>{state.mode === "hardware" ? "Hardware-in-the-loop" : "Simulation engine"}</span>
       <span>
-        {state.completedScenarios.length} of {SCENARIO_LIST.length} scenarios patched
+        {done} of {LABS.length} labs completed
       </span>
     </footer>
   );

@@ -8,301 +8,212 @@ import {
   useMemo,
   useReducer,
   useRef,
-  type Dispatch,
   type ReactNode,
 } from "react";
+import { LABS } from "@/lib/curriculum/seed-labs";
+import { checkAnswer, xpFor, type AnswerResult } from "@/lib/engine/coach";
+import { buildEdges, buildNodes, runAction, type SimulatorApi } from "@/lib/engine/simulator";
+import type { CoachTier, LabProgress, LabSpec, VerifyResult } from "@/lib/engine/types";
+import { verifyPatch } from "@/lib/engine/verifier";
 import { createFrame } from "@/lib/frames";
-import { SCENARIOS } from "@/lib/scenarios/registry";
-import {
-  readCompletedScenarios,
-  readStoredCode,
-  writeCompletedScenarios,
-  writeStoredCode,
-} from "@/lib/storage";
-import {
-  SCENARIO_IDS,
-  type ElementRef,
-  type LabAction,
-  type LabState,
-  type PatchFeedback,
-  type ScenarioApi,
-  type ScenarioContext,
-  type ScenarioDefinition,
-  type ScenarioId,
+import { hydrateProgress, recordActivity, updateLab, useProgress, useProgressSync } from "@/lib/storage/progress-store";
+import type {
+  ElementRef,
+  HardwareNodeType,
+  LabMode,
+  LogEntry,
+  PacketFrame,
+  PanelTab,
+  PatchFeedback,
+  SignalEdgeType,
+  WsStatus,
 } from "@/lib/types";
+import type { EdgeChangeset, NodeChangeset } from "@xyflow/react";
 
 const DEFAULT_WS_URL = "ws://raspberrypi.local:8000/ws/hardware";
 const MAX_LOG_ENTRIES = 500;
 
-/** Everything that resets when a scenario is loaded. Copies keep the registry immutable. */
-function scenarioSlice(id: ScenarioId) {
-  const scenario = SCENARIOS[id];
-  return {
-    activeScenarioId: id,
-    selectedElement: null,
-    nodes: scenario.nodes.map((node) => ({ ...node })),
-    edges: scenario.edges.map((edge) => ({ ...edge })),
-    snifferLogs: scenario.initialLogs.map((frame, index) => ({ ...frame, id: index })),
-    nextLogId: scenario.initialLogs.length,
-    patchCode: scenario.defaultPatchCode,
-    patchFeedback: null,
-  };
+export interface LabState {
+  /** Bumped on reset so the canvas remounts and refits. */
+  revision: number;
+  mode: LabMode;
+  wsUrl: string;
+  wsStatus: WsStatus;
+  selectedElement: ElementRef | null;
+  activeTab: PanelTab;
+  nodes: HardwareNodeType[];
+  edges: SignalEdgeType[];
+  logs: LogEntry[];
+  nextLogId: number;
+  captures: Record<string, string>;
+  patchCode: string;
+  /** Code on the simulated board, or null while it is vulnerable. */
+  deployedCode: string | null;
+  verification: VerifyResult | null;
+  notice: PatchFeedback | null;
+  answer: AnswerResult | null;
+  coachOpen: boolean;
+  /** Deepest coach tier shown. */
+  coachRevealed: CoachTier;
 }
 
-/** Applies, or undoes, a passing patch on the active scenario's graph. */
-function boardState(
-  nodes: LabState["nodes"],
-  edges: LabState["edges"],
-  scenario: ScenarioDefinition,
-  patched: boolean,
-): Pick<LabState, "nodes" | "edges"> {
-  const { nodeIds = [], edgeIds = [] } = scenario.hardening ?? {};
-  return {
-    nodes: nodes.map((node) => {
-      const initial = scenario.nodes.find((n) => n.id === node.id);
-      if (!initial || !nodeIds.includes(node.id)) return node;
-      const status = patched ? "hardened" : initial.data.status;
-      return { ...node, data: { ...node.data, status } };
-    }),
-    edges: edges.map((edge) => {
-      const initial = scenario.edges.find((e) => e.id === edge.id)?.data;
-      if (!initial || !edge.data || !edgeIds.includes(edge.id)) return edge;
-      const next = patched
-        ? { status: "hardened" as const, active: false }
-        : { status: initial.status, active: initial.active };
-      return { ...edge, data: { ...edge.data, ...next } };
-    }),
-  };
+type Action =
+  | { type: "SET_MODE"; mode: LabMode }
+  | { type: "SET_WS_URL"; url: string }
+  | { type: "SELECT"; element: ElementRef | null }
+  | { type: "DESELECT"; element: ElementRef }
+  | { type: "SET_TAB"; tab: PanelTab }
+  | { type: "NODES_CHANGE"; changes: NodeChangeset<HardwareNodeType> }
+  | { type: "EDGES_CHANGE"; changes: EdgeChangeset<SignalEdgeType> }
+  | { type: "SET_EDGE_TRAFFIC"; id: string; active: boolean }
+  | { type: "APPEND_LOG"; frame: PacketFrame }
+  | { type: "CLEAR_LOGS" }
+  | { type: "CAPTURE"; key: string; value: string }
+  | { type: "SET_CODE"; code: string }
+  | { type: "DEPLOYED"; lab: LabSpec; result: VerifyResult; code: string }
+  | { type: "NOTICE"; notice: PatchFeedback }
+  | { type: "ANSWER"; answer: AnswerResult }
+  | { type: "COACH"; open: boolean }
+  | { type: "REVEAL"; tier: CoachTier }
+  | { type: "RESTORE"; lab: LabSpec; saved: LabProgress | undefined }
+  | { type: "RESET"; lab: LabSpec };
+
+function board(lab: LabSpec, patched: boolean) {
+  return { nodes: buildNodes(lab, patched), edges: buildEdges(lab, patched) };
 }
 
-function createInitialState(id: ScenarioId): LabState {
+function initialState(lab: LabSpec): LabState {
   return {
-    ...scenarioSlice(id),
+    ...board(lab, false),
     revision: 0,
-    patchDrafts: {},
-    deployedCode: {},
-    challengeFeedback: null,
     mode: "simulation",
     wsUrl: DEFAULT_WS_URL,
     wsStatus: "disconnected",
+    selectedElement: null,
     activeTab: "brief",
-    completedScenarios: [],
-    storageHydrated: false,
+    logs: [],
+    nextLogId: 0,
+    captures: {},
+    patchCode: lab.patch.starter,
+    deployedCode: null,
+    verification: null,
+    notice: null,
+    answer: null,
+    coachOpen: false,
+    coachRevealed: 0,
   };
 }
 
 const sameElement = (a: ElementRef | null, b: ElementRef) => a?.kind === b.kind && a.id === b.id;
 
-function patchData<T extends { id: string; data?: object }>(
-  items: T[],
-  id: string,
-  patch: object,
-): T[] {
-  return items.map((item) => (item.id === id ? { ...item, data: { ...item.data, ...patch } } : item));
-}
-
-function reducer(state: LabState, action: LabAction): LabState {
+function reducer(state: LabState, action: Action): LabState {
   switch (action.type) {
-    case "LOAD_SCENARIO": {
-      // Loading the current scenario is a reset; loading another keeps each one's code.
-      const reset = action.id === state.activeScenarioId;
-      const slice = scenarioSlice(action.id);
-      const deployedCode = { ...state.deployedCode };
-      const patchDrafts = { ...state.patchDrafts };
-      // A reset forgets this scenario's code. Leaving it keeps the editor text for later.
-      if (reset) {
-        delete deployedCode[action.id];
-        delete patchDrafts[action.id];
-      } else {
-        patchDrafts[state.activeScenarioId] = state.patchCode;
-      }
-      return {
-        ...state,
-        ...slice,
-        ...boardState(
-          slice.nodes,
-          slice.edges,
-          SCENARIOS[action.id],
-          deployedCode[action.id] !== undefined,
-        ),
-        deployedCode,
-        challengeFeedback: null,
-        // A reset takes the scenario back to Vulnerable, so it no longer counts as patched.
-        completedScenarios: reset
-          ? state.completedScenarios.filter((id) => id !== action.id)
-          : state.completedScenarios,
-        patchCode: reset ? slice.patchCode : (patchDrafts[action.id] ?? slice.patchCode),
-        patchDrafts,
-        // A new scenario opens on its brief; resetting the current one keeps the tab.
-        activeTab: reset ? state.activeTab : "brief",
-        revision: state.revision + 1,
-      };
-    }
     case "SET_MODE":
-      // Feedback about the old engine (e.g. "needs the bridge") must not outlive the switch.
-      return { ...state, mode: action.mode, patchFeedback: null };
+      // Feedback about the old engine must not outlive the switch.
+      return { ...state, mode: action.mode, notice: null };
     case "SET_WS_URL":
       return { ...state, wsUrl: action.url, wsStatus: "disconnected" };
-    case "SET_WS_STATUS":
-      return { ...state, wsStatus: action.status };
     case "SELECT":
-      return {
-        ...state,
-        selectedElement: action.element,
-        activeTab: action.element ? "inspector" : state.activeTab,
-      };
+      return { ...state, selectedElement: action.element, activeTab: action.element ? "inspector" : state.activeTab };
     case "DESELECT":
       // Only clears if that element is still the selection, so event order does not matter.
-      return sameElement(state.selectedElement, action.element)
-        ? { ...state, selectedElement: null }
-        : state;
+      return sameElement(state.selectedElement, action.element) ? { ...state, selectedElement: null } : state;
     case "SET_TAB":
       return { ...state, activeTab: action.tab };
     case "NODES_CHANGE":
       return { ...state, nodes: action.changes.applyTo(state.nodes) };
     case "EDGES_CHANGE":
       return { ...state, edges: action.changes.applyTo(state.edges) };
-    case "SET_NODE_STATUS":
-      return { ...state, nodes: patchData(state.nodes, action.id, { status: action.status }) };
-    case "SET_EDGE_STATUS":
-      return { ...state, edges: patchData(state.edges, action.id, { status: action.status }) };
     case "SET_EDGE_TRAFFIC":
-      return { ...state, edges: patchData(state.edges, action.id, { active: action.active }) };
+      return {
+        ...state,
+        edges: state.edges.map((edge) =>
+          edge.id === action.id && edge.data ? { ...edge, data: { ...edge.data, active: action.active } } : edge,
+        ),
+      };
     case "APPEND_LOG":
       return {
         ...state,
-        snifferLogs: [...state.snifferLogs, { ...action.frame, id: state.nextLogId }].slice(
-          -MAX_LOG_ENTRIES,
-        ),
+        logs: [...state.logs, { ...action.frame, id: state.nextLogId }].slice(-MAX_LOG_ENTRIES),
         nextLogId: state.nextLogId + 1,
       };
     case "CLEAR_LOGS":
-      return { ...state, snifferLogs: [] };
-    case "SET_PATCH_CODE":
-      return { ...state, patchCode: action.code, patchFeedback: null };
-    case "RESET_PATCH_CODE":
+      return { ...state, logs: [], captures: {} };
+    case "CAPTURE":
+      return { ...state, captures: { ...state.captures, [action.key]: action.value } };
+    case "SET_CODE":
+      return { ...state, patchCode: action.code, notice: null, verification: null };
+    case "DEPLOYED":
       return {
         ...state,
-        patchCode: SCENARIOS[state.activeScenarioId].defaultPatchCode,
-        patchFeedback: null,
+        ...board(action.lab, action.result.passed),
+        deployedCode: action.result.passed ? action.code : null,
+        verification: action.result,
+        notice: null,
       };
-    case "SET_PATCH_FEEDBACK":
-      return { ...state, patchFeedback: action.feedback };
-    case "DEPLOY": {
-      const deployedCode = { ...state.deployedCode };
-      if (action.code === null) delete deployedCode[action.id];
-      else deployedCode[action.id] = action.code;
+    case "NOTICE":
+      return { ...state, notice: action.notice, verification: null };
+    case "ANSWER":
+      return { ...state, answer: action.answer };
+    case "COACH":
+      return { ...state, coachOpen: action.open };
+    case "REVEAL":
+      return { ...state, coachRevealed: Math.max(state.coachRevealed, action.tier) as CoachTier };
+    case "RESTORE": {
+      const { lab, saved } = action;
+      if (!saved) return state;
+      // Re-verify saved code, so a hardened board always has code that still passes.
+      const deployed =
+        saved.deployedCode !== null && verifyPatch(lab.patch, saved.deployedCode).passed ? saved.deployedCode : null;
       return {
         ...state,
-        ...boardState(state.nodes, state.edges, SCENARIOS[action.id], action.code !== null),
-        deployedCode,
-        // A rejected redeploy sends the board back to Vulnerable, so the footer count must drop too.
-        completedScenarios:
-          action.code === null
-            ? state.completedScenarios.filter((id) => id !== action.id)
-            : state.completedScenarios,
-      };
-    }
-    case "SET_CHALLENGE_FEEDBACK":
-      return { ...state, challengeFeedback: action.feedback };
-    case "COMPLETE_SCENARIO":
-      return state.completedScenarios.includes(action.id)
-        ? state
-        : { ...state, completedScenarios: [...state.completedScenarios, action.id] };
-    case "HYDRATE": {
-      const deployedCode = { ...state.deployedCode };
-      const patchDrafts = { ...state.patchDrafts };
-      // Progress saved before code was stored keeps its board hardened, with no code behind it.
-      for (const id of action.ids) deployedCode[id] ??= "";
-      for (const id of SCENARIO_IDS) {
-        const stored = action.code[id];
-        if (!stored) continue;
-        if (stored.draft !== null) patchDrafts[id] = stored.draft;
-        // Re-verify saved code, so a hardened board always has code that still passes.
-        if (stored.deployed !== null && SCENARIOS[id].verifyPatch?.(stored.deployed)?.passed) {
-          deployedCode[id] = stored.deployed;
-        }
-      }
-      const id = state.activeScenarioId;
-      return {
-        ...state,
-        ...boardState(state.nodes, state.edges, SCENARIOS[id], deployedCode[id] !== undefined),
-        deployedCode,
-        patchDrafts,
-        patchCode: patchDrafts[id] ?? state.patchCode,
-        completedScenarios: [...new Set([...state.completedScenarios, ...action.ids])],
-        storageHydrated: true,
+        ...board(lab, deployed !== null),
+        patchCode: saved.draft ?? state.patchCode,
+        deployedCode: deployed,
+        coachRevealed: saved.coachTier,
       };
     }
+    case "RESET":
+      return {
+        ...initialState(action.lab),
+        mode: state.mode,
+        wsUrl: state.wsUrl,
+        activeTab: state.activeTab,
+        coachRevealed: state.coachRevealed,
+        revision: state.revision + 1,
+      };
   }
 }
 
 interface LabContextValue {
+  lab: LabSpec;
   state: LabState;
-  dispatch: Dispatch<LabAction>;
-  scenario: ScenarioDefinition;
+  /** Saved progress for this lab, if any. */
+  record: LabProgress | undefined;
+  completed: boolean;
   /** Live Hardware mode with no bridge: nothing simulated may be shown as traffic. */
   isOffline: boolean;
+  dispatch: (action: Action) => void;
   runScenarioAction: (actionId: string) => void;
+  setCode: (code: string) => void;
   deployPatch: () => void;
-  submitChallenge: (input: string) => void;
+  submitAnswer: (input: string) => void;
+  revealTier: (tier: CoachTier) => void;
+  resetLab: () => void;
 }
 
 const LabContext = createContext<LabContextValue | null>(null);
 
-function createApi(dispatch: Dispatch<LabAction>, signal: AbortSignal): ScenarioApi {
-  const send = (action: LabAction) => {
-    if (!signal.aborted) dispatch(action);
-  };
-  return {
-    signal,
-    schedule: (task, delayMs) => {
-      if (signal.aborted) return;
-      const timer = setTimeout(task, delayMs);
-      signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
-    },
-    appendLog: (frame) => send({ type: "APPEND_LOG", frame }),
-    setNodeStatus: (id, status) => send({ type: "SET_NODE_STATUS", id, status }),
-    setEdgeStatus: (id, status) => send({ type: "SET_EDGE_STATUS", id, status }),
-    setEdgeTraffic: (id, active) => send({ type: "SET_EDGE_TRAFFIC", id, active }),
-  };
-}
-
-export function LabProvider({
-  children,
-  initialScenario = "uart-snooping",
-}: {
-  children: ReactNode;
-  /** The scenario the lab opens on, such as from /lab?scenario=ssh. */
-  initialScenario?: ScenarioId;
-}) {
-  const [state, dispatch] = useReducer(reducer, initialScenario, createInitialState);
+export function LabProvider({ lab, children }: { lab: LabSpec; children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, lab, initialState);
+  const { progress } = useProgress();
+  const { syncLab } = useProgressSync();
+  const record = progress.labs[lab.slug];
+  const completed = record?.status === "completed";
 
   useEffect(() => {
-    dispatch({ type: "HYDRATE", ids: readCompletedScenarios(), code: readStoredCode() });
-  }, []);
-
-  useEffect(() => {
-    if (state.storageHydrated) writeCompletedScenarios(state.completedScenarios);
-  }, [state.storageHydrated, state.completedScenarios]);
-
-  // Writes only after hydration, so starter code never overwrites saved code.
-  useEffect(() => {
-    if (!state.storageHydrated) return;
-    for (const id of SCENARIO_IDS) {
-      const text = id === state.activeScenarioId ? state.patchCode : state.patchDrafts[id];
-      writeStoredCode(id, {
-        draft: text === undefined || text === SCENARIOS[id].defaultPatchCode ? null : text,
-        deployed: state.deployedCode[id] || null,
-      });
-    }
-  }, [
-    state.storageHydrated,
-    state.activeScenarioId,
-    state.patchCode,
-    state.patchDrafts,
-    state.deployedCode,
-  ]);
+    dispatch({ type: "RESTORE", lab, saved: hydrateProgress().labs[lab.slug] });
+  }, [lab]);
 
   // One controller per run: aborting it silences that run's pending output.
   const run = useRef<AbortController | null>(null);
@@ -312,79 +223,128 @@ export function LabProvider({
   }, []);
   useEffect(() => cancelRun, [cancelRun, state.revision, state.mode]);
 
-  const scenario = SCENARIOS[state.activeScenarioId];
-  const deployed = state.deployedCode[state.activeScenarioId] ?? null;
-  const context = useMemo<ScenarioContext>(() => {
-    // Derived from the sniffer log, so it is cleared with the log on scenario load or reset.
-    let capturedFrame: string | null = null;
-    for (let i = state.snifferLogs.length - 1; i >= 0; i--) {
-      const { direction, ascii } = state.snifferLogs[i];
-      if (direction === "RX" && ascii.startsWith("CMD:UNLOCK")) {
-        capturedFrame = ascii;
-        break;
-      }
-    }
-    return { isPatched: deployed !== null, deployedCode: deployed, mode: state.mode, capturedFrame };
-  }, [deployed, state.mode, state.snifferLogs]);
-
   const runScenarioAction = useCallback(
     (actionId: string) => {
-      const action = scenario.actions.find((a) => a.id === actionId);
+      const action = lab.actions.find((a) => a.id === actionId);
       // Simulated output must never stand in for real hardware.
-      if (!action?.run || context.mode === "hardware") return;
+      if (!action || state.mode === "hardware") return;
       cancelRun();
+      // Settle any wire a cancelled run left animating.
+      for (const edge of buildEdges(lab, state.deployedCode !== null)) {
+        dispatch({ type: "SET_EDGE_TRAFFIC", id: edge.id, active: edge.data?.active ?? false });
+      }
       const controller = new AbortController();
       run.current = controller;
-      action.run(createApi(dispatch, controller.signal), context);
+      const { signal } = controller;
+      const send = (next: Action) => {
+        if (!signal.aborted) dispatch(next);
+      };
+      const api: SimulatorApi = {
+        schedule: (task, delayMs) => {
+          const timer = setTimeout(task, delayMs);
+          signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+        },
+        appendLog: (frame) => send({ type: "APPEND_LOG", frame }),
+        setEdgeTraffic: (id, active) => send({ type: "SET_EDGE_TRAFFIC", id, active }),
+        capture: (key, value) => send({ type: "CAPTURE", key, value }),
+      };
+      runAction(lab, action, { patched: state.deployedCode !== null, captures: state.captures }, api);
     },
-    [scenario, context, cancelRun],
+    [lab, state.mode, state.deployedCode, state.captures, cancelRun],
+  );
+
+  const setCode = useCallback(
+    (code: string) => {
+      dispatch({ type: "SET_CODE", code });
+      updateLab(lab.slug, () => ({ draft: code === lab.patch.starter ? null : code }));
+    },
+    [lab],
   );
 
   const deployPatch = useCallback(() => {
-    const feedback = (tone: PatchFeedback["tone"], message: string) =>
-      dispatch({ type: "SET_PATCH_FEEDBACK", feedback: { tone, message } });
     if (state.mode === "hardware") {
-      return feedback("info", "Deploying to real hardware needs the bridge, which is not wired yet.");
+      dispatch({
+        type: "NOTICE",
+        notice: { tone: "info", message: "Deploying to real hardware needs the bridge, which is not wired yet." },
+      });
+      return;
     }
-    const result = scenario.verifyPatch?.(state.patchCode);
-    if (!result) return feedback("info", "Patch verification for this scenario is not implemented yet.");
     cancelRun();
-    feedback(result.passed ? "success" : "failure", result.message);
-    dispatch({ type: "DEPLOY", id: scenario.id, code: result.passed ? state.patchCode : null });
+    const code = state.patchCode;
+    const result = verifyPatch(lab.patch, code);
+    dispatch({ type: "DEPLOYED", lab, result, code });
     dispatch({
       type: "APPEND_LOG",
       frame: createFrame(
         "SYS",
-        result.passed ? "Firmware deployed: patch verified" : "Firmware deployed: still vulnerable",
+        result.passed ? "Patch deployed: verified" : "Patch deployed: still vulnerable",
         result.passed ? "secure" : "warn",
       ),
     });
-    if (result.passed) dispatch({ type: "COMPLETE_SCENARIO", id: scenario.id });
-  }, [scenario, state.mode, state.patchCode, cancelRun]);
+    updateLab(lab.slug, (current) => {
+      const attempts = current.attempts + 1;
+      if (!result.passed) return { attempts, deployedCode: null };
+      const first = current.status !== "completed";
+      return {
+        attempts,
+        deployedCode: code,
+        bestPatchCode: code,
+        status: "completed",
+        // XP is earned once, at the coach tier used by then.
+        xpEarned: first ? xpFor(lab.xp, current.coachTier) : current.xpEarned,
+        completedAt: current.completedAt ?? new Date().toISOString(),
+      };
+    });
+    recordActivity();
+    syncLab(lab.slug);
+  }, [lab, state.mode, state.patchCode, cancelRun, syncLab]);
 
-  const submitChallenge = useCallback(
+  const submitAnswer = useCallback(
     (input: string) => {
-      const result = scenario.challenge?.verify(input, context);
-      if (!result) return;
-      dispatch({
-        type: "SET_CHALLENGE_FEEDBACK",
-        feedback: { tone: result.passed ? "success" : "failure", message: result.message },
-      });
+      const answer = checkAnswer(lab, input, LABS);
+      dispatch({ type: "ANSWER", answer });
+      if (answer.status !== "correct") return;
+      updateLab(lab.slug, () => ({ flagCaptured: true }));
+      recordActivity();
     },
-    [scenario, context],
+    [lab],
   );
+
+  const revealTier = useCallback(
+    (tier: CoachTier) => {
+      dispatch({ type: "REVEAL", tier });
+      // Reading the coach after finishing costs nothing.
+      updateLab(lab.slug, (current) =>
+        current.status === "completed" ? {} : { coachTier: Math.max(current.coachTier, tier) as CoachTier },
+      );
+      syncLab(lab.slug);
+    },
+    [lab, syncLab],
+  );
+
+  const resetLab = useCallback(() => {
+    cancelRun();
+    dispatch({ type: "RESET", lab });
+    // Completion and XP stay; only the board and editor go back to the start.
+    updateLab(lab.slug, () => ({ draft: null, deployedCode: null }));
+  }, [lab, cancelRun]);
 
   const value = useMemo<LabContextValue>(
     () => ({
+      lab,
       state,
-      dispatch,
-      scenario,
+      record,
+      completed,
       isOffline: state.mode === "hardware" && state.wsStatus === "disconnected",
+      dispatch,
       runScenarioAction,
+      setCode,
       deployPatch,
-      submitChallenge,
+      submitAnswer,
+      revealTier,
+      resetLab,
     }),
-    [state, scenario, runScenarioAction, deployPatch, submitChallenge],
+    [lab, state, record, completed, runScenarioAction, setCode, deployPatch, submitAnswer, revealTier, resetLab],
   );
 
   return <LabContext.Provider value={value}>{children}</LabContext.Provider>;

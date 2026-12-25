@@ -7,9 +7,12 @@ const C_PATTERN =
   /(\/\/.*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(const|char|void|int|bool|if|else|for|while|return|HIGH|LOW|OUTPUT|INPUT)\b/g;
 const CONFIG_PATTERN = /(^\s*#.*)|("(?:\\.|[^"\\])*")|(?!)/g;
 
-/** Minimal highlighter for Arduino sketches and `#`-commented config files. */
+const PYTHON_PATTERN =
+  /(#.*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(def|return|raise|if|else|not|import|from|for|while|True|False|None)\b/g;
+
+/** Minimal highlighter for Arduino sketches, Python and `#`-commented config files. */
 export function highlightLine(line: string, fileName: string): Token[] {
-  const pattern = fileName.endsWith(".ino") ? C_PATTERN : CONFIG_PATTERN;
+  const pattern = fileName.endsWith(".ino") ? C_PATTERN : fileName.endsWith(".py") ? PYTHON_PATTERN : CONFIG_PATTERN;
   const tokens: Token[] = [];
   let last = 0;
   for (const match of line.matchAll(pattern)) {

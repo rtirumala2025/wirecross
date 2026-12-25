@@ -1,0 +1,342 @@
+"use client";
+
+/**
+ * Learner progress. localStorage is the source of truth for guests; signed-in users also
+ * sync with the AWS API. Every read and write happens in an effect or event handler.
+ */
+import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useAuth } from "@/lib/auth/useAuth";
+import { LABS, findLab } from "@/lib/curriculum/seed-labs";
+import type { CoachTier, LabProgress, Profile, UserProgress } from "@/lib/engine/types";
+
+const KEY = "wirecross.progress.v2";
+
+export const emptyProgress = (): UserProgress => ({
+  version: 2,
+  ownerSub: null,
+  profile: null,
+  labs: {},
+  streakDays: 0,
+  lastActiveOn: null,
+});
+
+const emptyLab = (): LabProgress => ({
+  status: "in_progress",
+  attempts: 0,
+  coachTier: 0,
+  xpEarned: 0,
+  bestPatchCode: null,
+  draft: null,
+  deployedCode: null,
+  flagCaptured: false,
+  completedAt: null,
+  updatedAt: new Date().toISOString(),
+});
+
+/* ---------- Dates ---------- */
+
+/** Local calendar day as YYYY-MM-DD, shifted by whole days. */
+function dayKey(offset = 0): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/* ---------- Store ---------- */
+
+export interface ProgressSnapshot {
+  /** False on the server and until localStorage has been read. */
+  hydrated: boolean;
+  progress: UserProgress;
+  /** The streak as of now: zero once a day has been missed. */
+  streak: number;
+  totalXp: number;
+}
+
+const SERVER_SNAPSHOT: ProgressSnapshot = { hydrated: false, progress: emptyProgress(), streak: 0, totalXp: 0 };
+
+let snapshot = SERVER_SNAPSHOT;
+const listeners = new Set<() => void>();
+
+function publish(progress: UserProgress) {
+  const alive = progress.lastActiveOn === dayKey() || progress.lastActiveOn === dayKey(-1);
+  snapshot = {
+    hydrated: true,
+    progress,
+    streak: alive ? progress.streakDays : 0,
+    totalXp: Object.values(progress.labs).reduce((sum, lab) => sum + lab.xpEarned, 0),
+  };
+  listeners.forEach((listener) => listener());
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+/** Progress from the three-scenario release, carried into the new lab slugs. */
+function migrateLegacy(): UserProgress {
+  const progress = emptyProgress();
+  const slugs: Record<string, string> = {
+    "uart-snooping": "uart-snooping",
+    "ssh-credentials": "ssh-default-creds",
+    "lock-replay": "signal-replay",
+  };
+  try {
+    const completed: unknown = JSON.parse(window.localStorage.getItem("wirecross.completedScenarios") ?? "[]");
+    for (const [oldId, slug] of Object.entries(slugs)) {
+      const stored: unknown = JSON.parse(window.localStorage.getItem(`wirecross:code:${oldId}`) ?? "null");
+      const done = Array.isArray(completed) && completed.includes(oldId);
+      if (!done && !isRecord(stored)) continue;
+      const draft = isRecord(stored) && typeof stored.draft === "string" ? stored.draft : null;
+      const deployed = isRecord(stored) && typeof stored.deployed === "string" ? stored.deployed : null;
+      progress.labs[slug] = {
+        ...emptyLab(),
+        status: done ? "completed" : "in_progress",
+        xpEarned: done ? (findLab(slug)?.xp ?? 0) : 0,
+        completedAt: done ? new Date().toISOString() : null,
+        draft,
+        deployedCode: deployed,
+        bestPatchCode: deployed,
+      };
+    }
+  } catch {
+    // Corrupt or blocked legacy data: start fresh.
+  }
+  return progress;
+}
+
+function read(): UserProgress {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (raw === null) return migrateLegacy();
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || parsed.version !== 2 || !isRecord(parsed.labs)) return emptyProgress();
+    return { ...emptyProgress(), ...parsed } as UserProgress;
+  } catch {
+    return emptyProgress();
+  }
+}
+
+/** Loads saved progress once. Call from an effect or event handler. */
+export function hydrateProgress(): UserProgress {
+  if (!snapshot.hydrated) publish(read());
+  return snapshot.progress;
+}
+
+export function updateProgress(change: (current: UserProgress) => UserProgress): void {
+  const next = change(hydrateProgress());
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // Storage full or blocked: progress lasts for this session only.
+  }
+  publish(next);
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  // Another tab changed the data.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === KEY) publish(read());
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function useProgress(): ProgressSnapshot {
+  const value = useSyncExternalStore(subscribe, () => snapshot, () => SERVER_SNAPSHOT);
+  useEffect(() => {
+    hydrateProgress();
+  }, []);
+  return value;
+}
+
+/* ---------- Changes ---------- */
+
+export function updateLab(slug: string, change: (current: LabProgress) => Partial<LabProgress>): void {
+  updateProgress((progress) => {
+    const current = progress.labs[slug] ?? emptyLab();
+    const next = { ...current, ...change(current), updatedAt: new Date().toISOString() };
+    return { ...progress, labs: { ...progress.labs, [slug]: next } };
+  });
+}
+
+/** Counts today towards the streak. */
+export function recordActivity(): void {
+  updateProgress((progress) => {
+    const today = dayKey();
+    if (progress.lastActiveOn === today) return progress;
+    const streakDays = progress.lastActiveOn === dayKey(-1) ? progress.streakDays + 1 : 1;
+    return { ...progress, streakDays, lastActiveOn: today };
+  });
+}
+
+export const saveProfile = (profile: Profile) => updateProgress((progress) => ({ ...progress, profile }));
+
+/* ---------- Cloud sync ---------- */
+
+/** Null until NEXT_PUBLIC_AWS_API_URL is set. */
+function apiBase(): string | null {
+  const value = process.env.NEXT_PUBLIC_AWS_API_URL?.trim();
+  return value ? value.replace(/\/+$/, "") : null;
+}
+
+async function api(token: string, path: string, body?: unknown): Promise<Record<string, unknown>> {
+  const response = await fetch(`${apiBase()}${path}`, {
+    method: body === undefined ? "GET" : "PUT",
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Sync request failed (${response.status}).`);
+  const data: unknown = await response.json();
+  if (!isRecord(data)) throw new Error("Unexpected sync response.");
+  return data;
+}
+
+interface RemoteLab {
+  labId: string;
+  status: LabProgress["status"];
+  bestPatchCode: string | null;
+  attempts: number;
+  coachTierUsed: CoachTier;
+  xpEarned: number;
+  completedAt: string | null;
+}
+
+function toRemoteLab(value: unknown): RemoteLab | null {
+  if (!isRecord(value) || typeof value.labId !== "string" || !findLab(value.labId)) return null;
+  const count = (v: unknown) => (typeof v === "number" && v >= 0 ? v : 0);
+  return {
+    labId: value.labId,
+    status: value.status === "completed" ? "completed" : "in_progress",
+    bestPatchCode: typeof value.bestPatchCode === "string" ? value.bestPatchCode : null,
+    attempts: count(value.attempts),
+    coachTierUsed: Math.min(3, count(value.coachTierUsed)) as CoachTier,
+    xpEarned: count(value.xpEarned),
+    completedAt: typeof value.completedAt === "string" ? value.completedAt : null,
+  };
+}
+
+async function pushLab(token: string, slug: string): Promise<void> {
+  const lab = snapshot.progress.labs[slug];
+  if (!lab) return;
+  const saved = toRemoteLab(
+    await api(token, `/progress/${encodeURIComponent(slug)}`, {
+      status: lab.status,
+      bestPatchCode: lab.bestPatchCode,
+      attempts: lab.attempts,
+      coachTierUsed: lab.coachTier,
+    }),
+  );
+  // The server computes XP; take its number.
+  if (saved && saved.status === "completed") updateLab(slug, () => ({ xpEarned: saved.xpEarned }));
+}
+
+async function pushProfile(token: string, handle: string): Promise<void> {
+  const { profile } = snapshot.progress;
+  await api(token, "/profile", { handle: handle.slice(0, 64), ...profile });
+}
+
+/** Merges server rows into local progress, then uploads whatever the server is missing. */
+async function syncAll(token: string, sub: string, handle: string): Promise<void> {
+  // Another account's data must never be uploaded into this one.
+  updateProgress((p) => ({ ...(p.ownerSub && p.ownerSub !== sub ? emptyProgress() : p), ownerSub: sub }));
+
+  const [progressBody, profileBody] = await Promise.all([api(token, "/progress"), api(token, "/profile")]);
+  const rows = (Array.isArray(progressBody.progress) ? progressBody.progress : []).flatMap((row) => toRemoteLab(row) ?? []);
+  const remoteProfile = isRecord(profileBody.profile) ? profileBody.profile : null;
+
+  updateProgress((local) => {
+    const labs = { ...local.labs };
+    for (const row of rows) {
+      const mine = labs[row.labId] ?? emptyLab();
+      const completed = row.status === "completed";
+      labs[row.labId] = {
+        ...mine,
+        status: completed || mine.status === "completed" ? "completed" : "in_progress",
+        attempts: Math.max(mine.attempts, row.attempts),
+        coachTier: Math.max(mine.coachTier, row.coachTierUsed) as CoachTier,
+        xpEarned: completed ? row.xpEarned : mine.xpEarned,
+        bestPatchCode: mine.bestPatchCode ?? row.bestPatchCode,
+        completedAt: row.completedAt ?? mine.completedAt,
+      };
+    }
+    const { skillLevel, focusTrack, hardwareSetup, streakDays } = remoteProfile ?? {};
+    const profile =
+      local.profile ??
+      (skillLevel && focusTrack && hardwareSetup ? ({ skillLevel, focusTrack, hardwareSetup } as Profile) : null);
+    return {
+      ...local,
+      labs,
+      profile,
+      streakDays: Math.max(local.streakDays, typeof streakDays === "number" ? streakDays : 0),
+    };
+  });
+
+  const stale = LABS.filter(({ slug }) => {
+    const mine = snapshot.progress.labs[slug];
+    if (!mine) return false;
+    const theirs = rows.find((row) => row.labId === slug);
+    return (
+      !theirs ||
+      theirs.status !== mine.status ||
+      mine.attempts > theirs.attempts ||
+      mine.coachTier > theirs.coachTierUsed
+    );
+  });
+  for (const { slug } of stale) await pushLab(token, slug);
+  if (snapshot.progress.profile) await pushProfile(token, handle);
+}
+
+/** One sync per account per page load, shared by every component. */
+let syncing: { sub: string; done: Promise<void> } | null = null;
+
+function ensureSynced(token: string, sub: string, handle: string): Promise<void> {
+  if (syncing?.sub !== sub) {
+    const done = syncAll(token, sub, handle);
+    syncing = { sub, done };
+    done.catch(() => {
+      // Retry on the next call; local progress is untouched.
+      syncing = null;
+    });
+  }
+  return syncing.done;
+}
+
+/**
+ * Cloud sync for signed-in users. Every call is a no-op for guests or while the API is
+ * unconfigured, and network failures never block the lab.
+ */
+export function useProgressSync() {
+  const { state } = useAuth();
+  const session = state.status === "signed-in" ? state.session : null;
+  const enabled = session !== null && apiBase() !== null;
+
+  useEffect(() => {
+    if (session && apiBase()) ensureSynced(session.idToken, session.sub, session.handle).catch(() => {});
+  }, [session]);
+
+  const syncLab = useCallback(
+    (slug: string) => {
+      if (!session || !apiBase()) return;
+      ensureSynced(session.idToken, session.sub, session.handle)
+        .then(() => pushLab(session.idToken, slug))
+        .catch(() => {});
+    },
+    [session],
+  );
+
+  const syncProfile = useCallback(() => {
+    if (!session || !apiBase()) return;
+    ensureSynced(session.idToken, session.sub, session.handle)
+      .then(() => pushProfile(session.idToken, session.handle))
+      .catch(() => {});
+  }, [session]);
+
+  return { enabled, authState: state.status, syncLab, syncProfile };
+}

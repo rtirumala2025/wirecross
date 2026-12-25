@@ -134,3 +134,27 @@
     cursor: default;
   }
 }
+
+/* The next lab on the skill map: a ring that expands from its pad. No glow. */
+@layer components {
+  .pad-pulse {
+    animation: pad-pulse 1.8s var(--ease-standard) infinite;
+  }
+
+  @keyframes pad-pulse {
+    from {
+      opacity: 1;
+      scale: 1;
+    }
+    to {
+      opacity: 0;
+      scale: 1.2;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pad-pulse {
+      animation: none;
+    }
+  }
+}
