@@ -1,0 +1,4 @@
+# Lambda Python 3.12 runtime. boto3 >= 1.43 provides generate_db_connect_auth_token for DSQL.
+boto3>=1.43.36
+# psycopg 3 with bundled libpq. Build with `sam build --use-container` so wheels match Lambda's Linux.
+psycopg[binary]==3.2.12

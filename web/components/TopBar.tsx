@@ -5,6 +5,7 @@ import { Check, Cpu } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useLab } from "@/context/LabContext";
+import { useAuth } from "@/lib/auth/useAuth";
 import { SCENARIO_LIST } from "@/lib/scenarios/registry";
 import type { LabMode } from "@/lib/types";
 
@@ -78,6 +79,42 @@ function ConnectionPill() {
   );
 }
 
+/** Guests see a quiet "Sign in" link. Signed-in users see their handle and Sign out. */
+function AccountControl() {
+  const { state, signOut } = useAuth();
+
+  if (state.status === "loading") return null;
+
+  if (state.status === "signed-out") {
+    return (
+      <Link
+        href="/login"
+        className="flex h-8 items-center rounded-md px-2.5 text-[13px] text-muted hover:text-fg"
+      >
+        Sign in
+      </Link>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        className="max-w-[9rem] truncate text-[13px] text-muted"
+        title={state.session.handle}
+      >
+        {state.session.handle}
+      </span>
+      <button
+        type="button"
+        onClick={signOut}
+        className="h-8 rounded-md border border-line-hover px-2.5 text-[13px] text-muted hover:border-muted hover:text-fg"
+      >
+        Sign out
+      </button>
+    </div>
+  );
+}
+
 export function TopBar() {
   const { state, dispatch } = useLab();
 
@@ -138,6 +175,7 @@ export function TopBar() {
 
       <div className="flex items-center gap-2">
         {state.mode === "hardware" && <ConnectionPill />}
+        <AccountControl />
         <div
           role="group"
           aria-label="Engine mode"
