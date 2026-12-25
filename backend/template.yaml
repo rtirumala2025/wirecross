@@ -102,7 +102,7 @@ Resources:
       StageName: prod
       CorsConfiguration:
         AllowOrigins: !Ref AllowedOrigins
-        AllowMethods: [GET, PUT, OPTIONS]
+        AllowMethods: [GET, PUT, DELETE, OPTIONS]
         AllowHeaders: [authorization, content-type]
         MaxAge: 600
       DefaultRouteSettings:
@@ -132,12 +132,17 @@ Resources:
           DSQL_CLUSTER_ENDPOINT: !GetAtt DsqlCluster.Endpoint
           DSQL_DB_ROLE: wirecross_api
           DSQL_DATABASE: postgres
+          COGNITO_USER_POOL_ID: !Ref UserPool
       Policies:
         # Non-admin connect only. roles.sql maps this IAM role to the wirecross_api database role.
         - Statement:
             - Effect: Allow
               Action: dsql:DbConnect
               Resource: !GetAtt DsqlCluster.ResourceArn
+            # Account deletion, in this stack's user pool only.
+            - Effect: Allow
+              Action: cognito-idp:AdminDeleteUser
+              Resource: !GetAtt UserPool.Arn
       Events:
         Health:
           Type: HttpApi
@@ -151,6 +156,9 @@ Resources:
         PutProfile:
           Type: HttpApi
           Properties: { ApiId: !Ref ProgressApi, Path: /profile, Method: PUT }
+        DeleteProfile:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ProgressApi, Path: /profile, Method: DELETE }
         ListProgress:
           Type: HttpApi
           Properties: { ApiId: !Ref ProgressApi, Path: /progress, Method: GET }

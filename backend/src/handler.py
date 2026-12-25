@@ -5,6 +5,7 @@ Routes (see template.yaml):
   GET  /curriculum             units and published labs
   GET  /profile                the caller's profile, XP and streak
   PUT  /profile                skill level, focus track, hardware setup, handle
+  DELETE /profile              the caller's rows and their Cognito user
   GET  /progress               the caller's rows
   PUT  /progress/{lab_id}      upsert the caller's row for one lab
 
@@ -37,6 +38,9 @@ MAX_PATCH_CODE_CHARS = 32 * 1024
 MAX_HANDLE_CHARS = 64
 MAX_ATTEMPTS = 1_000_000
 TRANSACTION_ATTEMPTS = 3
+# The longest a Cognito ID token can live. A deleted account is refused writes for this long,
+# so a device that is still signed in cannot recreate its rows.
+TOKEN_LIFETIME = timedelta(days=1)
 # Aurora DSQL reports optimistic-concurrency conflicts with these SQLSTATE codes.
 RETRYABLE_SQLSTATES = frozenset({"40001", "OC000", "OC001"})
 
@@ -64,6 +68,10 @@ class BadRequest(Exception):
     """Client error whose message is safe to return."""
 
 
+class AccountDeleted(Exception):
+    """A write from a token that outlived its account."""
+
+
 @lru_cache(maxsize=1)
 def bundled_curriculum() -> dict[str, list[Row]]:
     """The curriculum exported from web/lib/curriculum and deployed with the function."""
@@ -83,13 +91,14 @@ class MemoryRepository:
     def __init__(self) -> None:
         self.profiles: dict[str, Row] = {}
         self.progress: dict[tuple[str, str], Row] = {}
+        self.deleted: dict[str, datetime] = {}
 
     def run(self, work: Callable[["MemoryRepository"], T]) -> T:
-        saved = copy.deepcopy((self.profiles, self.progress))
+        saved = copy.deepcopy((self.profiles, self.progress, self.deleted))
         try:
             return work(self)
         except Exception:
-            self.profiles, self.progress = saved
+            self.profiles, self.progress, self.deleted = saved
             raise
 
     def get_profile(self, user_id: str) -> Row | None:
@@ -106,6 +115,17 @@ class MemoryRepository:
 
     def put_progress(self, user_id: str, lab_id: str, row: Row) -> None:
         self.progress[(user_id, lab_id)] = dict(row)
+
+    def deleted_at(self, user_id: str) -> datetime | None:
+        return self.deleted.get(user_id)
+
+    def delete_account(self, user_id: str) -> None:
+        self.progress = {key: row for key, row in self.progress.items() if key[0] != user_id}
+        self.profiles.pop(user_id, None)
+
+    def mark_deleted(self, user_id: str, now: datetime) -> None:
+        self.deleted = {user: at for user, at in self.deleted.items() if now - at < TOKEN_LIFETIME}
+        self.deleted[user_id] = now
 
     def curriculum(self) -> dict[str, list[Row]]:
         return bundled_curriculum()
@@ -166,6 +186,20 @@ class DsqlTransaction:
         self._execute(
             _upsert_sql("wirecross.user_lab_progress", ("user_id", "lab_id"), PROGRESS_COLUMNS),
             (user_id, lab_id, *(row[c] for c in PROGRESS_COLUMNS)),
+        )
+
+    def deleted_at(self, user_id: str) -> datetime | None:
+        rows = self._query("SELECT deleted_at FROM wirecross.deleted_accounts WHERE user_id = %s", (user_id,))
+        return rows[0][0] if rows else None
+
+    def delete_account(self, user_id: str) -> None:
+        self._execute("DELETE FROM wirecross.user_lab_progress WHERE user_id = %s", (user_id,))
+        self._execute("DELETE FROM wirecross.user_profiles WHERE user_id = %s", (user_id,))
+
+    def mark_deleted(self, user_id: str, now: datetime) -> None:
+        self._execute("DELETE FROM wirecross.deleted_accounts WHERE deleted_at < %s", (now - TOKEN_LIFETIME,))
+        self._execute(
+            _upsert_sql("wirecross.deleted_accounts", ("user_id",), ("deleted_at",)), (user_id, now)
         )
 
     def curriculum(self) -> dict[str, list[Row]]:
@@ -247,10 +281,14 @@ def _json(status: int, body: Any) -> dict[str, Any]:
     }
 
 
+def _claims(event: dict[str, Any]) -> dict[str, Any]:
+    authorizer = (event.get("requestContext") or {}).get("authorizer") or {}
+    return (authorizer.get("jwt") or {}).get("claims") or {}
+
+
 def caller_sub(event: dict[str, Any]) -> str | None:
     """The verified caller's Cognito sub as a canonical UUID, or None (fail closed)."""
-    authorizer = (event.get("requestContext") or {}).get("authorizer") or {}
-    sub = ((authorizer.get("jwt") or {}).get("claims") or {}).get("sub")
+    sub = _claims(event).get("sub")
     if not isinstance(sub, str):
         return None
     try:
@@ -398,6 +436,23 @@ def put_progress(tx: Any, user_id: str, lab_id: str, reward: int, data: Row, now
     return _progress_json(lab_id, row)
 
 
+def _refuse_if_deleted(tx: Any, user_id: str, now: datetime) -> None:
+    deleted = tx.deleted_at(user_id)
+    if deleted is not None and now - deleted < TOKEN_LIFETIME:
+        raise AccountDeleted
+
+
+def delete_cognito_user(username: str) -> None:
+    """Removes the sign-in itself. Succeeds if it is already gone, so a retry can finish."""
+    import boto3
+
+    client = boto3.client("cognito-idp")
+    try:
+        client.admin_delete_user(UserPoolId=os.environ["COGNITO_USER_POOL_ID"], Username=username)
+    except client.exceptions.UserNotFoundException:
+        LOG.info("cognito user already deleted")
+
+
 # ---------- Routing ----------
 
 
@@ -406,6 +461,7 @@ def lambda_handler(
     context: Any,
     repository: Any = None,
     now: datetime | None = None,
+    delete_identity: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     method = str(((event.get("requestContext") or {}).get("http") or {}).get("method") or "").upper()
     # The stage name prefixes rawPath on a named HTTP API stage.
@@ -421,6 +477,12 @@ def lambda_handler(
     if user_id is None:
         return _json(401, {"error": "unauthorized"})
 
+    if delete_identity is None:
+        if os.environ.get("COGNITO_USER_POOL_ID"):
+            delete_identity = delete_cognito_user
+        elif repository is not None:  # tests with fake storage have no user pool
+            delete_identity = lambda username: None
+
     if repository is None:
         if not os.environ.get("DSQL_CLUSTER_ENDPOINT"):
             return _json(503, {"error": "database not configured"})
@@ -435,7 +497,26 @@ def lambda_handler(
             return _json(200, {"profile": _profile_json(row, moment) if row else None})
         if method == "PUT" and path == "/profile":
             data = _body(event)
-            return _json(200, repository.run(lambda tx: put_profile(tx, user_id, data, moment)))
+
+            def save_profile(tx: Any) -> Row:
+                _refuse_if_deleted(tx, user_id, moment)
+                return put_profile(tx, user_id, data, moment)
+
+            return _json(200, repository.run(save_profile))
+        if method == "DELETE" and path == "/profile":
+            # Refuse up front rather than delete the rows and leave the sign-in behind.
+            if delete_identity is None:
+                return _json(503, {"error": "account deletion not configured"})
+            username = _claims(event).get("cognito:username")
+            repository.run(lambda tx: tx.delete_account(user_id))
+            delete_identity(username if isinstance(username, str) and username else user_id)
+
+            def close_account(tx: Any) -> None:
+                tx.delete_account(user_id)  # anything another device wrote in the meantime
+                tx.mark_deleted(user_id, moment)
+
+            repository.run(close_account)
+            return _json(200, {"deleted": True})
         if method == "GET" and path == "/progress":
             rows = repository.run(lambda tx: tx.list_progress(user_id))
             return _json(200, {"progress": [_progress_json(lab, row) for lab, row in rows]})
@@ -445,12 +526,14 @@ def lambda_handler(
             if lab is None:
                 return _json(404, {"error": "unknown lab"})
             data = _body(event)
-            return _json(
-                200,
-                repository.run(
-                    lambda tx: put_progress(tx, user_id, lab["labId"], lab["xpReward"], data, moment)
-                ),
-            )
+
+            def save_progress(tx: Any) -> Row:
+                _refuse_if_deleted(tx, user_id, moment)
+                return put_progress(tx, user_id, lab["labId"], lab["xpReward"], data, moment)
+
+            return _json(200, repository.run(save_progress))
+    except AccountDeleted:
+        return _json(410, {"error": "account deleted"})
     except BadRequest as exc:
         return _json(400, {"error": str(exc)})
     except Exception:

@@ -8,9 +8,11 @@ AWS IAM GRANT wirecross_api TO :'role_arn';
 
 GRANT USAGE ON SCHEMA wirecross TO wirecross_api;
 
-GRANT SELECT, INSERT, UPDATE ON wirecross.user_profiles TO wirecross_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON wirecross.user_profiles TO wirecross_api;
 
-GRANT SELECT, INSERT, UPDATE ON wirecross.user_lab_progress TO wirecross_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON wirecross.user_lab_progress TO wirecross_api;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON wirecross.deleted_accounts TO wirecross_api;
 
 GRANT SELECT ON wirecross.curriculum_units TO wirecross_api;
 

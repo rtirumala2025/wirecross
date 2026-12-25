@@ -50,3 +50,9 @@ CREATE TABLE wirecross.user_lab_progress (
   updated_at TIMESTAMPTZ,
   PRIMARY KEY (user_id, lab_id)
 );
+
+-- Account ids deleted in the last day. Writes from their still-valid tokens are refused.
+CREATE TABLE wirecross.deleted_accounts (
+  user_id UUID PRIMARY KEY,
+  deleted_at TIMESTAMPTZ
+);

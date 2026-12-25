@@ -71,6 +71,89 @@ class AuthTests(ApiTest):
         self.assertEqual(self.call("DELETE", "/progress")[0], 404)
 
 
+class DeleteAccountTests(ApiTest):
+    def setUp(self):
+        super().setUp()
+        self.removed = []
+
+    def delete(self, sub=USER, claims=None, now=NOW, identity=None):
+        request = event("DELETE", "/profile", sub=sub)
+        if claims:
+            request["requestContext"]["authorizer"]["jwt"]["claims"].update(claims)
+        response = handler.lambda_handler(request, None, self.repo, now, identity or self.removed.append)
+        return response["statusCode"], json.loads(response["body"])
+
+    def seed(self, sub):
+        self.call("PUT", "/profile", sub=sub, body={"handle": "kit"})
+        self.call("PUT", LAB, sub=sub, body={"status": "completed"})
+
+    def test_missing_sub_is_401_and_deletes_nothing(self):
+        self.seed(USER)
+        for sub in (None, "", "not-a-uuid"):
+            with self.subTest(sub=sub):
+                self.assertEqual(self.delete(sub=sub)[0], 401)
+        self.assertEqual((len(self.repo.profiles), len(self.repo.progress), self.removed), (1, 1, []))
+
+    def test_removes_the_callers_rows_and_sign_in_only(self):
+        self.seed(USER)
+        self.seed(OTHER)
+        self.assertEqual(self.delete(claims={"cognito:username": "Google_123"}), (200, {"deleted": True}))
+        self.assertEqual(list(self.repo.profiles), [OTHER])
+        self.assertEqual(list(self.repo.progress), [(OTHER, "uart-snooping")])
+        self.assertEqual(self.removed, ["Google_123"])
+
+    def test_no_progress_and_repeat_calls_succeed(self):
+        self.assertEqual(self.delete(), (200, {"deleted": True}))
+        self.assertEqual(self.delete(), (200, {"deleted": True}))
+        self.assertEqual(self.removed, [USER, USER])
+
+    def test_a_still_valid_token_cannot_recreate_rows(self):
+        self.delete()
+        later = NOW + timedelta(minutes=30)
+        self.assertEqual(self.call("PUT", LAB, now=later, body={"status": "completed"})[0], 410)
+        self.assertEqual(self.call("PUT", "/profile", now=later, body={"handle": "kit"})[0], 410)
+        self.assertEqual((self.repo.profiles, self.repo.progress), ({}, {}))
+
+    def test_a_failed_sign_in_removal_is_reported_and_can_be_retried(self):
+        def broken(username):
+            raise RuntimeError("cognito is down")
+
+        self.seed(USER)
+        self.assertEqual(self.delete(identity=broken)[0], 500)
+        # The account still exists, so it must not be treated as deleted.
+        self.assertEqual(self.repo.deleted, {})
+        self.assertEqual(self.delete(), (200, {"deleted": True}))
+        self.assertEqual(self.removed, [USER])
+
+    def test_without_a_user_pool_nothing_is_deleted(self):
+        with mock.patch.dict(os.environ, {"DSQL_CLUSTER_ENDPOINT": "x"}, clear=True):
+            response = handler.lambda_handler(event("DELETE", "/profile"), None)
+        self.assertEqual(response["statusCode"], 503)
+
+    def test_calls_cognito_and_tolerates_an_already_deleted_user(self):
+        class Gone(Exception):
+            pass
+
+        boto3 = mock.MagicMock()
+        client = boto3.client.return_value
+        client.exceptions.UserNotFoundException = Gone
+        with mock.patch.dict(sys.modules, {"boto3": boto3}), mock.patch.dict(
+            os.environ, {"COGNITO_USER_POOL_ID": "pool"}
+        ):
+            handler.delete_cognito_user("kit")
+            client.admin_delete_user.assert_called_once_with(UserPoolId="pool", Username="kit")
+            client.admin_delete_user.side_effect = Gone
+            handler.delete_cognito_user("kit")
+
+    def test_database_deletes_are_parameterised_and_scoped(self):
+        conn = FakeConn()
+        repo = handler.DsqlRepository(connect=lambda: conn)
+        response = handler.lambda_handler(event("DELETE", "/profile"), None, repo, NOW, self.removed.append)
+        self.assertEqual(response["statusCode"], 200)
+        for table in ("user_lab_progress", "user_profiles"):
+            self.assertIn((f"DELETE FROM wirecross.{table} WHERE user_id = %s", (USER,)), conn.executed)
+
+
 class CurriculumTests(ApiTest):
     def test_serves_the_bundled_curriculum(self):
         status, body = self.call("GET", "/curriculum")
