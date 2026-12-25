@@ -40,7 +40,7 @@ export function SidePanel() {
           role="tablist"
           aria-label="Lab panels"
           onKeyDown={onKeyDown}
-          className="relative flex h-8 flex-1 rounded-lg bg-elevated p-0.5"
+          className="relative flex h-8 flex-1 rounded-lg bg-elevated p-0.5 max-sm:h-11"
         >
           <span
             aria-hidden

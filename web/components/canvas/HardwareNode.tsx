@@ -61,6 +61,9 @@ function HardwareNodeCard({ data, selected }: NodeProps<HardwareNodeType>) {
       <Handle id="out" type="source" position={Position.Right} isConnectable={false} style={SIDE_HANDLE} />
       <Handle id="top" type="target" position={Position.Top} isConnectable={false} className="opacity-0" />
       <Handle id="bottom" type="source" position={Position.Bottom} isConnectable={false} className="opacity-0" />
+      {/* Used by the stacked phone layout when a wire runs upwards. */}
+      <Handle id="up-out" type="source" position={Position.Top} isConnectable={false} className="opacity-0" />
+      <Handle id="up-in" type="target" position={Position.Bottom} isConnectable={false} className="opacity-0" />
     </div>
   );
 }

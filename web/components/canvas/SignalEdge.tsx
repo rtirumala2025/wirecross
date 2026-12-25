@@ -56,7 +56,7 @@ function SignalWire({
             zIndex: 1001,
           }}
           title={`${data.protocol}: ${status.label}`}
-          className={`nodrag nopan pointer-events-auto absolute flex h-6 items-center gap-1.5 rounded-full border bg-panel px-2.5 text-xs font-medium whitespace-nowrap ${
+          className={`nodrag nopan pointer-events-auto absolute flex h-6 max-sm:h-10 items-center gap-1.5 rounded-full border bg-panel px-2.5 text-xs font-medium whitespace-nowrap ${
             selected ? "border-copper text-copper" : "border-line hover:border-line-hover"
           }`}
         >

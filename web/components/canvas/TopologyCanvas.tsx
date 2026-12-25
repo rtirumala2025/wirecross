@@ -13,17 +13,34 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import { Maximize, Minus, Plus, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { ConfirmPopover } from "@/components/ConfirmPopover";
 import { useLab } from "@/context/LabContext";
 import type { ElementRef, HardwareNodeType, SignalEdgeType } from "@/lib/types";
 import { HardwareNode } from "./HardwareNode";
 import { SignalEdge } from "./SignalEdge";
+import { stack } from "./stacked";
+import { STATUS_STYLES } from "./status";
 
 // Module scope keeps these referentially stable across renders.
 const nodeTypes: NodeTypes = { hardwareNode: HardwareNode };
 const edgeTypes: EdgeTypes = { signalEdge: SignalEdge };
-const fitViewOptions = { padding: "8%", maxZoom: 1.5 } as const;
+const wideFit = { padding: "8%", maxZoom: 1.5 } as const;
+// Phones show cards at their real size, with room below for the controls.
+const narrowFit = { padding: { top: "12px", right: "12px", bottom: "56px", left: "12px" }, maxZoom: 1 } as const;
+
+const NARROW = "(max-width: 639px)";
+function useNarrow() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(NARROW);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(NARROW).matches,
+    () => false,
+  );
+}
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const motion = (ms: number) => (reducedMotion() ? 0 : ms);
@@ -32,6 +49,7 @@ const RESET_POPOVER = "reset-confirm";
 
 function CanvasControls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const fitViewOptions = useNarrow() ? narrowFit : wideFit;
   const { lab, state, resetLab: reset } = useLab();
   const edited = state.patchCode !== lab.patch.starter;
 
@@ -62,7 +80,7 @@ function CanvasControls() {
             onClick={run}
             aria-label={label}
             title={label}
-            className="grid size-8 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
+            className="grid size-8 place-items-center max-sm:size-10 rounded-md text-muted hover:bg-elevated hover:text-fg"
           >
             <Icon className="size-4" aria-hidden />
           </button>
@@ -80,7 +98,7 @@ function CanvasControls() {
 }
 
 /** React Flow only fits on mount, so refit when the canvas itself changes size. */
-function useRefitOnResize() {
+function useRefitOnResize(fitViewOptions: typeof wideFit | typeof narrowFit) {
   const ref = useRef<HTMLDivElement>(null);
   const { fitView } = useReactFlow();
 
@@ -94,33 +112,40 @@ function useRefitOnResize() {
     });
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [fitView]);
+  }, [fitView, fitViewOptions]);
 
   return ref;
 }
 
 function Flow() {
   const { state, isOffline, dispatch } = useLab();
-  const containerRef = useRefitOnResize();
+  const narrow = useNarrow();
+  const fitViewOptions = narrow ? narrowFit : wideFit;
+  const containerRef = useRefitOnResize(fitViewOptions);
   const { selectedElement } = state;
 
+  const layout = useMemo(
+    () => (narrow ? stack(state.nodes, state.edges) : { nodes: state.nodes, edges: state.edges }),
+    [narrow, state.nodes, state.edges],
+  );
   // LabContext owns selection; React Flow's flag is derived from it.
   const nodes = useMemo(
     () =>
-      state.nodes.map((node) => ({
+      layout.nodes.map((node) => ({
         ...node,
+        ariaLabel: `${node.data.title}, ${STATUS_STYLES[node.data.status].label}`,
         selected: selectedElement?.kind === "node" && selectedElement.id === node.id,
       })),
-    [state.nodes, selectedElement],
+    [layout.nodes, selectedElement],
   );
   const edges = useMemo(
     () =>
-      state.edges.map((edge) => ({
+      layout.edges.map((edge) => ({
         ...edge,
         data: edge.data && { ...edge.data, active: edge.data.active && !isOffline },
         selected: selectedElement?.kind === "edge" && selectedElement.id === edge.id,
       })),
-    [state.edges, selectedElement, isOffline],
+    [layout.edges, selectedElement, isOffline],
   );
 
   const select = useCallback(
@@ -169,6 +194,13 @@ function Flow() {
       nodesConnectable={false}
       edgesReconnectable={false}
       deleteKeyCode={null}
+      // Each wire's label button is its one tab stop.
+      edgesFocusable={false}
+      ariaLabelConfig={{ "node.a11yDescription.default": "Press Enter to inspect this device." }}
+      // On phones a drag scrolls the page.
+      nodesDraggable={!narrow}
+      panOnDrag={!narrow}
+      preventScrolling={!narrow}
       fitView
       fitViewOptions={fitViewOptions}
       minZoom={0.3}

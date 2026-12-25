@@ -158,3 +158,32 @@
     }
   }
 }
+
+@layer components {
+  /* Phones: controls are at least 40px in both directions, and a drag over the canvas scrolls the page. */
+  @media (max-width: 639px) {
+    button,
+    input:not([type="radio"], [type="checkbox"]),
+    header a,
+    nav a,
+    footer a {
+      min-height: 2.5rem;
+    }
+
+    button {
+      min-width: 2.5rem;
+    }
+
+    header a,
+    nav a,
+    footer a {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .react-flow__pane,
+    .react-flow__renderer {
+      touch-action: pan-y;
+    }
+  }
+}

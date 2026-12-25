@@ -19,7 +19,7 @@ const SEVERITY: Record<FrameSeverity, { text: string; tag?: string }> = {
 /** Narrow screens put the hex bytes on a second line under the text. */
 const LOG_GRID =
   "grid grid-cols-[5.75rem_2rem_minmax(0,1fr)] gap-x-2 px-3 sm:grid-cols-[5.75rem_2rem_minmax(0,1fr)_minmax(0,1fr)]";
-const HEX_CELL = "col-start-3 row-start-2 break-words opacity-80 sm:col-auto sm:row-auto sm:opacity-100";
+const HEX_CELL = "col-start-3 row-start-2 break-words sm:col-auto sm:row-auto";
 
 interface Selection {
   icon: ComponentType<HardwareIconProps>;
