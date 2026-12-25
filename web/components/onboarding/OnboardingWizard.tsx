@@ -8,13 +8,16 @@ import { saveProfile, useProgress, useProgressSync } from "@/lib/storage/progres
 
 interface Step {
   key: keyof Profile;
+  /** Short name, used on the account page. */
+  label: string;
   title: string;
   options: { value: string; label: string; note: string }[];
 }
 
-const STEPS: Step[] = [
+export const STEPS: Step[] = [
   {
     key: "skillLevel",
+    label: "Skill level",
     title: "How much have you done before?",
     options: [
       { value: "beginner", label: "Total Beginner", note: "Start at Unit 1, lab 1." },
@@ -24,6 +27,7 @@ const STEPS: Step[] = [
   },
   {
     key: "focusTrack",
+    label: "Focus track",
     title: "What do you want to focus on?",
     options: [
       ...TRACKS.map((track) => ({ value: track.id, label: track.label, note: "Highlighted on your map." })),
@@ -32,6 +36,7 @@ const STEPS: Step[] = [
   },
   {
     key: "hardwareSetup",
+    label: "Hardware",
     title: "What hardware do you have?",
     options: [
       { value: "browser", label: "Browser Sim Only", note: "Every lab runs here." },

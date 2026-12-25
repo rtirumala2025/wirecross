@@ -3,16 +3,14 @@ import Link from "next/link";
 import { ArrowRight, Cpu, ExternalLink } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ArduinoIcon, RaspberryPiIcon } from "@/components/icons/HardwareIcons";
-import { getCognitoConfig } from "@/lib/auth/cognito";
+import { AccountLink } from "@/components/account/AccountLink";
+import { DeletedNotice } from "@/components/account/DeletedNotice";
 import { labsInUnit } from "@/lib/curriculum/seed-labs";
 import { UNITS } from "@/lib/curriculum/units";
 
 const REPO = "https://github.com/rtirumala2025/wirecross";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
-
-/** Sign-in links appear only once accounts are configured. */
-const accountsAvailable = getCognitoConfig() !== null;
 
 const STEPS = [
   {
@@ -71,7 +69,7 @@ function Nav() {
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-6 text-[13px] text-muted md:flex">
           <a href="#curriculum" className="hover:text-fg">Curriculum</a>
-          {accountsAvailable && <Link href="/login" className="hover:text-fg">Sign in</Link>}
+          <AccountLink className="hover:text-fg" />
           <a href="#architecture" className="hover:text-fg">Architecture</a>
           <a href={REPO} className="hover:text-fg" target="_blank" rel="noopener noreferrer">
             GitHub
@@ -91,7 +89,7 @@ function Nav() {
       </div>
       <nav aria-label="Sections" className="flex gap-5 border-t border-line px-5 text-[13px] text-muted md:hidden">
         <a href="#curriculum" className="py-2.5 hover:text-fg">Curriculum</a>
-        {accountsAvailable && <Link href="/login" className="py-2.5 hover:text-fg">Sign in</Link>}
+        <AccountLink className="py-2.5 hover:text-fg" />
         <a href="#architecture" className="py-2.5 hover:text-fg">Architecture</a>
         <a href={REPO} className="py-2.5 hover:text-fg" target="_blank" rel="noopener noreferrer">
           GitHub
@@ -279,7 +277,8 @@ function Footer() {
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1">
           <Link href="/learn" className="py-2 hover:text-fg">Skill map</Link>
-          {accountsAvailable && <Link href="/login" className="py-2 hover:text-fg">Sign in</Link>}
+          <AccountLink className="py-2 hover:text-fg" />
+          <Link href="/privacy" className="py-2 hover:text-fg">Privacy</Link>
           <a href="#curriculum" className="py-2 hover:text-fg">Curriculum</a>
           <a href="#architecture" className="py-2 hover:text-fg">Architecture</a>
           <a href={REPO} className="py-2 hover:text-fg" target="_blank" rel="noopener noreferrer">
@@ -300,6 +299,7 @@ export default function Home() {
     <div className="min-h-dvh bg-canvas text-fg">
       <SkipLink />
       <Nav />
+      <DeletedNotice />
       <main id="main" tabIndex={-1}>
         <Hero />
         <Curriculum />
