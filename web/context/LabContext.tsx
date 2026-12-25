@@ -13,16 +13,22 @@ import {
 } from "react";
 import { createFrame } from "@/lib/frames";
 import { SCENARIOS } from "@/lib/scenarios/registry";
-import { readCompletedScenarios, writeCompletedScenarios } from "@/lib/storage";
-import type {
-  ElementRef,
-  LabAction,
-  LabState,
-  PatchFeedback,
-  ScenarioApi,
-  ScenarioContext,
-  ScenarioDefinition,
-  ScenarioId,
+import {
+  readCompletedScenarios,
+  readStoredCode,
+  writeCompletedScenarios,
+  writeStoredCode,
+} from "@/lib/storage";
+import {
+  SCENARIO_IDS,
+  type ElementRef,
+  type LabAction,
+  type LabState,
+  type PatchFeedback,
+  type ScenarioApi,
+  type ScenarioContext,
+  type ScenarioDefinition,
+  type ScenarioId,
 } from "@/lib/types";
 
 const DEFAULT_WS_URL = "ws://raspberrypi.local:8000/ws/hardware";
@@ -100,7 +106,14 @@ function reducer(state: LabState, action: LabAction): LabState {
       const reset = action.id === state.activeScenarioId;
       const slice = scenarioSlice(action.id);
       const deployedCode = { ...state.deployedCode };
-      if (reset) delete deployedCode[action.id];
+      const patchDrafts = { ...state.patchDrafts };
+      // A reset forgets this scenario's code. Leaving it keeps the editor text for later.
+      if (reset) {
+        delete deployedCode[action.id];
+        delete patchDrafts[action.id];
+      } else {
+        patchDrafts[state.activeScenarioId] = state.patchCode;
+      }
       return {
         ...state,
         ...slice,
@@ -112,8 +125,8 @@ function reducer(state: LabState, action: LabAction): LabState {
         ),
         deployedCode,
         challengeFeedback: null,
-        patchCode: reset ? slice.patchCode : (state.patchDrafts[action.id] ?? slice.patchCode),
-        patchDrafts: { ...state.patchDrafts, [state.activeScenarioId]: state.patchCode },
+        patchCode: reset ? slice.patchCode : (patchDrafts[action.id] ?? slice.patchCode),
+        patchDrafts,
         // A new scenario opens on its brief; resetting the current one keeps the tab.
         activeTab: reset ? state.activeTab : "brief",
         revision: state.revision + 1,
@@ -184,15 +197,27 @@ function reducer(state: LabState, action: LabAction): LabState {
       return state.completedScenarios.includes(action.id)
         ? state
         : { ...state, completedScenarios: [...state.completedScenarios, action.id] };
-    case "HYDRATE_COMPLETED": {
-      // Restore the secured board. The learner's code is not saved, so it is recorded as "".
+    case "HYDRATE": {
       const deployedCode = { ...state.deployedCode };
+      const patchDrafts = { ...state.patchDrafts };
+      // Progress saved before code was stored keeps its board hardened, with no code behind it.
       for (const id of action.ids) deployedCode[id] ??= "";
+      for (const id of SCENARIO_IDS) {
+        const stored = action.code[id];
+        if (!stored) continue;
+        if (stored.draft !== null) patchDrafts[id] = stored.draft;
+        // Re-verify saved code, so a hardened board always has code that still passes.
+        if (stored.deployed !== null && SCENARIOS[id].verifyPatch?.(stored.deployed)?.passed) {
+          deployedCode[id] = stored.deployed;
+        }
+      }
       const id = state.activeScenarioId;
       return {
         ...state,
         ...boardState(state.nodes, state.edges, SCENARIOS[id], deployedCode[id] !== undefined),
         deployedCode,
+        patchDrafts,
+        patchCode: patchDrafts[id] ?? state.patchCode,
         completedScenarios: [...new Set([...state.completedScenarios, ...action.ids])],
         storageHydrated: true,
       };
@@ -235,12 +260,30 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
   useEffect(() => {
-    dispatch({ type: "HYDRATE_COMPLETED", ids: readCompletedScenarios() });
+    dispatch({ type: "HYDRATE", ids: readCompletedScenarios(), code: readStoredCode() });
   }, []);
 
   useEffect(() => {
     if (state.storageHydrated) writeCompletedScenarios(state.completedScenarios);
   }, [state.storageHydrated, state.completedScenarios]);
+
+  // Writes only after hydration, so starter code never overwrites saved code.
+  useEffect(() => {
+    if (!state.storageHydrated) return;
+    for (const id of SCENARIO_IDS) {
+      const text = id === state.activeScenarioId ? state.patchCode : state.patchDrafts[id];
+      writeStoredCode(id, {
+        draft: text === undefined || text === SCENARIOS[id].defaultPatchCode ? null : text,
+        deployed: state.deployedCode[id] || null,
+      });
+    }
+  }, [
+    state.storageHydrated,
+    state.activeScenarioId,
+    state.patchCode,
+    state.patchDrafts,
+    state.deployedCode,
+  ]);
 
   // One controller per run: aborting it silences that run's pending output.
   const run = useRef<AbortController | null>(null);

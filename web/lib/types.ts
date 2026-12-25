@@ -165,7 +165,7 @@ export interface LabState {
   snifferLogs: LogEntry[];
   nextLogId: number;
   patchCode: string;
-  /** Code left behind in scenarios that are not active. Lasts until reload. */
+  /** Editor text per scenario that is not active. Persisted per scenario in localStorage. */
   patchDrafts: Partial<Record<ScenarioId, string>>;
   patchFeedback: PatchFeedback | null;
   /** Code that passed verification, per scenario; "" for progress restored after a reload. */
@@ -197,4 +197,16 @@ export type LabAction =
   | { type: "DEPLOY"; id: ScenarioId; code: string | null }
   | { type: "SET_CHALLENGE_FEEDBACK"; feedback: PatchFeedback | null }
   | { type: "COMPLETE_SCENARIO"; id: ScenarioId }
-  | { type: "HYDRATE_COMPLETED"; ids: ScenarioId[] };
+  | {
+      type: "HYDRATE";
+      ids: ScenarioId[];
+      code: Partial<Record<ScenarioId, StoredCode>>;
+    };
+
+/** What survives a reload for one scenario. `null` means nothing to restore. */
+export interface StoredCode {
+  /** Editor text, or null when it is the starter code. */
+  draft: string | null;
+  /** Code that passed verification, or null when the board is not patched. */
+  deployed: string | null;
+}

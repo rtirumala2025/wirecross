@@ -53,9 +53,7 @@ The brief already sets the goal: capture one unlock frame, replay it, then make 
 
 - Patch checks read text; they do not compile or run it, so a determined student can get around them.
 - Scenario 1 accepts weak protection such as `sha256(ADMIN_PIN)`, although a 4-digit PIN is easy to brute-force. Its brief does not mention the hashing or masking rule.
-- After a reload, completed scenarios show a hardened board, but the editor shows the original insecure file.
 - The log's hex column makes long network lines hard to read.
 - Phone widths are unusable. Reset popups do not take focus or have a dialog name.
-- `web/README.md` and `web/public/*.svg` are starter leftovers.
 - There is no automated test suite. Verification is lint, build and manual browser checks.
 - Live Hardware mode has never been run. No physical Arduino or Raspberry Pi has been used with this project.

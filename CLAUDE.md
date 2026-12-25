@@ -1,6 +1,6 @@
 # WireCross — Project Memory
 
-Interactive hardware/IoT cybersecurity learning platform: "Tinkercad meets TryHackMe, built for Hardware & IoT Security". Learners inspect a device topology, attack it, patch it, and verify the fix.
+Interactive hardware/IoT cybersecurity learning platform: "TryHackMe for Hardware, built for Hardware & IoT Security". Learners inspect a device topology, attack it, patch it, and verify the fix.
 
 ## Two-Mode Architecture
 
