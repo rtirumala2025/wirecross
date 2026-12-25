@@ -253,6 +253,7 @@ void loop() {
   },
   actions: [{ id: "sniff", label: "Attach Logic Sniffer" }],
   initialLogs: [],
+  comingSoon: true,
 };
 
 export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {

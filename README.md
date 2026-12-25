@@ -2,6 +2,8 @@
 
 WireCross is a hands-on offensive and defensive hardware and IoT security lab that runs in the browser. You inspect a device topology, attack it, patch the firmware or configuration, and check that the fix holds. Simulation mode needs no hardware and no network.
 
+**Live demo:** https://wirecross.io
+
 ## Scenarios
 
 | Scenario | Attack vector | What the exploit does | Remediation |

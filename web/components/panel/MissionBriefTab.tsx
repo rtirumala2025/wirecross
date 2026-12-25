@@ -16,6 +16,11 @@ export function MissionBriefTab() {
     <article className="flex flex-col gap-6 px-5 pt-2 pb-5">
       <div className="flex flex-col gap-4">
         <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">{scenario.title}</h2>
+        {scenario.comingSoon && (
+          <p className="rounded-md border border-line bg-elevated px-3 py-2 text-[13px] text-muted">
+            Coming soon. The topology and brief are a preview. Actions and patch checks arrive in a later update.
+          </p>
+        )}
         <button
           type="button"
           onClick={() =>

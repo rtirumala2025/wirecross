@@ -143,7 +143,8 @@ export function PatchEditorTab() {
         <button
           type="button"
           onClick={deployPatch}
-          className="rounded-lg bg-copper px-3 py-2 whitespace-nowrap text-[13px] font-semibold text-canvas hover:opacity-90"
+          disabled={scenario.comingSoon}
+          className="rounded-lg bg-copper px-3 py-2 whitespace-nowrap text-[13px] font-semibold text-canvas hover:opacity-90 disabled:opacity-40"
         >
           Deploy Patch &amp; Verify
         </button>

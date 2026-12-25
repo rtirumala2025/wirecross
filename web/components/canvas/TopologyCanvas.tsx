@@ -175,6 +175,14 @@ function Flow() {
       minZoom={0.3}
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} color="var(--color-line)" />
+      {isOffline && (
+        <Panel position="top-left" className="m-3">
+          <p role="status" className="max-w-xs rounded-md border border-line-hover bg-panel px-3 py-2 text-[13px] text-muted">
+            No hardware connected. The Pi bridge is not built yet, so this topology shows the
+            scenario&apos;s simulated state, not live traffic.
+          </p>
+        </Panel>
+      )}
       <CanvasControls />
     </ReactFlow>
   );

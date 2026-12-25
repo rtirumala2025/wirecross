@@ -13,9 +13,29 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = "https://wirecross.io";
+const TITLE = "WireCross — TryHackMe for Hardware";
+const DESCRIPTION =
+  "The hands-on hardware & IoT security lab. Intercept UART signals, exploit weak SSH configs, and patch live firmware—right in your browser.";
+
+// metadataBase makes the relative og/twitter URLs absolute to the public domain,
+// so no build falls back to localhost.
 export const metadata: Metadata = {
-  title: "WireCross",
-  description: "WireCross: the hands-on hardware & IoT security lab",
+  metadataBase: new URL(SITE_URL),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "WireCross",
+    title: TITLE,
+    description: DESCRIPTION,
+    url: SITE_URL,
+  },
+  twitter: {
+    card: "summary",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

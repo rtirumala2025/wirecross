@@ -119,6 +119,11 @@ export function TopBar() {
               </span>
               <span className="xl:hidden">{scenario.shortTitle}</span>
               <span className="hidden xl:inline">{scenario.title}</span>
+              {scenario.comingSoon && (
+                <span className="rounded border border-line-hover px-1.5 py-px text-xs text-muted">
+                  Soon
+                </span>
+              )}
             </button>
           );
         })}

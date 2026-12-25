@@ -138,6 +138,8 @@ export interface ScenarioDefinition {
   brief: MissionBrief;
   actions: ScenarioAction[];
   initialLogs: PacketFrame[];
+  /** Roadmap preview: tagged "Soon", with deploy disabled. */
+  comingSoon?: boolean;
   /** Omitted until the scenario logic exists; deploying never reports success. */
   verifyPatch?: (code: string) => PatchResult;
   hardening?: Hardening;

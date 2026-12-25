@@ -15,6 +15,15 @@ npm run build
 
 Simulation Mode needs no environment variables and no network.
 
+## Deploying to Vercel
+
+- **Root Directory:** `web` (the repo root holds the docs and the planned bridge, not the app).
+- **Framework Preset:** Next.js, detected automatically. Build command `npm run build`, default output.
+- **Environment variables:** none. Simulation Mode runs without them.
+- **Domain:** `wirecross.io`, attached to the Vercel project.
+
+No `vercel.json` is needed. The app has no custom routing or headers.
+
 ## Where things live
 
 - `lib/scenarios/` holds each scenario's behaviour. `registry.ts` wires them into the scenario data.
