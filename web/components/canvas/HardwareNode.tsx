@@ -1,19 +1,24 @@
 "use client";
 
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { CircuitBoard, Microchip, Router, type LucideIcon } from "lucide-react";
-import { memo } from "react";
+import { memo, type ComponentType } from "react";
+import {
+  ArduinoIcon,
+  GatewayIcon,
+  RaspberryPiIcon,
+  type HardwareIconProps,
+} from "@/components/icons/HardwareIcons";
 import type { DeviceKind, HardwareNodeType } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 
-export const DEVICE_ICONS: Record<DeviceKind, LucideIcon> = {
-  arduino: Microchip,
-  "raspberry-pi": CircuitBoard,
-  router: Router,
+export const DEVICE_ICONS: Record<DeviceKind, ComponentType<HardwareIconProps>> = {
+  arduino: ArduinoIcon,
+  "raspberry-pi": RaspberryPiIcon,
+  router: GatewayIcon,
 };
 
-// Level with the card title, so wires stay straight when card heights differ.
-const SIDE_HANDLE = { top: 34 };
+// Level with the card title (its row centre sits 38px down), so wires stay straight when card heights differ.
+const SIDE_HANDLE = { top: 38 };
 
 function HardwareNodeCard({ data, selected }: NodeProps<HardwareNodeType>) {
   const Icon = DEVICE_ICONS[data.kind];
@@ -26,8 +31,8 @@ function HardwareNodeCard({ data, selected }: NodeProps<HardwareNodeType>) {
     >
       <Handle id="in" type="target" position={Position.Left} isConnectable={false} style={SIDE_HANDLE} />
       <div className="flex items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-elevated">
-          <Icon className="size-5 text-muted" aria-hidden />
+        <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-elevated">
+          <Icon status={data.status} className="size-10 text-muted" />
         </span>
         <span className="truncate text-[15px] font-semibold">{data.title}</span>
       </div>

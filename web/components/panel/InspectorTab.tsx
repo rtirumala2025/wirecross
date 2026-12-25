@@ -1,9 +1,10 @@
 "use client";
 
 import { Cable, MousePointerClick } from "lucide-react";
-import { useEffect, useRef, type FormEvent } from "react";
+import { useEffect, useRef, type ComponentType, type FormEvent } from "react";
 import { DEVICE_ICONS } from "@/components/canvas/HardwareNode";
 import { StatusBadge } from "@/components/canvas/StatusBadge";
+import type { HardwareIconProps } from "@/components/icons/HardwareIcons";
 import { useLab } from "@/context/LabContext";
 import type { DetailRow, FrameSeverity, SecurityStatus } from "@/lib/types";
 
@@ -17,7 +18,7 @@ const SEVERITY: Record<FrameSeverity, { text: string; tag?: string }> = {
 const LOG_GRID = "grid grid-cols-[5.75rem_2rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 px-3";
 
 interface Selection {
-  icon: typeof Cable;
+  icon: ComponentType<HardwareIconProps>;
   title: string;
   subtitle: string;
   status: SecurityStatus;
