@@ -268,7 +268,7 @@ function Footer() {
           <Cpu className="size-4 text-copper" aria-hidden />
           <span className="font-semibold text-fg">WireCross</span>
           <span aria-hidden>·</span>
-          <span>wirecross.io</span>
+          <span>wirecross.vercel.app</span>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1">
           <Link href="/learn" className="py-2 hover:text-fg">Skill map</Link>

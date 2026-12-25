@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-// Social preview for wirecross.io (1200×630). Generated at build time with
+// Social preview for wirecross.vercel.app (1200×630). Generated at build time with
 // next/og, so it needs no font downloads, no env vars and no request-time APIs.
 // Colours are the Copper PCB tokens from app/globals.css.
 

@@ -51,5 +51,4 @@ cd backend && python3 -m unittest discover -s tests
 - Patch checks read text; they do not compile or run it, so a determined student can get around them.
 - Completion is reported by the client. The server computes XP but does not re-check patches.
 - `uart-snooping` accepts weak protection such as `sha256(ADMIN_PIN)`, although a 4-digit PIN is easy to brute-force.
-- `SITE_URL` in `web/app/layout.tsx` is `https://wirecross.io`, which did not resolve on 2026-12-25.
 - Live Hardware mode has never been run.

@@ -13,7 +13,7 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
-const SITE_URL = "https://wirecross.io";
+const SITE_URL = "https://wirecross.vercel.app";
 const TITLE = "WireCross — TryHackMe for Hardware";
 const DESCRIPTION =
   "The hands-on hardware & IoT security lab. Intercept UART signals, exploit weak SSH configs, and patch live firmware—right in your browser.";
