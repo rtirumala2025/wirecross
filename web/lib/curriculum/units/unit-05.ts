@@ -71,7 +71,7 @@ char.owner_secret.permissions = read
       success: "Patched. Only a bonded, authenticated owner can read or unlock.",
       rules: [
         { id: "pairing", label: "Pairing resists a man in the middle", kind: "directive", key: "pairing", allowed: ["passkey", "numeric_comparison", "oob"], fail: "This pairing method cannot tell the owner from anyone else." },
-        { id: "bonding", label: "The owner is remembered", kind: "directive", key: "bonding", allowed: ["true", "yes"], fail: "Keys are not stored between connections." },
+        { id: "bonding", label: "The owner is remembered", kind: "directive", key: "bonding", allowed: ["true", "yes", r`1`], fail: "Keys are not stored between connections." },
         { id: "unlock", label: "Unlock requires authentication", kind: "directive", key: "char.unlock.permissions", allowed: ["write_authenticated", "write_encrypted_mitm"], fail: "Any connected device can write the unlock value." },
         { id: "secret", label: "The owner secret is not openly readable", kind: "directive", key: "char.owner_secret.permissions", allowed: ["none", "read_authenticated", "read_encrypted_mitm"], fail: "Secret still readable over the air." },
       ],
@@ -230,7 +230,7 @@ unlock.permission = encrypted
 `,
       success: "Patched. A relay cannot complete pairing without the person at the lock.",
       rules: [
-        { id: "io", label: "The lock declares its real input", kind: "directive", key: "io_capability", allowed: ["keyboardonly", "keyboarddisplay"], fail: "Claiming no input or output forces the unauthenticated method." },
+        { id: "io", label: "The lock declares its real input", kind: "directive", key: "io_capability", allowed: ["keyboardonly", "keyboarddisplay", r`keyboard_display`, r`keyboard_only`], fail: "Claiming no input or output forces the unauthenticated method." },
         { id: "mitm", label: "Man-in-the-middle protection is required", kind: "directive", key: "mitm_protection", allowed: ["true", "yes", "required", "1", "enabled", "on"], fail: "Pairing still accepts an unauthenticated key." },
         { id: "lesc", label: "LE Secure Connections is used", kind: "directive", key: "secure_connections", allowed: ["true", "yes", "only", "required", "1", "enabled", "on"], fail: "Legacy pairing keys can be cracked from a capture." },
         { id: "perm", label: "Unlocking needs an authenticated link", kind: "directive", key: "unlock.permission", allowed: ["authenticated", "encrypted-authenticated", "lesc-authenticated", "encrypted_authenticated", "lesc_authenticated"], fail: "Any encrypted link, even an unauthenticated one, may still unlock." },
@@ -399,7 +399,7 @@ ieee80211w=0
           scope: "text",
           flags: "im",
           patterns: [
-            r`(?<![\s\S])(?=[\s\S]*^[ \t]*wpa_key_mgmt[ \t]*=[ \t]*SAE\b)(?=[\s\S]*^[ \t]*(?:sae_password|wpa_passphrase)=(?!password|smarthub|admin|qwerty|1234)(?!\d+[ \t]*$)\S{12,})`,
+            r`(?<![\s\S])(?=[\s\S]*^[ \t]*wpa_key_mgmt[ \t]*=[ \t]*SAE\b)(?=[\s\S]*^[ \t]*(?:sae_password|wpa_passphrase)=(?!password|smarthub|admin|qwerty|1234)(?!\d+[ \t]*$)[^\n]{12,})`,
             r`(?<![\s\S])(?=[\s\S]*^[ \t]*wpa_key_mgmt[ \t]*=[ \t]*WPA-EAP)(?=[\s\S]*^[ \t]*auth_server_addr=\S+)`,
           ],
           fail: "There is nothing strong to check clients against.",

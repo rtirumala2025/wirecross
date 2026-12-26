@@ -418,6 +418,8 @@ def ping(host):
         { id: "validated", label: "Only an IP address is accepted", kind: "require", patterns: [r`(?:ipaddress\s*\.\s*)?\b(?:ip_address|IPv[46]Address)\s*\(\s*host`], fail: "Nothing checks that the value is an address before using it." },
         { id: "no-shell-flag", label: "The shell stays off", kind: "forbid", patterns: [r`\bshell\s*=(?!\s*False\b)`], fail: "shell= hands the text to a shell." },
         { id: "no-swallow", label: "Failures are not swallowed", kind: "forbid", patterns: [r`except[^\n]*:[ \t]*\n(?:[ \t]*(?:pass|(?:print|log[\w.]*)\([^\n]*\))[ \t]*(?:\n|$))+(?![ \t]*(?:raise|return|sys\.exit|pass|print|log))`], fail: "An exception handler lets a failed check carry on to the flash." },
+        { id: "checked-first", label: "Checked before it is used", kind: "require", patterns: [r`\b(?:ip_address|IPv[46]Address)\s*\([\s\S]*?\b(?:run|call|check_call|check_output|Popen)\s*\(`], fail: "The command runs before the value has been checked." },
+        { id: "no-sh-c", label: "No shell by hand", kind: "forbid", scope: "text", patterns: [r`[\"'](?:/bin/|/usr/bin/)?(?:ba|da)?sh[\"']\s*,\s*[\"']-c[\"']`], fail: "`sh -c` starts a shell, which reads ; and && in the input as new commands." },
       ],
     },
     coach: [

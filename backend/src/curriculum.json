@@ -2407,6 +2407,25 @@
                 "except[^\\n]*:[ \\t]*\\n(?:[ \\t]*(?:pass|(?:print|log[\\w.]*)\\([^\\n]*\\))[ \\t]*(?:\\n|$))+(?![ \\t]*(?:raise|return|sys\\.exit|pass|print|log))"
               ],
               "fail": "An exception handler lets a failed check carry on to the flash."
+            },
+            {
+              "id": "checked-first",
+              "label": "Checked before it is used",
+              "kind": "require",
+              "patterns": [
+                "\\b(?:ip_address|IPv[46]Address)\\s*\\([\\s\\S]*?\\b(?:run|call|check_call|check_output|Popen)\\s*\\("
+              ],
+              "fail": "The command runs before the value has been checked."
+            },
+            {
+              "id": "no-sh-c",
+              "label": "No shell by hand",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "[\\\"'](?:/bin/|/usr/bin/)?(?:ba|da)?sh[\\\"']\\s*,\\s*[\\\"']-c[\\\"']"
+              ],
+              "fail": "`sh -c` starts a shell, which reads ; and && in the input as new commands."
             }
           ]
         },
@@ -3419,7 +3438,8 @@
                   "patterns": [
                     "(?:\\bspeed\\s*=\\s*|analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*)constrain\\s*\\(\\s*(?:speed|[^;]*toInt\\s*\\(\\s*\\))\\s*,\\s*0\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:max|limit)\\w*)\\s*\\)",
                     "\\bif\\s*\\(\\s*speed\\s*>=?\\s*(?:12[01]|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)\\s*(?:\\{\\s*)?speed\\s*=\\s*(?:120|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\b",
-                    "\\bspeed\\s*=\\s*min\\s*\\(\\s*(?:max\\s*\\(\\s*speed\\s*,\\s*0\\s*\\)|speed)\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)"
+                    "\\bspeed\\s*=\\s*min\\s*\\(\\s*(?:max\\s*\\(\\s*speed\\s*,\\s*0\\s*\\)|speed)\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)",
+                    "\\b(\\w+)\\s*=\\s*constrain\\s*\\(\\s*speed\\s*,\\s*0\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)[\\s\\S]*?analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*\\1\\b"
                   ],
                   "fail": "The clamped value is not the one used."
                 }
@@ -3459,7 +3479,8 @@
                   "patterns": [
                     "(?:\\bspeed\\s*=\\s*|analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*)constrain\\s*\\([^;]*,\\s*0\\s*,",
                     "\\bif\\s*\\(\\s*speed\\s*<\\s*0\\s*\\)\\s*(?:\\{\\s*)?speed\\s*=\\s*0\\b",
-                    "\\bspeed\\s*=\\s*(?:min\\s*\\(\\s*)?max\\s*\\(\\s*(?:speed|0)\\s*,"
+                    "\\bspeed\\s*=\\s*(?:min\\s*\\(\\s*)?max\\s*\\(\\s*(?:speed|0)\\s*,",
+                    "\\b(\\w+)\\s*=\\s*constrain\\s*\\(\\s*speed\\s*,\\s*0\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)[\\s\\S]*?analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*\\1\\b"
                   ],
                   "fail": "The value used is not clamped at zero."
                 }
@@ -3734,6 +3755,15 @@
                 "^(?:millis\\(\\)|now)-\\w+>=?\\w+$"
               ],
               "fail": "Failures are counted, but nothing stops the next guess."
+            },
+            {
+              "id": "judged",
+              "label": "The accumulated result is used",
+              "kind": "forbid",
+              "patterns": [
+                "(?:\\|=|&=|\\+=)[^;]*;\\s*(?:delay\\s*\\([^)]*\\)\\s*;\\s*)?\\}\\s*return\\s+true\\s*;"
+              ],
+              "fail": "The differences are collected and then ignored: every guess is accepted."
             }
           ]
         },
@@ -3995,7 +4025,7 @@
               "label": "The fresh nonce is the one used",
               "kind": "require",
               "patterns": [
-                "\\b(\\w+)\\s*=\\s*(?:(?:os\\s*\\.\\s*)?urandom\\s*\\(|secrets\\s*\\.\\s*token_bytes\\s*\\(|\\w*nonce\\w*\\s*\\(|[\\w()]*counter[\\w()]*\\s*\\.\\s*to_bytes\\s*\\()[\\s\\S]*?\\.encrypt\\s*\\(\\s*\\1\\b"
+                "\\b(\\w+)\\s*(?::\\s*bytes\\s*)?=\\s*(?:(?:os\\s*\\.\\s*)?urandom\\s*\\(|secrets\\s*\\.\\s*token_bytes\\s*\\(|\\w*nonce\\w*\\s*\\(|[\\w()]*counter[\\w()]*\\s*\\.\\s*to_bytes\\s*\\()[\\s\\S]*?\\.encrypt\\s*\\(\\s*\\1\\b"
               ],
               "fail": "The value passed to encrypt() is not the one generated for this message."
             }
@@ -5190,6 +5220,16 @@
                 "process\\s*\\(\\s*buf\\s*\\)"
               ],
               "fail": "Packets are no longer processed."
+            },
+            {
+              "id": "wide",
+              "label": "The sum has room",
+              "kind": "forbid",
+              "patterns": [
+                "\\b(?:u?int8_t|byte|char)\\s+\\w+\\s*=[^;]*\\blen\\s*\\+",
+                "\\(\\s*(?:u?int8_t|byte)\\s*\\)\\s*\\(\\s*len\\s*\\+"
+              ],
+              "fail": "An 8-bit total wraps around before it is compared."
             }
           ]
         },
@@ -5671,7 +5711,8 @@
               "key": "bonding",
               "allowed": [
                 "true",
-                "yes"
+                "yes",
+                "1"
               ],
               "fail": "Keys are not stored between connections."
             },
@@ -6104,7 +6145,9 @@
               "key": "io_capability",
               "allowed": [
                 "keyboardonly",
-                "keyboarddisplay"
+                "keyboarddisplay",
+                "keyboard_display",
+                "keyboard_only"
               ],
               "fail": "Claiming no input or output forces the unauthenticated method."
             },
@@ -6633,7 +6676,7 @@
               "scope": "text",
               "flags": "im",
               "patterns": [
-                "(?<![\\s\\S])(?=[\\s\\S]*^[ \\t]*wpa_key_mgmt[ \\t]*=[ \\t]*SAE\\b)(?=[\\s\\S]*^[ \\t]*(?:sae_password|wpa_passphrase)=(?!password|smarthub|admin|qwerty|1234)(?!\\d+[ \\t]*$)\\S{12,})",
+                "(?<![\\s\\S])(?=[\\s\\S]*^[ \\t]*wpa_key_mgmt[ \\t]*=[ \\t]*SAE\\b)(?=[\\s\\S]*^[ \\t]*(?:sae_password|wpa_passphrase)=(?!password|smarthub|admin|qwerty|1234)(?!\\d+[ \\t]*$)[^\\n]{12,})",
                 "(?<![\\s\\S])(?=[\\s\\S]*^[ \\t]*wpa_key_mgmt[ \\t]*=[ \\t]*WPA-EAP)(?=[\\s\\S]*^[ \\t]*auth_server_addr=\\S+)"
               ],
               "fail": "There is nothing strong to check clients against."
@@ -7325,8 +7368,8 @@
               "label": "Every request gets a new seed",
               "kind": "require",
               "patterns": [
-                "\\bonRequestSeed\\s*\\([^)]*\\)\\s*\\{[^}]*\\bseed\\s*=\\s*(?:trng|hwRandom|secureRandom|randomFromHardware|esp_random)\\w*\\s*\\(",
-                "\\bonRequestSeed\\s*\\([^)]*\\)\\s*\\{[^}]*\\b(\\w+)\\s*=\\s*(?:trng|hwRandom|secureRandom|randomFromHardware|esp_random)\\w*\\s*\\([^}]*\\bseed\\s*=\\s*\\1\\b"
+                "\\bonRequestSeed\\s*\\([^)]*\\)\\s*\\{[^}]*\\bseed\\s*=\\s*(?:trng|hwRandom|secureRandom|randomFromHardware|esp_random|\\w*(?:Trng|TRNG|HwRandom)\\w*)\\w*\\s*\\(",
+                "\\bonRequestSeed\\s*\\([^)]*\\)\\s*\\{[^}]*\\b(\\w+)\\s*=\\s*(?:trng|hwRandom|secureRandom|randomFromHardware|esp_random|\\w*(?:Trng|TRNG|HwRandom)\\w*)\\w*\\s*\\([^}]*\\bseed\\s*=\\s*\\1\\b"
               ],
               "fail": "The seed is not drawn from a hardware random source when it is requested."
             },
@@ -8313,7 +8356,8 @@
               "label": "The new version is recorded",
               "kind": "require",
               "patterns": [
-                "EEPROM\\s*\\.\\s*(?:put|write|update)\\s*\\([^;]*\\bversion\\b"
+                "EEPROM\\s*\\.\\s*(?:put|write|update)\\s*\\([^;]*\\bversion\\b",
+                "\\b(\\w+)\\s*=\\s*\\w*[Vv]ersion\\w*(?:\\.\\w+)?\\s*;[\\s\\S]*?EEPROM\\s*\\.\\s*(?:put|write|update)\\s*\\([^;]*\\b\\1\\b"
               ],
               "fail": "The device forgets what it has installed."
             },
@@ -8323,7 +8367,8 @@
               "kind": "require",
               "patterns": [
                 "EEPROM\\s*\\.\\s*get\\s*\\([^;,]*,\\s*(\\w+)\\s*\\)[\\s\\S]*?(?:[<>]=?\\s*\\1\\b|\\b\\1\\s*[<>]=?)",
-                "\\b(\\w+)\\s*=\\s*EEPROM\\s*\\.\\s*read\\s*\\([\\s\\S]*?(?:[<>]=?\\s*\\1\\b|\\b\\1\\s*[<>]=?)"
+                "\\b(\\w+)\\s*=\\s*EEPROM\\s*\\.\\s*read\\s*\\([\\s\\S]*?(?:[<>]=?\\s*\\1\\b|\\b\\1\\s*[<>]=?)",
+                "[<>]=?\\s*(\\w+)\\s*;[\\s\\S]*?EEPROM\\s*\\.\\s*get\\s*\\([^;,]*,\\s*\\1\\s*\\)"
               ],
               "fail": "The version being compared against is never loaded from storage."
             }
@@ -8915,7 +8960,7 @@
                 "call": "bootKernel"
               },
               "facts": [
-                "^verifyImage\\(kernel,\\w+\\)==VERIFIED$"
+                "^verifyImage\\(\\w*[Kk]ernel\\w*,\\w+\\)==VERIFIED$"
               ],
               "fail": "The kernel can run without passing verification."
             },
@@ -8927,7 +8972,7 @@
                 "call": "startApp"
               },
               "facts": [
-                "^verifyImage\\(app,\\w+\\)==VERIFIED$"
+                "^verifyImage\\(\\w*[Aa]pp\\w*,\\w+\\)==VERIFIED$"
               ],
               "fail": "The application can run without passing verification."
             },
@@ -9615,7 +9660,9 @@
               "patterns": [
                 "if\\s+not\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
                 "\\b(?:public_key|PUBLIC_KEY)\\s*\\.\\s*verify\\s*\\([^\\n]*\\bimage\\b[\\s\\S]*\\bflash\\s*\\(",
-                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\("
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\(",
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s*:\\s*\\n[ \\t]+if\\s+verify_signature\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\(",
+                "\\bif\\s+verify_signature\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\("
               ],
               "fail": "The image is flashed without a signature check that stops the update."
             },
@@ -9627,7 +9674,8 @@
               "patterns": [
                 "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*INSTALLED|INSTALLED\\s*>=[^\\n]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
                 "if[^\\n]*(?:version\\w*[\\\"'\\])]*\\s*>\\s*INSTALLED|INSTALLED\\s*<[^\\n=]*version)[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]+else\\s*:\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
-                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\("
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\(",
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s*:\\s*\\n[ \\t]+if\\s+verify_signature\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\("
               ],
               "fail": "An older release, or the same one, can still be installed."
             },
@@ -9813,10 +9861,10 @@
               "label": "Only the owner can unlock",
               "kind": "require",
               "patterns": [
-                "^(?![\\s\\S]*\\bdevice\\.unlock\\(\\)[\\s\\S]*\\.owner)[\\s\\S]*if(?![^\\n]*\\band\\b)[^\\n]*(?:device\\.owner\\w*\\s*!=\\s*user\\.id|user\\.id\\s*!=\\s*device\\.owner\\w*)[^\\n]*:(?:\\n[ \\t]*(?:print|log[\\w.]*|(?:app\\.)?logger\\.\\w+)\\([^\\n]*\\)[ \\t]*(?=\\n))*\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\(",
-                "if(?![^\\n]*\\bor\\b)[^\\n]*(?:device\\.owner\\w*\\s*==\\s*user\\.id|user\\.id\\s*==\\s*device\\.owner\\w*)[^\\n]*:\\s*\\n[ \\t]+device\\.unlock\\s*\\(",
+                "^(?![\\s\\S]*\\bdevice\\.unlock\\(\\)[\\s\\S]*\\.owner)[\\s\\S]*if(?![^\\n]*\\band\\b)[^\\n]*(?:device\\.owner\\w*\\s*!=\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*!=\\s*device\\.owner\\w*)[^\\n]*:(?:\\n[ \\t]*(?:print|log[\\w.]*|(?:app\\.)?logger\\.\\w+)\\([^\\n]*\\)[ \\t]*(?=\\n))*\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\(",
+                "if(?![^\\n]*\\bor\\b)[^\\n]*(?:device\\.owner\\w*\\s*==\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*==\\s*device\\.owner\\w*)[^\\n]*:\\s*\\n[ \\t]+device\\.unlock\\s*\\(",
                 "db\\.\\w*device\\w*\\s*\\([^)]*\\buser(?:\\.id)?\\b",
-                "if\\s+not\\s*\\(\\s*(?:device\\.owner\\w*\\s*==\\s*user\\.id|user\\.id\\s*==\\s*device\\.owner\\w*)\\s*\\)\\s*:\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\("
+                "if\\s+not\\s*\\(\\s*(?:device\\.owner\\w*\\s*==\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*==\\s*device\\.owner\\w*)\\s*\\)\\s*:\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\("
               ],
               "fail": "A signed-in user can still unlock a device that belongs to someone else."
             },

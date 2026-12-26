@@ -272,7 +272,12 @@ function writeFacts(value: string, definitions: Definitions): string[] | null {
 /** For every place the action can happen, the facts that guard it. Empty when the sketch is too large to follow. */
 export function guardsOf(source: string, action: GateAction): Place[] {
   // `const int LED = LED_BUILTIN;` is another name for the same pin.
-  let code = source;
+  // `bool ok = false; if (c) ok = true;` says the same as `bool ok = (c);`.
+  let code = source.replace(
+    /\bbool\s+(\w+)\s*=\s*false\s*;\s*if\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*\{?\s*\1\s*=\s*true\s*;\s*\}?(?!\s*else)/g,
+    (whole, name: string, condition: string) =>
+      source.match(new RegExp(`\\b${name}\\s*=(?!=)`, "g"))?.length === 2 ? `bool ${name} = (${condition});` : whole,
+  );
   if (action.write) {
     const alias = new RegExp(`\\bconst\\s+\\w+\\s+([A-Za-z_]\\w*)\\s*=\\s*(${action.write})\\s*;`);
     const match = alias.exec(code);

@@ -129,8 +129,8 @@ void onImage(const Image& img) {
       rules: [
         { id: "newer", label: "Older images are never flashed", kind: "gate", action: { call: "flashImage" }, facts: [r`^[\w.>-]*ver\w*>=?\w*(?:installed|current|min|stored|floor)\w*$`], fail: "An image with a lower version number can still reach flash." },
         { id: "signed", label: "The signature is still enforced", kind: "gate", action: { call: "flashImage" }, facts: [r`^verifySignature\(.*\)(?::true|==true|!=false)$`], fail: "An unsigned image could be flashed." },
-        { id: "remembered", label: "The new version is recorded", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\([^;]*\bversion\b`], fail: "The device forgets what it has installed." },
-        { id: "loaded", label: "The installed version is read back", kind: "require", patterns: [r`EEPROM\s*\.\s*get\s*\([^;,]*,\s*(\w+)\s*\)[\s\S]*?(?:[<>]=?\s*\1\b|\b\1\s*[<>]=?)`, r`\b(\w+)\s*=\s*EEPROM\s*\.\s*read\s*\([\s\S]*?(?:[<>]=?\s*\1\b|\b\1\s*[<>]=?)`], fail: "The version being compared against is never loaded from storage." },
+        { id: "remembered", label: "The new version is recorded", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\([^;]*\bversion\b`, r`\b(\w+)\s*=\s*\w*[Vv]ersion\w*(?:\.\w+)?\s*;[\s\S]*?EEPROM\s*\.\s*(?:put|write|update)\s*\([^;]*\b\1\b`], fail: "The device forgets what it has installed." },
+        { id: "loaded", label: "The installed version is read back", kind: "require", patterns: [r`EEPROM\s*\.\s*get\s*\([^;,]*,\s*(\w+)\s*\)[\s\S]*?(?:[<>]=?\s*\1\b|\b\1\s*[<>]=?)`, r`\b(\w+)\s*=\s*EEPROM\s*\.\s*read\s*\([\s\S]*?(?:[<>]=?\s*\1\b|\b\1\s*[<>]=?)`, r`[<>]=?\s*(\w+)\s*;[\s\S]*?EEPROM\s*\.\s*get\s*\([^;,]*,\s*\1\s*\)`], fail: "The version being compared against is never loaded from storage." },
       ],
     },
     coach: [
@@ -353,8 +353,8 @@ void boot() {
 `,
       success: "Patched. Every stage is checked against a key the attacker cannot replace.",
       rules: [
-        { id: "kernel", label: "The kernel is verified before it runs", kind: "gate", action: { call: "bootKernel" }, facts: [r`^verifyImage\(kernel,\w+\)==VERIFIED$`], fail: "The kernel can run without passing verification." },
-        { id: "app", label: "The application is verified before it runs", kind: "gate", action: { call: "startApp" }, facts: [r`^verifyImage\(app,\w+\)==VERIFIED$`], fail: "The application can run without passing verification." },
+        { id: "kernel", label: "The kernel is verified before it runs", kind: "gate", action: { call: "bootKernel" }, facts: [r`^verifyImage\(\w*[Kk]ernel\w*,\w+\)==VERIFIED$`], fail: "The kernel can run without passing verification." },
+        { id: "app", label: "The application is verified before it runs", kind: "gate", action: { call: "startApp" }, facts: [r`^verifyImage\(\w*[Aa]pp\w*,\w+\)==VERIFIED$`], fail: "The application can run without passing verification." },
         { id: "anchor", label: "The key cannot be rewritten", kind: "require", patterns: [r`^(?![\s\S]*\breadFlashKey\b)[\s\S]*\breadOtpKey\s*\(`], fail: "The verification key still comes from memory an attacker can replace." },
         { id: "no-fallback", label: "Nothing unsigned ever boots", kind: "forbid", patterns: [r`\bbootUnsigned\b`], fail: "A failed check still leads to running unverified code." },
         { id: "one-key", label: "Only the fused key is trusted", kind: "forbid", patterns: [r`\bKey\s+\w+\s*=(?!\s*readOtpKey\b)`, r`\b(\w+)\s*=\s*readOtpKey\s*\([\s\S]*?\b\1\s*=(?!=)`], fail: "A key from somewhere else can reach verification." },

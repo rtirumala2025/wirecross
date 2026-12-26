@@ -374,6 +374,7 @@ void handlePacket(const uint8_t* data, uint8_t len) {
         { id: "no-narrow", label: "The sum cannot wrap", kind: "forbid", patterns: [r`\b(?:uint8_t|byte|char)\s+\w+\s*=\s*(?:len|HEADER)\s*\+`, r`\b(?:uint8_t|byte|char)\s+(\w+)\s*;[\s\S]*?\b\1\s*=\s*(?:len|HEADER)\s*\+`], fail: "The total is still stored in a type that wraps around at 256." },
         { id: "bounded", label: "Oversized packets never reach the copy", kind: "gate", action: { call: "memcpy" }, facts: [r`^len<=?\(?sizeof\(buf\)-HEADER\)?$`, r`^total<=?sizeof\(buf\)$`, r`^len\+HEADER<=?sizeof\(buf\)$`, r`^HEADER\+len<=?sizeof\(buf\)$`, r`^len<=?(?:[1-5]?\d|60)$`], fail: "The copy can still run with more bytes than the buffer has room for." },
         { id: "works", label: "Valid packets are still processed", kind: "require", patterns: [r`process\s*\(\s*buf\s*\)`], fail: "Packets are no longer processed." },
+        { id: "wide", label: "The sum has room", kind: "forbid", patterns: [r`\b(?:u?int8_t|byte|char)\s+\w+\s*=[^;]*\blen\s*\+`, r`\(\s*(?:u?int8_t|byte)\s*\)\s*\(\s*len\s*\+`], fail: "An 8-bit total wraps around before it is compared." },
       ],
     },
     coach: [
