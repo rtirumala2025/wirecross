@@ -196,7 +196,7 @@ export function InspectorTab() {
               <div aria-hidden className={`${LOG_GRID} py-1 text-muted`}>
                 <span>TIME</span>
                 <span>DIR</span>
-                <span>ASCII / HEX</span>
+                <span>{logs.some((entry) => entry.hex !== "--") ? "ASCII / HEX" : "DATA"}</span>
               </div>
               {logs.map((entry) => (
                 <div key={entry.id} className={`${LOG_GRID} border-t border-line py-1 first-of-type:border-t-0 ${SEVERITY[entry.severity].text}`}>

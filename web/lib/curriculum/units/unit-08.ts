@@ -51,9 +51,10 @@ export const labs: LabSpec[] = [
     patch: {
       file: "device-policy",
       language: "conf",
-      starter: `# AWS IoT replaces \${iot:Connection.Thing.ThingName}
-# with the connected device's thing name.
-# Attached to every device certificate.
+      starter: `# Attached to every device certificate.
+# AWS IoT fills in the connected thing's name
+# wherever a policy says
+# \${iot:Connection.Thing.ThingName}
 connect = client/*
 publish = $aws/things/*/shadow/update
 subscribe = $aws/things/*/shadow/update/delta
@@ -203,10 +204,9 @@ def connect(device_id: str):
     patch: {
       file: "update.py",
       language: "python",
-      starter: r`# Provided by the lab: verify_signature(image,
-# signature) is True only for an image
-# the vendor signed. The manifest carries "version" and
-# "signature".
+      starter: r`# Provided: verify_signature(image, signature)
+# is True only for a vendor-signed image.
+# The manifest has version and signature.
 import requests
 
 INSTALLED = 12

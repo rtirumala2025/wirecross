@@ -248,10 +248,9 @@ default_action = allow
     patch: {
       file: "ecu.c",
       language: "c",
-      starter: r`// Provided by the lab: hwRandom32() returns a hardware
-// random number,
-// and cmac32(DEVICE_KEY, value) returns a keyed MAC of
-// value.
+      starter: r`// Provided by the lab: hwRandom32() returns a
+// hardware random number, and
+// cmac32(DEVICE_KEY, value) returns a keyed MAC.
 uint32_t seed = 0x12345678;
 
 void onRequestSeed() {

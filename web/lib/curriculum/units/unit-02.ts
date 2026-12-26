@@ -476,8 +476,8 @@ def ping(host):
       file: "/etc/snmp/snmpd.conf",
       language: "conf",
       starter: `# SNMPv3 in net-snmp uses createUser (name,
-# authentication and privacy secrets)
-# and rouser or rwuser (name and minimum security level).
+# authentication and privacy secrets) and
+# rouser or rwuser (name, minimum level).
 agentaddress udp:161
 
 # Shipped defaults
@@ -596,10 +596,10 @@ rwcommunity private
     patch: {
       file: "mosquitto.conf",
       language: "conf",
-      starter: `# mosquitto.conf options worth looking up:
-# password_file, acl_file, certfile, keyfile.
-# MQTT over TLS usually listens on port 8883.
-# Broker for door locks and sensors.
+      starter: `# Broker for door locks and sensors. Options
+# worth looking up: password_file, acl_file,
+# certfile, keyfile. MQTT over TLS usually
+# listens on port 8883.
 listener 1883 0.0.0.0
 allow_anonymous true
 # Nobody is asked who they are, and every client may

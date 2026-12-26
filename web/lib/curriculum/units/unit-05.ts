@@ -62,10 +62,11 @@ export const labs: LabSpec[] = [
     patch: {
       file: "gatt.conf",
       language: "conf",
-      starter: `# pairing: just_works, passkey, numeric_comparison
-# permissions: none, read, write, read_authenticated,
-# write_authenticated
-# Pairing and attribute permissions for the bike lock.
+      starter: `# Pairing and attribute permissions.
+# pairing: just_works, passkey,
+#   numeric_comparison
+# permissions: none, read, write,
+#   read_authenticated, write_authenticated
 pairing = just_works
 bonding = false
 char.unlock.permissions = write
@@ -224,10 +225,10 @@ ieee80211w=0
     patch: {
       file: "ble.conf",
       language: "conf",
-      starter: `# Other io_capability values: DisplayOnly, DisplayYesNo,
-# KeyboardOnly, KeyboardDisplay.
-# unlock permission can also be: open, authenticated.
-# Pairing settings. Just Works keeps setup friction low.
+      starter: `# Pairing settings. Just Works is frictionless.
+# Other io_capability values: DisplayOnly,
+# DisplayYesNo, KeyboardOnly, KeyboardDisplay.
+# unlock.permission: also open, authenticated.
 io_capability = NoInputNoOutput
 mitm_protection = false
 secure_connections = false

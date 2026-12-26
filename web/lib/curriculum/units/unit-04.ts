@@ -447,11 +447,10 @@ void handlePacket(const uint8_t* data, uint8_t len) {
     patch: {
       file: "ota_update.py",
       language: "python",
-      starter: `# Provided by the lab: verify_signature(image,
-# signature, PUBLIC_KEY) is True only for an image
-# the vendor signed. The manifest carries "version" and
-# "signature".
-# Pushes new firmware to the door lock.
+      starter: `# Pushes new firmware to the door lock.
+# Provided: verify_signature(image, signature,
+# PUBLIC_KEY) is True only for a vendor-signed
+# image. The manifest has version, signature.
 import requests
 
 CURRENT_VERSION = 7

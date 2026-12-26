@@ -673,7 +673,7 @@
         "patch": {
           "file": "keypad.ino",
           "language": "c",
-          "starter": "// Provided by the lab: hmacSHA256(key, challenge,\n// reply) writes a keyed digest into reply.\n// The lock hands out a fresh 4-byte challenge: ask for\n// it with Wire.requestFrom, then read it before\n// answering.\n#include <Wire.h>\n// UNLOCK_CODE, shared with the lock\n#include \"secrets.h\"\n\nconst byte LOCK_ADDRESS = 0x42;\n\nvoid setup() {\n  Wire.begin();\n}\n\nvoid sendUnlock() {\n  Wire.beginTransmission(LOCK_ADDRESS);\n  Wire.write(UNLOCK_CODE);\n  Wire.endTransmission();\n}\n\nvoid loop() {\n  if (correctCodeTyped()) {\n    sendUnlock();\n  }\n}\n",
+          "starter": "// Provided by the lab:\n// hmacSHA256(key, challenge, reply) writes a\n// keyed digest into reply. The lock offers a\n// 4-byte challenge: ask with Wire.requestFrom\n// and read it before answering.\n#include <Wire.h>\n// UNLOCK_CODE, shared with the lock\n#include \"secrets.h\"\n\nconst byte LOCK_ADDRESS = 0x42;\n\nvoid setup() {\n  Wire.begin();\n}\n\nvoid sendUnlock() {\n  Wire.beginTransmission(LOCK_ADDRESS);\n  Wire.write(UNLOCK_CODE);\n  Wire.endTransmission();\n}\n\nvoid loop() {\n  if (correctCodeTyped()) {\n    sendUnlock();\n  }\n}\n",
           "success": "Patched. The bus now carries a one-time response, not the code.",
           "rules": [
             {
@@ -1108,7 +1108,7 @@
         "patch": {
           "file": "uboot.env",
           "language": "conf",
-          "starter": "# bootdelay is how long U-Boot waits for a key. 0 can\n# still be interrupted; one negative value skips the\n# check.\n# Boot environment. The delay helps during development.\nbootdelay=3\nbootargs=console=ttyS0,115200 root=/dev/mmcblk0p2\nbootcmd=run load_kernel; bootm\nrecovery=setenv bootargs ${bootargs} init=/bin/sh; boot\n",
+          "starter": "# Boot environment. The delay helps during\n# development. bootdelay is how long U-Boot\n# waits for a key. 0 can still be interrupted;\n# one negative value skips the check.\nbootdelay=3\nbootargs=console=ttyS0,115200 root=/dev/mmcblk0p2\nbootcmd=run load_kernel; bootm\nrecovery=setenv bootargs ${bootargs} init=/bin/sh; boot\n",
           "success": "Patched. The countdown can't be interrupted and no shortcut to a shell remains.",
           "rules": [
             {
@@ -1360,7 +1360,7 @@
         "patch": {
           "file": "board_fuses.cfg",
           "language": "conf",
-          "starter": "# readout_protection: 0 = off, 1 = protected, 2 =\n# permanent.\n# Fuse map flashed at the factory. Still on development\n# settings.\njtag.enabled = true\nswd.enabled = true\nflash.readout_protection = 0\nsecure_boot = false\n",
+          "starter": "# Fuse map flashed at the factory. Still on\n# development settings. readout_protection:\n# 0 = off, 1 = protected, 2 = permanent.\njtag.enabled = true\nswd.enabled = true\nflash.readout_protection = 0\nsecure_boot = false\n",
           "success": "Patched. The pads are dead and the flash cannot be read back.",
           "rules": [
             {
@@ -2578,7 +2578,7 @@
         "patch": {
           "file": "/etc/snmp/snmpd.conf",
           "language": "conf",
-          "starter": "# SNMPv3 in net-snmp uses createUser (name,\n# authentication and privacy secrets)\n# and rouser or rwuser (name and minimum security level).\nagentaddress udp:161\n\n# Shipped defaults\nrocommunity public\nrwcommunity private\n",
+          "starter": "# SNMPv3 in net-snmp uses createUser (name,\n# authentication and privacy secrets) and\n# rouser or rwuser (name, minimum level).\nagentaddress udp:161\n\n# Shipped defaults\nrocommunity public\nrwcommunity private\n",
           "success": "Patched. Only an authenticated, encrypted SNMPv3 user gets answers.",
           "rules": [
             {
@@ -2841,7 +2841,7 @@
         "patch": {
           "file": "mosquitto.conf",
           "language": "conf",
-          "starter": "# mosquitto.conf options worth looking up:\n# password_file, acl_file, certfile, keyfile.\n# MQTT over TLS usually listens on port 8883.\n# Broker for door locks and sensors.\nlistener 1883 0.0.0.0\nallow_anonymous true\n# Nobody is asked who they are, and every client may\n# publish anywhere.\n",
+          "starter": "# Broker for door locks and sensors. Options\n# worth looking up: password_file, acl_file,\n# certfile, keyfile. MQTT over TLS usually\n# listens on port 8883.\nlistener 1883 0.0.0.0\nallow_anonymous true\n# Nobody is asked who they are, and every client may\n# publish anywhere.\n",
           "success": "Patched. Clients must prove who they are, stay in their lane and use TLS.",
           "rules": [
             {
@@ -5453,7 +5453,7 @@
         "patch": {
           "file": "ota_update.py",
           "language": "python",
-          "starter": "# Provided by the lab: verify_signature(image,\n# signature, PUBLIC_KEY) is True only for an image\n# the vendor signed. The manifest carries \"version\" and\n# \"signature\".\n# Pushes new firmware to the door lock.\nimport requests\n\nCURRENT_VERSION = 7\n\ndef apply_update():\n    manifest = requests.get(\"http://updates.vendor.test/manifest.json\").json()\n    image = requests.get(manifest[\"url\"]).content\n    flash(image)\n",
+          "starter": "# Pushes new firmware to the door lock.\n# Provided: verify_signature(image, signature,\n# PUBLIC_KEY) is True only for a vendor-signed\n# image. The manifest has version, signature.\nimport requests\n\nCURRENT_VERSION = 7\n\ndef apply_update():\n    manifest = requests.get(\"http://updates.vendor.test/manifest.json\").json()\n    image = requests.get(manifest[\"url\"]).content\n    flash(image)\n",
           "success": "Patched. Only a newer image signed by the vendor gets flashed.",
           "rules": [
             {
@@ -5699,7 +5699,7 @@
         "patch": {
           "file": "gatt.conf",
           "language": "conf",
-          "starter": "# pairing: just_works, passkey, numeric_comparison\n# permissions: none, read, write, read_authenticated,\n# write_authenticated\n# Pairing and attribute permissions for the bike lock.\npairing = just_works\nbonding = false\nchar.unlock.permissions = write\nchar.owner_secret.permissions = read\n",
+          "starter": "# Pairing and attribute permissions.\n# pairing: just_works, passkey,\n#   numeric_comparison\n# permissions: none, read, write,\n#   read_authenticated, write_authenticated\npairing = just_works\nbonding = false\nchar.unlock.permissions = write\nchar.owner_secret.permissions = read\n",
           "success": "Patched. Only a bonded, authenticated owner can read or unlock.",
           "rules": [
             {
@@ -6145,7 +6145,7 @@
         "patch": {
           "file": "ble.conf",
           "language": "conf",
-          "starter": "# Other io_capability values: DisplayOnly, DisplayYesNo,\n# KeyboardOnly, KeyboardDisplay.\n# unlock permission can also be: open, authenticated.\n# Pairing settings. Just Works keeps setup friction low.\nio_capability = NoInputNoOutput\nmitm_protection = false\nsecure_connections = false\nbonding = true\nunlock.permission = encrypted\n",
+          "starter": "# Pairing settings. Just Works is frictionless.\n# Other io_capability values: DisplayOnly,\n# DisplayYesNo, KeyboardOnly, KeyboardDisplay.\n# unlock.permission: also open, authenticated.\nio_capability = NoInputNoOutput\nmitm_protection = false\nsecure_connections = false\nbonding = true\nunlock.permission = encrypted\n",
           "success": "Patched. A relay cannot complete pairing without the person at the lock.",
           "rules": [
             {
@@ -7375,7 +7375,7 @@
         "patch": {
           "file": "ecu.c",
           "language": "c",
-          "starter": "// Provided by the lab: hwRandom32() returns a hardware\n// random number,\n// and cmac32(DEVICE_KEY, value) returns a keyed MAC of\n// value.\nuint32_t seed = 0x12345678;\n\nvoid onRequestSeed() {\n  sendSeed(seed);\n}\n\nvoid onSendKey(uint32_t key) {\n  if (key == (seed ^ 0x5A5A5A5A)) {\n    unlockEcu();\n  } else {\n    sendNegative(0x35);\n  }\n}\n",
+          "starter": "// Provided by the lab: hwRandom32() returns a\n// hardware random number, and\n// cmac32(DEVICE_KEY, value) returns a keyed MAC.\nuint32_t seed = 0x12345678;\n\nvoid onRequestSeed() {\n  sendSeed(seed);\n}\n\nvoid onSendKey(uint32_t key) {\n  if (key == (seed ^ 0x5A5A5A5A)) {\n    unlockEcu();\n  } else {\n    sendNegative(0x35);\n  }\n}\n",
           "success": "Patched. Each seed is new and only a holder of the device key can answer it.",
           "rules": [
             {
@@ -9204,7 +9204,7 @@
         "patch": {
           "file": "device-policy",
           "language": "conf",
-          "starter": "# AWS IoT replaces ${iot:Connection.Thing.ThingName}\n# with the connected device's thing name.\n# Attached to every device certificate.\nconnect = client/*\npublish = $aws/things/*/shadow/update\nsubscribe = $aws/things/*/shadow/update/delta\n",
+          "starter": "# Attached to every device certificate.\n# AWS IoT fills in the connected thing's name\n# wherever a policy says\n# ${iot:Connection.Thing.ThingName}\nconnect = client/*\npublish = $aws/things/*/shadow/update\nsubscribe = $aws/things/*/shadow/update/delta\n",
           "success": "Patched. A certificate now speaks only for its own device.",
           "rules": [
             {
@@ -9652,7 +9652,7 @@
         "patch": {
           "file": "update.py",
           "language": "python",
-          "starter": "# Provided by the lab: verify_signature(image,\n# signature) is True only for an image\n# the vendor signed. The manifest carries \"version\" and\n# \"signature\".\nimport requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", verify=False).json()\n    image = requests.get(manifest[\"url\"], verify=False).content\n    flash(image)\n",
+          "starter": "# Provided: verify_signature(image, signature)\n# is True only for a vendor-signed image.\n# The manifest has version and signature.\nimport requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", verify=False).json()\n    image = requests.get(manifest[\"url\"], verify=False).content\n    flash(image)\n",
           "success": "Patched. Only a newer, vendor-signed image from the real server is flashed.",
           "rules": [
             {

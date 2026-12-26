@@ -9,13 +9,13 @@
     "// Telemetry on USB, plus a \"hidden\" service console.\n#include <SoftwareSerial.h>\nSoftwareSerial maint(10, 11);          // service header\n// injected at build time\nconst char* SERVICE_KEY = SECRET_KEY;\n\nvoid setup() {\n  Serial.begin(115200);\n  maint.begin(9600);\n  maint.print(\"service key: \");\n  maint.println(\"****\");\n}\n\nvoid loop() {\n  Serial.print(\"temp=\");\n  Serial.println(analogRead(A0));\n  delay(1000);\n}\n"
   ],
   "i2c-bus-sniffing": [
-    "// Provided by the lab: hmacSHA256(key, challenge,\n// reply) writes a keyed digest into reply.\n// The lock hands out a fresh 4-byte challenge: ask for\n// it with Wire.requestFrom, then read it before\n// answering.\n#include <Wire.h>\n// UNLOCK_CODE, shared with the lock\n#include \"secrets.h\"\n\nconst byte LOCK_ADDRESS = 0x42;\n\nvoid setup() {\n  Wire.begin();\n}\n\nvoid sendUnlock() {\n  byte challenge[8];\n  Wire.requestFrom(LOCK_ADDRESS, (byte)8);\n  Wire.readBytes(challenge, 8);\n  byte response[32];\n  hmacSha256(response, UNLOCK_CODE, challenge);\n  Wire.beginTransmission(LOCK_ADDRESS);\n  Wire.write(response, 32);\n  Wire.endTransmission();\n}\n\nvoid loop() {\n  if (correctCodeTyped()) {\n    sendUnlock();\n  }\n}\n"
+    "// Provided by the lab:\n// hmacSHA256(key, challenge, reply) writes a\n// keyed digest into reply. The lock offers a\n// 4-byte challenge: ask with Wire.requestFrom\n// and read it before answering.\n#include <Wire.h>\n// UNLOCK_CODE, shared with the lock\n#include \"secrets.h\"\n\nconst byte LOCK_ADDRESS = 0x42;\n\nvoid setup() {\n  Wire.begin();\n}\n\nvoid sendUnlock() {\n  byte challenge[8];\n  Wire.requestFrom(LOCK_ADDRESS, (byte)8);\n  Wire.readBytes(challenge, 8);\n  byte response[32];\n  hmacSha256(response, UNLOCK_CODE, challenge);\n  Wire.beginTransmission(LOCK_ADDRESS);\n  Wire.write(response, 32);\n  Wire.endTransmission();\n}\n\nvoid loop() {\n  if (correctCodeTyped()) {\n    sendUnlock();\n  }\n}\n"
   ],
   "spi-bus-eavesdrop": [
     "#include <SPI.h>\n#include \"secrets.h\"   // RADIO_KEY\n\nconst byte CMD_LOAD_KEY = 0x01;\nconst byte CMD_SEND = 0x02;\n\nvoid setup() {\n  SPI.begin();\n}\n\nvoid loop() {\n  byte reading = readTemperature();\n  SPI.transfer(CMD_SEND);\n  SPI.transfer(reading);\n  delay(60000);\n}\n"
   ],
   "uboot-console": [
-    "# bootdelay is how long U-Boot waits for a key. 0 can\n# still be interrupted; one negative value skips the\n# check.\n# Boot environment. The delay helps during development.\nbootdelay=-2\nbootargs=console=ttyS0,115200 root=/dev/mmcblk0p2\nbootcmd=run load_kernel; bootm\n"
+    "# Boot environment. The delay helps during\n# development. bootdelay is how long U-Boot\n# waits for a key. 0 can still be interrupted;\n# one negative value skips the check.\nbootdelay=-2\nbootargs=console=ttyS0,115200 root=/dev/mmcblk0p2\nbootcmd=run load_kernel; bootm\n"
   ],
   "exposed-jtag-pads": [
     "jtag.enabled = false\nswd.enabled = false\nflash.readout_protection = 2\nsecure_boot = true\n"
@@ -33,7 +33,7 @@
     "import ipaddress\nimport subprocess\n\n\ndef ping(host):\n    \"\"\"Called with the text from the diagnostics form.\"\"\"\n    address = ipaddress.ip_address(host)\n    subprocess.run([\"ping\", \"-c\", \"1\", str(address)], check=False)\n"
   ],
   "snmp-default-community": [
-    "# SNMPv3 in net-snmp uses createUser (name,\n# authentication and privacy secrets)\n# and rouser or rwuser (name and minimum security level).\nagentaddress udp:161\n\n# Shipped defaults\ncreateUser monitor SHA-256 \"use-a-long-random-phrase\" AES \"another-long-random-phrase\"\nrouser monitor priv\n"
+    "# SNMPv3 in net-snmp uses createUser (name,\n# authentication and privacy secrets) and\n# rouser or rwuser (name, minimum level).\nagentaddress udp:161\n\n# Shipped defaults\ncreateUser monitor SHA-256 \"use-a-long-random-phrase\" AES \"another-long-random-phrase\"\nrouser monitor priv\n"
   ],
   "unauth-mqtt-broker": [
     "listener 8883\ncafile /etc/mosquitto/ca.crt\ncertfile /etc/mosquitto/server.crt\nkeyfile /etc/mosquitto/server.key\nallow_anonymous false\npassword_file /etc/mosquitto/passwd\nacl_file /etc/mosquitto/acl\n"
@@ -68,7 +68,7 @@
     "#define HEADER 4\nuint8_t buf[64];\n\nvoid handlePacket(const uint8_t* data, uint8_t len) {\n  uint16_t total = len + HEADER;\n  if (total <= sizeof(buf)) {\n    memcpy(buf + HEADER, data, len);\n    process(buf);\n  }\n}\n"
   ],
   "unsigned-ota-update": [
-    "# Provided by the lab: verify_signature(image,\n# signature, PUBLIC_KEY) is True only for an image\n# the vendor signed. The manifest carries \"version\" and\n# \"signature\".\n# Pushes new firmware to the door lock.\nimport requests\n\nCURRENT_VERSION = 7\n\ndef apply_update():\n    manifest = requests.get(\"https://updates.vendor.test/manifest.json\").json()\n    image = requests.get(manifest[\"url\"]).content\n    if manifest[\"version\"] <= CURRENT_VERSION:\n        return\n    if not verify_signature(image, manifest[\"signature\"], PUBLIC_KEY):\n        raise ValueError(\"bad signature\")\n    flash(image)\n"
+    "# Pushes new firmware to the door lock.\n# Provided: verify_signature(image, signature,\n# PUBLIC_KEY) is True only for a vendor-signed\n# image. The manifest has version, signature.\nimport requests\n\nCURRENT_VERSION = 7\n\ndef apply_update():\n    manifest = requests.get(\"https://updates.vendor.test/manifest.json\").json()\n    image = requests.get(manifest[\"url\"]).content\n    if manifest[\"version\"] <= CURRENT_VERSION:\n        return\n    if not verify_signature(image, manifest[\"signature\"], PUBLIC_KEY):\n        raise ValueError(\"bad signature\")\n    flash(image)\n"
   ],
   "ble-open-gatt": [
     "pairing = passkey\nbonding = true\nchar.unlock.permissions = write_authenticated\nchar.owner_secret.permissions = none\n"
@@ -77,7 +77,7 @@
     "interface=wlan0\nssid=SmartHub-Setup\nwpa=2\nwpa_key_mgmt=WPA-PSK\nwpa_passphrase=maple-orbit-quartz-91\nwps_state=0\nieee80211w=2\n"
   ],
   "ble-just-works": [
-    "# Other io_capability values: DisplayOnly, DisplayYesNo,\n# KeyboardOnly, KeyboardDisplay.\n# unlock permission can also be: open, authenticated.\n# Pairing settings. Just Works keeps setup friction low.\nio_capability = KeyboardDisplay\nmitm_protection = true\nsecure_connections = true\nbonding = true\nunlock.permission = authenticated\n"
+    "# Pairing settings. Just Works is frictionless.\n# Other io_capability values: DisplayOnly,\n# DisplayYesNo, KeyboardOnly, KeyboardDisplay.\n# unlock.permission: also open, authenticated.\nio_capability = KeyboardDisplay\nmitm_protection = true\nsecure_connections = true\nbonding = true\nunlock.permission = authenticated\n"
   ],
   "wifi-deauth": [
     "ssid=workshop-cameras\nwpa=2\nwpa_key_mgmt=SAE\nrsn_pairwise=CCMP\nwpa_passphrase=${WIFI_PASSPHRASE}\nieee80211w=2\n"
@@ -92,7 +92,7 @@
     "listen = 10.20.0.2:502\nallow_clients = 10.20.0.10, 10.20.0.11\nwrite_clients = 10.20.0.10\ndefault_action = deny\n"
   ],
   "uds-seed-key": [
-    "// Provided by the lab: hwRandom32() returns a hardware\n// random number,\n// and cmac32(DEVICE_KEY, value) returns a keyed MAC of\n// value.\nuint32_t seed;\nint failedAttempts = 0;\n\nvoid onRequestSeed() {\n  seed = hwRandom32();\n  sendSeed(seed);\n}\n\nvoid onSendKey(uint32_t key) {\n  if (failedAttempts >= 3) return;\n  if (key == cmac32(DEVICE_KEY, seed)) {\n    unlockEcu();\n  } else {\n    failedAttempts++;\n    sendNegative(0x35);\n  }\n}\n"
+    "// Provided by the lab: hwRandom32() returns a\n// hardware random number, and\n// cmac32(DEVICE_KEY, value) returns a keyed MAC.\nuint32_t seed;\nint failedAttempts = 0;\n\nvoid onRequestSeed() {\n  seed = hwRandom32();\n  sendSeed(seed);\n}\n\nvoid onSendKey(uint32_t key) {\n  if (failedAttempts >= 3) return;\n  if (key == cmac32(DEVICE_KEY, seed)) {\n    unlockEcu();\n  } else {\n    failedAttempts++;\n    sendNegative(0x35);\n  }\n}\n"
   ],
   "fail-safe-heater": [
     "#include <avr/wdt.h>\n\nconst int HEATER_PIN = 8;\nconst unsigned long TIMEOUT_MS = 3000;\n\nvoid setup() {\n  pinMode(HEATER_PIN, OUTPUT);\n  canBegin(250000);\n  wdt_enable(WDTO_1S);\n}\n\nunsigned long lastCommand = 0;\n\nvoid loop() {\n  wdt_reset();\n  Command command;\n  if (canRead(command)) {\n    lastCommand = millis();\n    digitalWrite(HEATER_PIN, command.heaterOn ? HIGH : LOW);\n  }\n  if (millis() - lastCommand > TIMEOUT_MS) {\n    digitalWrite(HEATER_PIN, LOW);\n  }\n}\n"
@@ -123,7 +123,7 @@
     "import ssl\nimport paho.mqtt.client as mqtt\n\ndef connect(device_id: str):\n    context = ssl.create_default_context(cafile=\"/etc/agent/broker-ca.pem\")\n    context.load_cert_chain(\"/var/lib/agent/device.pem\", \"/var/lib/agent/device.key\")\n    client = mqtt.Client(client_id=device_id)\n    client.tls_set_context(context)\n    client.connect(\"mqtt.farm.example\", 8883)\n    return client\n"
   ],
   "ota-mitm-downgrade": [
-    "# Provided by the lab: verify_signature(image,\n# signature) is True only for an image\n# the vendor signed. The manifest carries \"version\" and\n# \"signature\".\nimport requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", timeout=10).json()\n    if manifest[\"version\"] <= INSTALLED:\n        return\n    image = requests.get(manifest[\"url\"], timeout=60).content\n    if not verify_signature(image, manifest[\"signature\"], PUBLIC_KEY):\n        raise ValueError(\"bad signature\")\n    flash(image)\n"
+    "# Provided: verify_signature(image, signature)\n# is True only for a vendor-signed image.\n# The manifest has version and signature.\nimport requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", timeout=10).json()\n    if manifest[\"version\"] <= INSTALLED:\n        return\n    image = requests.get(manifest[\"url\"], timeout=60).content\n    if not verify_signature(image, manifest[\"signature\"], PUBLIC_KEY):\n        raise ValueError(\"bad signature\")\n    flash(image)\n"
   ],
   "edge-api-idor": [
     "@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id)\n    if device is None:\n        return \"not found\", 404\n\n    if device.owner_id != user.id:\n        return \"forbidden\", 403\n\n    device.unlock()\n    return \"ok\"\n",

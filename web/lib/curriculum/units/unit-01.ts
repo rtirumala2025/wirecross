@@ -347,11 +347,11 @@ void loop() {
     patch: {
       file: "keypad.ino",
       language: "c",
-      starter: r`// Provided by the lab: hmacSHA256(key, challenge,
-// reply) writes a keyed digest into reply.
-// The lock hands out a fresh 4-byte challenge: ask for
-// it with Wire.requestFrom, then read it before
-// answering.
+      starter: r`// Provided by the lab:
+// hmacSHA256(key, challenge, reply) writes a
+// keyed digest into reply. The lock offers a
+// 4-byte challenge: ask with Wire.requestFrom
+// and read it before answering.
 #include <Wire.h>
 // UNLOCK_CODE, shared with the lock
 #include "secrets.h"
@@ -525,10 +525,10 @@ void loop() {
     patch: {
       file: "uboot.env",
       language: "conf",
-      starter: `# bootdelay is how long U-Boot waits for a key. 0 can
-# still be interrupted; one negative value skips the
-# check.
-# Boot environment. The delay helps during development.
+      starter: `# Boot environment. The delay helps during
+# development. bootdelay is how long U-Boot
+# waits for a key. 0 can still be interrupted;
+# one negative value skips the check.
 bootdelay=3
 bootargs=console=ttyS0,115200 root=/dev/mmcblk0p2
 bootcmd=run load_kernel; bootm
@@ -654,10 +654,9 @@ recovery=setenv bootargs \${bootargs} init=/bin/sh; boot
     patch: {
       file: "board_fuses.cfg",
       language: "conf",
-      starter: `# readout_protection: 0 = off, 1 = protected, 2 =
-# permanent.
-# Fuse map flashed at the factory. Still on development
-# settings.
+      starter: `# Fuse map flashed at the factory. Still on
+# development settings. readout_protection:
+# 0 = off, 1 = protected, 2 = permanent.
 jtag.enabled = true
 swd.enabled = true
 flash.readout_protection = 0
