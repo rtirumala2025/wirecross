@@ -143,7 +143,9 @@ char.owner_secret.permissions = read
     patch: {
       file: "hostapd.conf",
       language: "conf",
-      starter: `interface=wlan0
+      starter: `# wps_state: 0 turns WPS off.
+# ieee80211w: 0 off, 1 optional, 2 required.
+interface=wlan0
 ssid=SmartHub-Setup
 wpa=2
 wpa_key_mgmt=WPA-PSK
@@ -165,6 +167,7 @@ ieee80211w=0
         },
         { id: "wps", label: "WPS is disabled", kind: "forbid", scope: "text", flags: "m", patterns: [r`^[ \t]*wps_state=[12]`], fail: "WPS offers a second, weaker way in." },
         { id: "pmf", label: "Management frames are protected", kind: "directive", key: "ieee80211w", allowed: ["2"], fail: "Anyone can forge a disconnect." },
+        { id: "no-weak", label: "No weak ciphers or open access", kind: "forbid", scope: "text", flags: "m", patterns: [r`^[ \t]*(?:rsn|wpa)_pairwise=[^\n]*TKIP`, r`^[ \t]*wpa_key_mgmt=[^\n]*\bNONE\b`, r`^[ \t]*(?:wpa_passphrase|sae_password)=(.)\1{7,}[ \t]*$`], fail: "TKIP, open key management or a one-character passphrase can all be broken." },
       ],
     },
     coach: [
@@ -297,7 +300,7 @@ unlock.permission = encrypted
         ],
       },
     ],
-    challenge: { label: "Recovered passphrase", format: "flag", answer: "FLAG{management_frames_unsigned}", success: "Correct. One unsigned frame started the whole chain." },
+    challenge: { label: "Recovered flag", format: "flag", answer: "FLAG{management_frames_unsigned}", success: "Correct. One unsigned frame started the whole chain." },
     patch: {
       file: "/etc/hostapd/hostapd.conf",
       language: "conf",
@@ -311,10 +314,10 @@ ieee80211w=0
       success: "Patched. Forged disconnects are discarded and captures can't be brute-forced offline.",
       rules: [
         { id: "pmf", label: "Management frames are protected", kind: "directive", key: "ieee80211w", allowed: ["2"], fail: "Stations still obey unsigned disconnect frames. Optional protection is not enough." },
-        { id: "sae", label: "Only WPA3 authentication is offered", kind: "directive", key: "wpa_key_mgmt", allowed: ["sae", "sae ft-sae", "ft-sae sae"], fail: "A pre-shared key handshake can still be captured and guessed offline." },
+        { id: "sae", label: "Only WPA3 authentication is offered", kind: "directive", key: "wpa_key_mgmt", allowed: ["sae", "sae ft-sae", "ft-sae sae"], fail: "A pre-shared key handshake can be guessed offline. WPA3-Personal is wpa_key_mgmt=SAE." },
         { id: "rsn", label: "Traffic stays encrypted with AES", kind: "directive", key: "rsn_pairwise", allowed: ["ccmp", "gcmp", "ccmp gcmp", "gcmp-256", "ccmp-256"], fail: "A weak or missing cipher is configured." },
         { id: "secret", label: "The network still has a password", kind: "require", scope: "text", flags: "m", patterns: [r`^[ \t]*(?:sae_password|wpa_passphrase)=\S+`], fail: "No password is configured." },
-        { id: "encrypted", label: "The network stays encrypted", kind: "directive", key: "wpa", allowed: ["2"], fail: "Without wpa=2 the network is open." },
+        { id: "encrypted", label: "The network stays encrypted", kind: "directive", key: "wpa", allowed: ["2"], fail: "Keep wpa=2. wpa=3 turns the old WPA1 back on; WPA3 is chosen with wpa_key_mgmt." },
       ],
     },
     coach: [
@@ -340,7 +343,7 @@ ieee80211w=0
     brief: {
       context: "A workshop machine network is open, with no encryption. Its only protection is a list of allowed MAC addresses.",
       attack: "Watch the air for an allowed address, clone it and walk in.",
-      defense: "Replace the address check with cryptographic authentication and isolate clients.",
+      defense: "Require WPA3 (SAE) or 802.1X with protected management frames, and isolate clients.",
       start: { nodeId: "ap", label: "Inspect the access point" },
     },
     nodes: [
@@ -398,7 +401,7 @@ ieee80211w=0
       success: "Patched. Joining now takes a secret, not a copied address.",
       rules: [
         { id: "encrypted", label: "The network is encrypted", kind: "directive", key: "wpa", allowed: ["2"], fail: "Everything is still sent in the open." },
-        { id: "auth-method", label: "Clients authenticate cryptographically", kind: "directive", key: "wpa_key_mgmt", allowed: ["sae", "wpa-eap", "wpa-eap-sha256"], fail: "Joining does not require a strong handshake." },
+        { id: "auth-method", label: "Clients authenticate cryptographically", kind: "directive", key: "wpa_key_mgmt", allowed: ["sae", "wpa-eap", "wpa-eap-sha256"], fail: "A WPA2-PSK handshake can be captured and guessed offline. Use SAE (WPA3) or WPA-EAP." },
         {
           id: "credential",
           label: "A real credential or auth server is configured",

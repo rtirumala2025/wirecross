@@ -1957,6 +1957,17 @@
                 "^(?=(?:[\\s\\S]*\\n)?[ \\t]*firewall\\.allow[ \\t]*=)(?![\\s\\S]*firewall\\.allow[ \\t]*=(?![ \\t]*\\d+(?:[ \\t]*,[ \\t]*\\d+)*[ \\t]*(?:\\n|$)))(?![\\s\\S]*firewall\\.allow[ \\t]*=[^\\n]*\\b23\\b)"
               ],
               "fail": "The firewall rule is missing, not a list of single ports, or still passes the Telnet port."
+            },
+            {
+              "id": "keeps-ssh",
+              "label": "Remote management still works",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*firewall\\.allow[ \\t]*=[^\\n]*\\b22\\b"
+              ],
+              "fail": "Port 22 is blocked, so nobody can manage the camera."
             }
           ]
         },
@@ -3977,7 +3988,7 @@
               "id": "fresh",
               "label": "Each message gets a new nonce",
               "kind": "any",
-              "fail": "Nothing inside the function produces a nonce that differs between calls.",
+              "fail": "No accepted nonce source. Use os.urandom(12) or secrets.token_bytes(12), or a counter that is loaded at start, increased and saved.",
               "rules": [
                 {
                   "id": "random",
@@ -3994,7 +4005,7 @@
                   "label": "Counter nonce",
                   "kind": "require",
                   "patterns": [
-                    "^(?=[\\s\\S]*?counter\\w*\\s*=\\s*\\w*(?:load|read|restore)\\w*\\s*\\()(?=[\\s\\S]*?(?:save|store|write|persist)\\w*\\s*\\([^)\\n]*counter)[\\s\\S]*?def\\s+encrypt_report[\\s\\S]*?counter\\w*\\s*\\+=\\s*1[\\s\\S]*?\\.to_bytes\\s*\\(\\s*12\\b"
+                    "^(?=[\\s\\S]*?counter\\w*\\s*=\\s*\\w*(?:load|read|restore)\\w*\\s*\\()(?=[\\s\\S]*?(?:save|store|write|persist)\\w*\\s*\\([^)\\n]*counter)[\\s\\S]*?def\\s+encrypt_report[\\s\\S]*?(?:counter\\w*\\s*\\+=\\s*1|\\b(\\w*counter\\w*)\\s*=\\s*\\1\\s*\\+\\s*1)[\\s\\S]*?\\.to_bytes\\s*\\(\\s*12\\b"
                   ],
                   "fail": "A counter must be loaded at start and saved, or it repeats after a reboot."
                 }
@@ -4004,12 +4015,14 @@
               "id": "sent",
               "label": "The receiver learns the nonce",
               "kind": "require",
+              "flags": "i",
               "patterns": [
                 "return\\s+[^\\n]*\\b(?:\\w*nonce\\w*|iv)\\b[^\\n]*\\+",
                 "\\b(\\w+)\\s*\\+?=\\s*(?:\\w*nonce\\w*|iv)\\s*\\+[\\s\\S]*?\\breturn\\s+\\1\\b",
                 "return\\s+b?§\\d+§\\s*\\.\\s*join\\s*\\(\\s*[\\[(]\\s*(?:\\w*nonce\\w*|iv)\\b",
                 "return\\s*\\(\\s*(?:\\w*nonce\\w*|iv)\\s*\\+",
-                "\\b(\\w+)\\s*=\\s*(?:\\w*nonce\\w*|iv)[ \\t]*\\n[\\s\\S]*?\\b\\1\\s*\\+=[\\s\\S]*?\\breturn\\s+\\1\\b"
+                "\\b(\\w+)\\s*=\\s*(?:\\w*nonce\\w*|iv)[ \\t]*\\n[\\s\\S]*?\\b\\1\\s*\\+=[\\s\\S]*?\\breturn\\s+\\1\\b",
+                "return\\s*\\(?\\s*(?:\\w*nonce\\w*|iv)\\s*,"
               ],
               "fail": "The gateway cannot decrypt without the nonce that was used."
             },
@@ -4267,11 +4280,28 @@
             {
               "id": "forward",
               "label": "Older counters are refused",
-              "kind": "gate",
-              "action": {
-                "call": "openDoor"
-              },
-              "fresh": "counter",
+              "kind": "any",
+              "rules": [
+                {
+                  "id": "gated",
+                  "label": "Older counters are refused",
+                  "kind": "gate",
+                  "action": {
+                    "call": "openDoor"
+                  },
+                  "fresh": "counter",
+                  "fail": "A code from the past is still accepted."
+                },
+                {
+                  "id": "unsigned",
+                  "label": "Unsigned distance ahead",
+                  "kind": "require",
+                  "patterns": [
+                    "\\buint32_t\\s+(\\w+)\\s*=\\s*counter\\s*-\\s*lastCounter\\s*;[\\s\\S]*?\\bif\\s*\\(\\s*\\1\\s*==\\s*0\\s*\\|\\|\\s*\\1\\s*>\\s*(?:WINDOW|\\d{1,3})\\s*\\)\\s*(?:\\{\\s*)?return\\b"
+                  ],
+                  "fail": "A code from the past is still accepted."
+                }
+              ],
               "fail": "A code from the past is still accepted."
             },
             {
@@ -4357,12 +4387,31 @@
                 "EEPROM\\s*\\.\\s*get\\s*\\(\\s*(\\w+)\\s*,\\s*lastCounter\\b[\\s\\S]*?EEPROM\\s*\\.\\s*get\\s*\\(\\s*(?!\\1\\b)\\w+\\s*,\\s*lastCounter\\b"
               ],
               "fail": "The counter is loaded from a second address, replacing the saved one."
+            },
+            {
+              "id": "proven-first",
+              "label": "Nothing is remembered before the sender is proven",
+              "kind": "forbid",
+              "patterns": [
+                "\\blastCounter\\s*=\\s*counter\\s*;[^}]*?(?:\\btag\\s*[!=]=|[!=]=\\s*hmacTag\\s*\\()"
+              ],
+              "fail": "The counter is stored before the code is verified, so one forged press locks out the real remote."
+            },
+            {
+              "id": "no-rewind",
+              "label": "The counter never goes back",
+              "kind": "forbid",
+              "patterns": [
+                "(?<!0x[Ff]{8}\\s*\\)\\s*\\{?\\s*)(?:[;{}]|\\belse\\b|\\))\\s*lastCounter\\s*=\\s*\\d+\\s*;",
+                "\\bsetup\\s*\\(\\s*\\)\\s*\\{(?:(?!EEPROM\\s*\\.\\s*get)[^}])*?EEPROM\\s*\\.\\s*put"
+              ],
+              "fail": "Setting the counter back after a reboot or a press makes old codes valid again."
             }
           ]
         },
         "coach": [
           "Tickets numbered in order are useful only if the usher refuses numbers already passed, and is suspicious of one from next year. What must the usher remember, and for how long?",
-          "Note the counters in the log: which one was recorded, which one the door last saw. Then read what the receiver's single condition actually rejects, and look at the size of the window constant.",
+          "Note the counters in the log: which one was recorded, which one the door last saw. Then read what the receiver's single condition actually rejects, and look at the size of the window constant. The sketch defines WINDOW and never uses it.",
           "Verify the keyed tag first, require the counter to be strictly newer yet only a little ahead, then store it somewhere that survives power loss before acting. A time limit or challenge-response closes the remaining jam-and-hold gap."
         ],
         "debrief": {
@@ -4568,7 +4617,8 @@
                 "EEPROM\\s*\\.\\s*(?:get|read)\\s*\\(",
                 "\\bprefs\\s*\\.\\s*get\\w*\\s*\\(",
                 "\\bsecureElement\\s*\\.\\s*\\w+\\s*\\(",
-                "\\b(?:load|read)\\w*key\\w*\\s*\\("
+                "\\b(?:load|read)\\w*key\\w*\\s*\\(",
+                "\\beeprom_read_\\w+\\s*\\("
               ],
               "fail": "Nothing reads a provisioned key at run time."
             },
@@ -4955,7 +5005,7 @@
         "actions": [
           {
             "id": "probe",
-            "label": "Send %x %x %s",
+            "label": "Send %x %x %x %s",
             "traffic": [
               "serial"
             ],
@@ -5222,7 +5272,9 @@
                 "^total<=?sizeof\\(buf\\)$",
                 "^len\\+HEADER<=?sizeof\\(buf\\)$",
                 "^HEADER\\+len<=?sizeof\\(buf\\)$",
-                "^len<=?(?:[1-5]?\\d|60)$"
+                "^len<=?(?:[1-5]?\\d|60)$",
+                "^len<6[01]$",
+                "^\\(uint16_t\\)len\\+HEADER<=?sizeof\\(buf\\)$"
               ],
               "fail": "The copy can still run with more bytes than the buffer has room for."
             },
@@ -5244,6 +5296,15 @@
                 "\\(\\s*(?:u?int8_t|byte)\\s*\\)\\s*\\(\\s*len\\s*\\+"
               ],
               "fail": "An 8-bit total wraps around before it is compared."
+            },
+            {
+              "id": "whole",
+              "label": "The header is counted",
+              "kind": "forbid",
+              "patterns": [
+                "\\btotal\\s*=\\s*len\\s*;"
+              ],
+              "fail": "The total leaves out the header, so the copy can still run past the end."
             }
           ]
         },
@@ -5925,7 +5986,7 @@
         "patch": {
           "file": "hostapd.conf",
           "language": "conf",
-          "starter": "interface=wlan0\nssid=SmartHub-Setup\nwpa=2\nwpa_key_mgmt=WPA-PSK\nwpa_passphrase=12345678\nwps_state=2\nieee80211w=0\n",
+          "starter": "# wps_state: 0 turns WPS off.\n# ieee80211w: 0 off, 1 optional, 2 required.\ninterface=wlan0\nssid=SmartHub-Setup\nwpa=2\nwpa_key_mgmt=WPA-PSK\nwpa_passphrase=12345678\nwps_state=2\nieee80211w=0\n",
           "success": "Patched. The network has its own strong key and resists kicks.",
           "rules": [
             {
@@ -5969,6 +6030,19 @@
                 "2"
               ],
               "fail": "Anyone can forge a disconnect."
+            },
+            {
+              "id": "no-weak",
+              "label": "No weak ciphers or open access",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*(?:rsn|wpa)_pairwise=[^\\n]*TKIP",
+                "^[ \\t]*wpa_key_mgmt=[^\\n]*\\bNONE\\b",
+                "^[ \\t]*(?:wpa_passphrase|sae_password)=(.)\\1{7,}[ \\t]*$"
+              ],
+              "fail": "TKIP, open key management or a one-character passphrase can all be broken."
             }
           ]
         },
@@ -6384,7 +6458,7 @@
           }
         ],
         "challenge": {
-          "label": "Recovered passphrase",
+          "label": "Recovered flag",
           "format": "flag",
           "answer": "FLAG{management_frames_unsigned}",
           "success": "Correct. One unsigned frame started the whole chain."
@@ -6415,7 +6489,7 @@
                 "sae ft-sae",
                 "ft-sae sae"
               ],
-              "fail": "A pre-shared key handshake can still be captured and guessed offline."
+              "fail": "A pre-shared key handshake can be guessed offline. WPA3-Personal is wpa_key_mgmt=SAE."
             },
             {
               "id": "rsn",
@@ -6450,7 +6524,7 @@
               "allowed": [
                 "2"
               ],
-              "fail": "Without wpa=2 the network is open."
+              "fail": "Keep wpa=2. wpa=3 turns the old WPA1 back on; WPA3 is chosen with wpa_key_mgmt."
             }
           ]
         },
@@ -6491,7 +6565,7 @@
         "brief": {
           "context": "A workshop machine network is open, with no encryption. Its only protection is a list of allowed MAC addresses.",
           "attack": "Watch the air for an allowed address, clone it and walk in.",
-          "defense": "Replace the address check with cryptographic authentication and isolate clients.",
+          "defense": "Require WPA3 (SAE) or 802.1X with protected management frames, and isolate clients.",
           "start": {
             "nodeId": "ap",
             "label": "Inspect the access point"
@@ -6684,7 +6758,7 @@
                 "wpa-eap",
                 "wpa-eap-sha256"
               ],
-              "fail": "Joining does not require a strong handshake."
+              "fail": "A WPA2-PSK handshake can be captured and guessed offline. Use SAE (WPA3) or WPA-EAP."
             },
             {
               "id": "credential",
@@ -6927,7 +7001,7 @@
         "patch": {
           "file": "body_ecu.ino",
           "language": "c",
-          "starter": "// Unlocks the doors on CAN ID 0x244.\n// Provided by the lab: cmac(cmd, counter) returns the\n// keyed MAC for a frame.\nuint32_t lastCounter = 0;\n\nvoid unlockDoors() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {\n  if (id == 0x244 && cmd == 0x01) {\n    unlockDoors();\n  }\n}\n",
+          "starter": "// cmd, counter and mac travel in one CAN FD frame.\n// Unlocks the doors on CAN ID 0x244.\n// Provided by the lab: cmac(cmd, counter) returns the\n// keyed MAC for a frame.\nuint32_t lastCounter = 0;\n\nvoid unlockDoors() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {\n  if (id == 0x244 && cmd == 0x01) {\n    unlockDoors();\n  }\n}\n",
           "success": "Patched. Forged and repeated frames are dropped.",
           "rules": [
             {
@@ -6973,6 +7047,24 @@
                 "unlockDoors\\s*\\(\\s*\\)\\s*;"
               ],
               "fail": "Nothing unlocks the doors any more."
+            },
+            {
+              "id": "proven-first",
+              "label": "Nothing is remembered before the sender is proven",
+              "kind": "forbid",
+              "patterns": [
+                "\\blastCounter\\s*=\\s*counter\\s*;[^}]*?(?:\\bmac\\s*[!=]=|[!=]=\\s*cmac\\s*\\()"
+              ],
+              "fail": "The counter is stored before the frame is verified, so one forged frame locks out the real sender."
+            },
+            {
+              "id": "no-rewind",
+              "label": "The counter never goes back",
+              "kind": "forbid",
+              "patterns": [
+                "(?<!0x[Ff]{8}\\s*\\)\\s*\\{?\\s*)(?:[;{}]|\\belse\\b|\\))\\s*lastCounter\\s*=\\s*\\d+\\s*;"
+              ],
+              "fail": "Setting the counter back to a fixed value makes old frames valid again."
             }
           ]
         },
@@ -7186,7 +7278,7 @@
               "patterns": [
                 "^(?![\\s\\S]*listen[ \\t]*=[ \\t]*(?:0\\.0\\.0\\.0|\\*|::))(?=(?:[\\s\\S]*\\n)?[ \\t]*listen[ \\t]*=[ \\t]*\\d{1,3}(?:\\.\\d{1,3}){3}:\\d+)"
               ],
-              "fail": "The gateway still listens on every interface."
+              "fail": "Give listen as one address and port, such as address:502."
             },
             {
               "id": "clients",
@@ -7612,7 +7704,8 @@
                 "loop"
               ],
               "patterns": [
-                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS"
+                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS",
+                "(?:(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*(?:TIMEOUT_MS|\\d{3,5}\\b)|\\b(\\w+)\\s*=\\s*(?:millis\\s*\\(\\s*\\)|now)\\s*-\\s*\\w+\\s*;[\\s\\S]*?\\bif\\s*\\(\\s*\\1\\s*>=?\\s*(?:TIMEOUT_MS|\\d{3,5}\\b))"
               ],
               "fail": "Nothing measures how long it has been since the last command."
             },
@@ -7640,7 +7733,9 @@
               "patterns": [
                 "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS\\s*\\)\\s*\\{?[^}]*digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\s*\\)",
                 "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS\\s*\\)\\s*(?:\\{\\s*)?(\\w+)\\s*=\\s*false\\b[\\s\\S]*?digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*\\1\\b",
-                "\\b(\\w+)\\s*=\\s*\\(?\\s*(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS[\\s\\S]*?\\bif\\s*\\(\\s*\\1\\s*\\)\\s*(?:\\{\\s*)?digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\b"
+                "\\b(\\w+)\\s*=\\s*\\(?\\s*(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS[\\s\\S]*?\\bif\\s*\\(\\s*\\1\\s*\\)\\s*(?:\\{\\s*)?digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\b",
+                "(?:(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*(?:TIMEOUT_MS|\\d{3,5}\\b)|\\b(\\w+)\\s*=\\s*(?:millis\\s*\\(\\s*\\)|now)\\s*-\\s*\\w+\\s*;[\\s\\S]*?\\bif\\s*\\(\\s*\\1\\s*>=?\\s*(?:TIMEOUT_MS|\\d{3,5}\\b))\\s*\\)\\s*\\{?[^}]*digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW",
+                "\\bvoid\\s+(\\w+)\\s*\\(\\s*\\)\\s*\\{[^{}]*digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW[^{}]*\\}[\\s\\S]*?(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*(?:TIMEOUT_MS|\\d{3,5})\\s*\\)\\s*(?:\\{\\s*)?\\1\\s*\\("
               ],
               "fail": "The timeout does not switch the heater off."
             },
@@ -7677,6 +7772,24 @@
                 "\\bwdt_disable\\s*\\("
               ],
               "fail": "wdt_disable() switches the watchdog off again."
+            },
+            {
+              "id": "always",
+              "label": "Silence is checked even with no messages",
+              "kind": "forbid",
+              "patterns": [
+                "canRead\\s*\\(\\s*command\\s*\\)\\s*\\)\\s*\\{(?:[^{}]|\\{[^{}]*\\})*(?:TIMEOUT_MS|millis\\s*\\(\\s*\\)\\s*-)"
+              ],
+              "fail": "The silence check only runs when a message arrives. Move it outside if (canRead(command))."
+            },
+            {
+              "id": "window",
+              "label": "The limit is a few seconds",
+              "kind": "forbid",
+              "patterns": [
+                "\\bTIMEOUT_MS\\s*=?\\s*\\d{6,}"
+              ],
+              "fail": "A limit that long never triggers in practice."
             }
           ]
         },
@@ -7928,13 +8041,31 @@
             {
               "id": "lockout",
               "label": "Repeated failures are locked out",
-              "kind": "gate",
-              "action": {
-                "write": "RELAY_PIN"
-              },
-              "facts": [
-                "^(?=\\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\\w+<=?(?:\\d+|(?=\\w*?(?:max|limit))\\w+)$",
-                "^(?:millis\\(\\)|now)>=?\\w*(?:lock|until|backoff|next)\\w*$"
+              "kind": "any",
+              "rules": [
+                {
+                  "id": "gated",
+                  "label": "Repeated failures are locked out",
+                  "kind": "gate",
+                  "action": {
+                    "write": "RELAY_PIN"
+                  },
+                  "facts": [
+                    "^(?=\\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\\w+<=?(?:\\d{1,2}|(?=\\w*?(?:max|limit))\\w+)$",
+                    "^(?:millis\\(\\)|now)>=?\\w*(?:lock|until|backoff|next)\\w*$"
+                  ],
+                  "fail": "An attacker can guess forever: the relay still answers after many failures."
+                },
+                {
+                  "id": "timed",
+                  "label": "Refuses for a while after repeated failures",
+                  "kind": "require",
+                  "flags": "i",
+                  "patterns": [
+                    "\\bif\\s*\\(\\s*\\w*(?:fail|attempt|tries|wrong|bad)\\w*\\s*>=?\\s*(?:\\d{1,2}|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*&&\\s*\\(?\\s*millis\\s*\\(\\s*\\)\\s*-\\s*\\w+\\s*\\)?\\s*<\\s*\\w+\\s*\\)\\s*(?:\\{[^{}]*)?\\breturn\\b[\\s\\S]*?digitalWrite\\s*\\(\\s*RELAY_PIN"
+                  ],
+                  "fail": "Nothing refuses guesses for a while."
+                }
               ],
               "fail": "An attacker can guess forever: the relay still answers after many failures."
             },
@@ -7978,6 +8109,16 @@
                 "digitalWrite\\s*\\(\\s*RELAY_PIN"
               ],
               "fail": "The relay is never driven."
+            },
+            {
+              "id": "persists",
+              "label": "The count survives between calls",
+              "kind": "forbid",
+              "flags": "i",
+              "patterns": [
+                "\\bhandle\\s*\\([^)]*\\)\\s*\\{\\s*\\w*(?:fail|attempt|tries|wrong|bad)\\w*\\s*=\\s*0\\s*;"
+              ],
+              "fail": "The count is cleared on every call, so it never reaches the limit."
             }
           ]
         },
@@ -8393,6 +8534,15 @@
                 "[<>]=?\\s*(\\w+)\\s*;[\\s\\S]*?EEPROM\\s*\\.\\s*get\\s*\\([^;,]*,\\s*\\1\\s*\\)"
               ],
               "fail": "The version being compared against is never loaded from storage."
+            },
+            {
+              "id": "proven-first",
+              "label": "Nothing is stored before the signature passes",
+              "kind": "forbid",
+              "patterns": [
+                "EEPROM\\s*\\.\\s*(?:put|write|update)\\s*\\([^;]*;[^}]*?verifySignature\\s*\\("
+              ],
+              "fail": "The version is stored before the signature is checked, so a forged image can block all updates."
             }
           ]
         },
@@ -8799,7 +8949,7 @@
             },
             {
               "id": "obeyed",
-              "label": "The stored tamper flag is checked",
+              "label": "A stored verdict stops service",
               "kind": "require",
               "patterns": [
                 "\\bif\\s*\\(\\s*!?\\s*EEPROM\\s*\\.\\s*read\\s*\\(",
@@ -8816,6 +8966,15 @@
                 "pinMode\\s*\\(\\s*TAMPER_PIN\\s*,\\s*INPUT_PULLUP\\s*\\)"
               ],
               "fail": "Without INPUT_PULLUP a cut wire leaves the pin floating."
+            },
+            {
+              "id": "kept",
+              "label": "Nothing clears the verdict",
+              "kind": "forbid",
+              "patterns": [
+                "EEPROM\\s*\\.\\s*(?:write|update|put)\\s*\\([^;]*,\\s*(?:0|0x00|0xFF|false)\\s*\\)"
+              ],
+              "fail": "This clears the tamper verdict, so the intrusion is forgotten."
             }
           ]
         },
@@ -9450,7 +9609,7 @@
         "patch": {
           "file": "agent.py",
           "language": "python",
-          "starter": "import ssl\nimport paho.mqtt.client as mqtt\n\nFLEET_KEY = \"\"\"-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49\n-----END PRIVATE KEY-----\"\"\"\n\n\ndef connect(device_id: str):\n    context = ssl.create_default_context(cafile=\"/etc/agent/broker-ca.pem\")\n    load_key_from_string(context, FLEET_KEY)\n    client = mqtt.Client(client_id=\"sensor\")\n    client.tls_set_context(context)\n    client.connect(\"mqtt.farm.example\", 8883)\n    return client\n",
+          "starter": "# context.load_cert_chain(certfile, keyfile)\n# reads this unit's own files.\nimport ssl\nimport paho.mqtt.client as mqtt\n\nFLEET_KEY = \"\"\"-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49\n-----END PRIVATE KEY-----\"\"\"\n\n\ndef connect(device_id: str):\n    context = ssl.create_default_context(cafile=\"/etc/agent/broker-ca.pem\")\n    load_key_from_string(context, FLEET_KEY)\n    client = mqtt.Client(client_id=\"sensor\")\n    client.tls_set_context(context)\n    client.connect(\"mqtt.farm.example\", 8883)\n    return client\n",
           "success": "Patched. Each sensor now has its own identity and nothing to share.",
           "rules": [
             {
@@ -9876,7 +10035,7 @@
         "patch": {
           "file": "api.py",
           "language": "python",
-          "starter": "@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id)\n    if device is None:\n        return \"not found\", 404\n\n    device.unlock()\n    return \"ok\"\n",
+          "starter": "# device.owner_id holds the id of the door's\n# owner; user.id is the caller.\n@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id)\n    if device is None:\n        return \"not found\", 404\n\n    device.unlock()\n    return \"ok\"\n",
           "success": "Patched. A valid token now opens only its owner's doors.",
           "rules": [
             {
@@ -9884,10 +10043,10 @@
               "label": "Only the owner can unlock",
               "kind": "require",
               "patterns": [
-                "^(?![\\s\\S]*\\bdevice\\.unlock\\(\\)[\\s\\S]*\\.owner)[\\s\\S]*if(?![^\\n]*\\band\\b)[^\\n]*(?:device\\.owner\\w*\\s*!=\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*!=\\s*device\\.owner\\w*)[^\\n]*:(?:\\n[ \\t]*(?:print|log[\\w.]*|(?:app\\.)?logger\\.\\w+)\\([^\\n]*\\)[ \\t]*(?=\\n))*\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\(",
-                "if(?![^\\n]*\\bor\\b)[^\\n]*(?:device\\.owner\\w*\\s*==\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*==\\s*device\\.owner\\w*)[^\\n]*:\\s*\\n[ \\t]+device\\.unlock\\s*\\(",
+                "^(?![\\s\\S]*\\bdevice\\.unlock\\(\\)[\\s\\S]*\\.owner)[\\s\\S]*if(?![^\\n]*\\band\\b)[^\\n]*(?:device\\.(?:owner\\w*(?:\\.id)?|user_id)\\s*!=\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*!=\\s*device\\.(?:owner\\w*(?:\\.id)?|user_id))[^\\n]*:(?:\\n[ \\t]*(?:print|log[\\w.]*|(?:app\\.)?logger\\.\\w+)\\([^\\n]*\\)[ \\t]*(?=\\n))*\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\(",
+                "if(?![^\\n]*\\bor\\b)[^\\n]*(?:device\\.(?:owner\\w*(?:\\.id)?|user_id)\\s*==\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*==\\s*device\\.(?:owner\\w*(?:\\.id)?|user_id))[^\\n]*:\\s*\\n[ \\t]+device\\.unlock\\s*\\(",
                 "db\\.\\w*device\\w*\\s*\\([^)]*\\buser(?:\\.id)?\\b",
-                "if\\s+not\\s*\\(\\s*(?:device\\.owner\\w*\\s*==\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*==\\s*device\\.owner\\w*)\\s*\\)\\s*:\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\("
+                "if\\s+not\\s*\\(\\s*(?:device\\.(?:owner\\w*(?:\\.id)?|user_id)\\s*==\\s*user(?:\\.id)?\\b|user(?:\\.id)?\\s*==\\s*device\\.(?:owner\\w*(?:\\.id)?|user_id))\\s*\\)\\s*:\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\("
               ],
               "fail": "A signed-in user can still unlock a device that belongs to someone else."
             },
@@ -10108,7 +10267,7 @@
         "patch": {
           "file": "gateway.conf",
           "language": "conf",
-          "starter": "# Everything on the site network is trusted.\nlistener 1883\nallow_anonymous true\nrequire_certificate false\nuse_identity_as_username false\npattern readwrite site/#\ncommands.require_signature = false\n",
+          "starter": "# TLS needs cafile, certfile and keyfile.\n# crlfile lists revoked certificates.\n# In a pattern line, %u is the client's username.\n# Everything on the site network is trusted.\nlistener 1883\nallow_anonymous true\nrequire_certificate false\nuse_identity_as_username false\npattern readwrite site/#\ncommands.require_signature = false\n",
           "success": "Patched. Identity is proven, scoped, revocable and checked on every command.",
           "rules": [
             {
@@ -10181,7 +10340,7 @@
               "scope": "text",
               "flags": "m",
               "patterns": [
-                "^[ \\t]*pattern[ \\t]+(?:(?:read|write|readwrite)[ \\t]+)?site/%u/"
+                "^[ \\t]*pattern[ \\t]+(?:(?:read|write|readwrite)[ \\t]+)?(?:[\\w-]+/)*%u/"
               ],
               "fail": "Topics are not tied to the device's identity."
             },

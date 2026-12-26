@@ -268,6 +268,7 @@ firewall.allow = 23,80,554
           patterns: [r`^(?=(?:[\s\S]*\n)?[ \t]*firewall\.allow[ \t]*=)(?![\s\S]*firewall\.allow[ \t]*=(?![ \t]*\d+(?:[ \t]*,[ \t]*\d+)*[ \t]*(?:\n|$)))(?![\s\S]*firewall\.allow[ \t]*=[^\n]*\b23\b)`],
           fail: "The firewall rule is missing, not a list of single ports, or still passes the Telnet port.",
         },
+        { id: "keeps-ssh", label: "Remote management still works", kind: "require", scope: "text", flags: "m", patterns: [r`^[ \t]*firewall\.allow[ \t]*=[^\n]*\b22\b`], fail: "Port 22 is blocked, so nobody can manage the camera." },
       ],
     },
     coach: [

@@ -133,6 +133,7 @@ void onImage(const Image& img) {
         { id: "signed", label: "The signature is still enforced", kind: "gate", action: { call: "flashImage" }, facts: [r`^verifySignature\(.*\)(?::true|==true|!=false)$`], fail: "An unsigned image could be flashed." },
         { id: "remembered", label: "The new version is recorded", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\([^;]*\bversion\b`, r`\b(\w+)\s*=\s*\w*[Vv]ersion\w*(?:\.\w+)?\s*;[\s\S]*?EEPROM\s*\.\s*(?:put|write|update)\s*\([^;]*\b\1\b`], fail: "The device forgets what it has installed." },
         { id: "loaded", label: "The installed version is read back", kind: "require", patterns: [r`EEPROM\s*\.\s*get\s*\([^;,]*,\s*(\w+)\s*\)[\s\S]*?(?:[<>]=?\s*\1\b|\b\1\s*[<>]=?)`, r`\b(\w+)\s*=\s*EEPROM\s*\.\s*read\s*\([\s\S]*?(?:[<>]=?\s*\1\b|\b\1\s*[<>]=?)`, r`[<>]=?\s*(\w+)\s*;[\s\S]*?EEPROM\s*\.\s*get\s*\([^;,]*,\s*\1\s*\)`], fail: "The version being compared against is never loaded from storage." },
+        { id: "proven-first", label: "Nothing is stored before the signature passes", kind: "forbid", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\([^;]*;[^}]*?verifySignature\s*\(`], fail: "The version is stored before the signature is checked, so a forged image can block all updates." },
       ],
     },
     coach: [
@@ -281,8 +282,9 @@ void loop() {
         { id: "latched", label: "The verdict is stored", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\(`], fail: "Power-cycling the kiosk forgets that it was opened." },
         { id: "recalled", label: "The stored verdict is checked", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:get|read)\s*\(`], fail: "Nothing reads the stored verdict back." },
         { id: "wipes", label: "Keys are destroyed", kind: "require", patterns: [r`wipeKeys\s*\(\s*\)\s*;`], fail: "The keys survive an intrusion." },
-        { id: "obeyed", label: "The stored tamper flag is checked", kind: "require", patterns: [r`\bif\s*\(\s*!?\s*EEPROM\s*\.\s*read\s*\(`, r`\b(\w+)\s*=\s*EEPROM\s*\.\s*read\s*\([\s\S]*?\b(?:if|while)\s*\([^;{}]*\b\1\b`, r`EEPROM\s*\.\s*get\s*\([^;,]*,\s*(\w+)\s*\)[\s\S]*?\b(?:if|while)\s*\([^;{}]*\b\1\b`], fail: "The flag is read, but nothing acts on it." },
+        { id: "obeyed", label: "A stored verdict stops service", kind: "require", patterns: [r`\bif\s*\(\s*!?\s*EEPROM\s*\.\s*read\s*\(`, r`\b(\w+)\s*=\s*EEPROM\s*\.\s*read\s*\([\s\S]*?\b(?:if|while)\s*\([^;{}]*\b\1\b`, r`EEPROM\s*\.\s*get\s*\([^;,]*,\s*(\w+)\s*\)[\s\S]*?\b(?:if|while)\s*\([^;{}]*\b\1\b`], fail: "The flag is read, but nothing acts on it." },
         { id: "pulled", label: "A cut wire reads as open", kind: "require", patterns: [r`pinMode\s*\(\s*TAMPER_PIN\s*,\s*INPUT_PULLUP\s*\)`], fail: "Without INPUT_PULLUP a cut wire leaves the pin floating." },
+        { id: "kept", label: "Nothing clears the verdict", kind: "forbid", patterns: [r`EEPROM\s*\.\s*(?:write|update|put)\s*\([^;]*,\s*(?:0|0x00|0xFF|false)\s*\)`], fail: "This clears the tamper verdict, so the intrusion is forgotten." },
       ],
     },
     coach: [

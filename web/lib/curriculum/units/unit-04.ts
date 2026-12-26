@@ -97,7 +97,7 @@ void loop() {
           label: "The key is loaded from per-device storage",
           kind: "require",
           flags: "i",
-          patterns: [r`EEPROM\s*\.\s*(?:get|read)\s*\(`, r`\bprefs\s*\.\s*get\w*\s*\(`, r`\bsecureElement\s*\.\s*\w+\s*\(`, r`\b(?:load|read)\w*key\w*\s*\(`],
+          patterns: [r`EEPROM\s*\.\s*(?:get|read)\s*\(`, r`\bprefs\s*\.\s*get\w*\s*\(`, r`\bsecureElement\s*\.\s*\w+\s*\(`, r`\b(?:load|read)\w*key\w*\s*\(`, r`\beeprom_read_\w+\s*\(`],
           fail: "Nothing reads a provisioned key at run time.",
         },
         { id: "no-leak", label: "The key is never printed", kind: "no-leak", secrets: ["API_KEY", "apiKey", "deviceKey", "key"], ports: ["Serial"], fail: "Secret still reachable on serial output." },
@@ -268,7 +268,7 @@ void loop() {
     actions: [
       {
         id: "probe",
-        label: "Send %x %x %s",
+        label: "Send %x %x %x %s",
         traffic: ["serial"],
         lines: [
           ["TX", "%x %x %x %s"],
@@ -372,9 +372,10 @@ void handlePacket(const uint8_t* data, uint8_t len) {
       success: "Patched. No length, however large, gets past the check.",
       rules: [
         { id: "no-narrow", label: "The sum cannot wrap", kind: "forbid", patterns: [r`\b(?:uint8_t|byte|char)\s+\w+\s*=\s*(?:len|HEADER)\s*\+`, r`\b(?:uint8_t|byte|char)\s+(\w+)\s*;[\s\S]*?\b\1\s*=\s*(?:len|HEADER)\s*\+`], fail: "The total is still stored in a type that wraps around at 256." },
-        { id: "bounded", label: "Oversized packets never reach the copy", kind: "gate", action: { call: "memcpy" }, facts: [r`^len<=?\(?sizeof\(buf\)-HEADER\)?$`, r`^total<=?sizeof\(buf\)$`, r`^len\+HEADER<=?sizeof\(buf\)$`, r`^HEADER\+len<=?sizeof\(buf\)$`, r`^len<=?(?:[1-5]?\d|60)$`], fail: "The copy can still run with more bytes than the buffer has room for." },
+        { id: "bounded", label: "Oversized packets never reach the copy", kind: "gate", action: { call: "memcpy" }, facts: [r`^len<=?\(?sizeof\(buf\)-HEADER\)?$`, r`^total<=?sizeof\(buf\)$`, r`^len\+HEADER<=?sizeof\(buf\)$`, r`^HEADER\+len<=?sizeof\(buf\)$`, r`^len<=?(?:[1-5]?\d|60)$`, r`^len<6[01]$`, r`^\(uint16_t\)len\+HEADER<=?sizeof\(buf\)$`], fail: "The copy can still run with more bytes than the buffer has room for." },
         { id: "works", label: "Valid packets are still processed", kind: "require", patterns: [r`process\s*\(\s*buf\s*\)`], fail: "Packets are no longer processed." },
         { id: "wide", label: "The sum has room", kind: "forbid", patterns: [r`\b(?:u?int8_t|byte|char)\s+\w+\s*=[^;]*\blen\s*\+`, r`\(\s*(?:u?int8_t|byte)\s*\)\s*\(\s*len\s*\+`], fail: "An 8-bit total wraps around before it is compared." },
+        { id: "whole", label: "The header is counted", kind: "forbid", patterns: [r`\btotal\s*=\s*len\s*;`], fail: "The total leaves out the header, so the copy can still run past the end." },
       ],
     },
     coach: [

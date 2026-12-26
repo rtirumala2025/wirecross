@@ -74,7 +74,7 @@
     "pairing = passkey\nbonding = true\nchar.unlock.permissions = write_authenticated\nchar.owner_secret.permissions = none\n"
   ],
   "wifi-default-ap": [
-    "interface=wlan0\nssid=SmartHub-Setup\nwpa=2\nwpa_key_mgmt=WPA-PSK\nwpa_passphrase=maple-orbit-quartz-91\nwps_state=0\nieee80211w=2\n"
+    "# wps_state: 0 turns WPS off.\n# ieee80211w: 0 off, 1 optional, 2 required.\ninterface=wlan0\nssid=SmartHub-Setup\nwpa=2\nwpa_key_mgmt=WPA-PSK\nwpa_passphrase=maple-orbit-quartz-91\nwps_state=0\nieee80211w=2\n"
   ],
   "ble-just-works": [
     "# Pairing settings. Just Works is frictionless.\n# Other io_capability values: DisplayOnly,\n# DisplayYesNo, KeyboardOnly, KeyboardDisplay.\n# unlock.permission: also open, authenticated.\nio_capability = KeyboardDisplay\nmitm_protection = true\nsecure_connections = true\nbonding = true\nunlock.permission = authenticated\n"
@@ -86,7 +86,7 @@
     "interface=wlan0\nssid=Workshop-Machines\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=maple-orbit-quartz-91\nmacaddr_acl=1\naccept_mac_file=/etc/hostapd/allowed.macs\nap_isolate=1\nieee80211w=2\n"
   ],
   "can-bus-spoofing": [
-    "// Unlocks the doors on CAN ID 0x244.\n// Provided by the lab: cmac(cmd, counter) returns the\n// keyed MAC for a frame.\nuint32_t lastCounter = 0;\n\nvoid unlockDoors() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {\n  if (mac != cmac(cmd, counter)) return;\n  if (counter <= lastCounter) return;\n  lastCounter = counter;\n  if (id == 0x244 && cmd == 0x01) {\n    unlockDoors();\n  }\n}\n"
+    "// cmd, counter and mac travel in one CAN FD frame.\n// Unlocks the doors on CAN ID 0x244.\n// Provided by the lab: cmac(cmd, counter) returns the\n// keyed MAC for a frame.\nuint32_t lastCounter = 0;\n\nvoid unlockDoors() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {\n  if (mac != cmac(cmd, counter)) return;\n  if (counter <= lastCounter) return;\n  lastCounter = counter;\n  if (id == 0x244 && cmd == 0x01) {\n    unlockDoors();\n  }\n}\n"
   ],
   "modbus-coil-injection": [
     "listen = 10.20.0.2:502\nallow_clients = 10.20.0.10, 10.20.0.11\nwrite_clients = 10.20.0.10\ndefault_action = deny\n"
@@ -120,14 +120,14 @@
     "connect = client/${iot:Connection.Thing.ThingName}\npublish = $aws/things/${iot:Connection.Thing.ThingName}/shadow/update\nsubscribe = $aws/things/${iot:Connection.Thing.ThingName}/shadow/update/delta\n"
   ],
   "hardcoded-mqtt-certs": [
-    "import ssl\nimport paho.mqtt.client as mqtt\n\ndef connect(device_id: str):\n    context = ssl.create_default_context(cafile=\"/etc/agent/broker-ca.pem\")\n    context.load_cert_chain(\"/var/lib/agent/device.pem\", \"/var/lib/agent/device.key\")\n    client = mqtt.Client(client_id=device_id)\n    client.tls_set_context(context)\n    client.connect(\"mqtt.farm.example\", 8883)\n    return client\n"
+    "# context.load_cert_chain(certfile, keyfile)\n# reads this unit's own files.\nimport ssl\nimport paho.mqtt.client as mqtt\n\ndef connect(device_id: str):\n    context = ssl.create_default_context(cafile=\"/etc/agent/broker-ca.pem\")\n    context.load_cert_chain(\"/var/lib/agent/device.pem\", \"/var/lib/agent/device.key\")\n    client = mqtt.Client(client_id=device_id)\n    client.tls_set_context(context)\n    client.connect(\"mqtt.farm.example\", 8883)\n    return client\n"
   ],
   "ota-mitm-downgrade": [
     "# Provided: verify_signature(image, signature)\n# is True only for a vendor-signed image.\n# The manifest has version and signature.\nimport requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", timeout=10).json()\n    if manifest[\"version\"] <= INSTALLED:\n        return\n    image = requests.get(manifest[\"url\"], timeout=60).content\n    if not verify_signature(image, manifest[\"signature\"], PUBLIC_KEY):\n        raise ValueError(\"bad signature\")\n    flash(image)\n"
   ],
   "edge-api-idor": [
-    "@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id)\n    if device is None:\n        return \"not found\", 404\n\n    if device.owner_id != user.id:\n        return \"forbidden\", 403\n\n    device.unlock()\n    return \"ok\"\n",
-    "@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id, owner=user.id)\n    if device is None:\n        return \"not found\", 404\n\n    device.unlock()\n    return \"ok\"\n"
+    "# device.owner_id holds the id of the door's\n# owner; user.id is the caller.\n@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id)\n    if device is None:\n        return \"not found\", 404\n\n    if device.owner_id != user.id:\n        return \"forbidden\", 403\n\n    device.unlock()\n    return \"ok\"\n",
+    "# device.owner_id holds the id of the door's\n# owner; user.id is the caller.\n@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id, owner=user.id)\n    if device is None:\n        return \"not found\", 404\n\n    device.unlock()\n    return \"ok\"\n"
   ],
   "zero-trust-fleet": [
     "listener 8883\ncafile /etc/gateway/ca.pem\ncertfile /etc/gateway/server.pem\nkeyfile /etc/gateway/server.key\ncrlfile /etc/gateway/revoked.pem\nallow_anonymous false\nrequire_certificate true\nuse_identity_as_username true\npattern readwrite site/%u/#\ncommands.require_signature = true\n"

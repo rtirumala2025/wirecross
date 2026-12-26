@@ -409,7 +409,7 @@ function failure(source: Source, rule: VerifierRule): string {
     case "gate": {
       const state = isGated(source, rule);
       if (!state) return "";
-      return state === "bare" ? rule.fail : `${rule.fail} There is a condition here, but not one this check can follow.`;
+      return state === "bare" ? rule.fail : `${rule.fail} The condition there does not guarantee it, or is written in a way this static check cannot read.`;
     }
     case "any":
       return rule.rules.some((child) => failure(source, child) === "") ? "" : rule.fail;

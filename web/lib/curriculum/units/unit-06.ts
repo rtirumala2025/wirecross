@@ -65,7 +65,8 @@ export const labs: LabSpec[] = [
     patch: {
       file: "body_ecu.ino",
       language: "c",
-      starter: r`// Unlocks the doors on CAN ID 0x244.
+      starter: r`// cmd, counter and mac travel in one CAN FD frame.
+// Unlocks the doors on CAN ID 0x244.
 // Provided by the lab: cmac(cmd, counter) returns the
 // keyed MAC for a frame.
 uint32_t lastCounter = 0;
@@ -108,6 +109,8 @@ void onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {
           fail: "Another line can unlock the doors without the checks.",
         },
         { id: "unlocks", label: "Genuine requests still unlock", kind: "require", patterns: [r`unlockDoors\s*\(\s*\)\s*;`], fail: "Nothing unlocks the doors any more." },
+        { id: "proven-first", label: "Nothing is remembered before the sender is proven", kind: "forbid", patterns: [r`\blastCounter\s*=\s*counter\s*;[^}]*?(?:\bmac\s*[!=]=|[!=]=\s*cmac\s*\()`], fail: "The counter is stored before the frame is verified, so one forged frame locks out the real sender." },
+        { id: "no-rewind", label: "The counter never goes back", kind: "forbid", patterns: [r`(?<!0x[Ff]{8}\s*\)\s*\{?\s*)(?:[;{}]|\belse\b|\))\s*lastCounter\s*=\s*\d+\s*;`], fail: "Setting the counter back to a fixed value makes old frames valid again." },
       ],
     },
     coach: [
@@ -186,7 +189,7 @@ default_action = allow
 `,
       success: "Patched. Only the control room can reach or write to the PLC.",
       rules: [
-        { id: "bind", label: "The service listens on the control network only", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*listen[ \t]*=[ \t]*(?:0\.0\.0\.0|\*|::))(?=(?:[\s\S]*\n)?[ \t]*listen[ \t]*=[ \t]*\d{1,3}(?:\.\d{1,3}){3}:\d+)`], fail: "The gateway still listens on every interface." },
+        { id: "bind", label: "The service listens on the control network only", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*listen[ \t]*=[ \t]*(?:0\.0\.0\.0|\*|::))(?=(?:[\s\S]*\n)?[ \t]*listen[ \t]*=[ \t]*\d{1,3}(?:\.\d{1,3}){3}:\d+)`], fail: "Give listen as one address and port, such as address:502." },
         { id: "clients", label: "Only known hosts may connect", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*allow_clients[ \t]*=[^\n]*(?:any|\*|(?<![\d.])0\.0\.0\.0(?![\d.])|10\.20\.0\.77(?!\d)|/(?:\d|1\d|2[0-7])(?!\d)))(?=(?:[\s\S]*\n)?[ \t]*allow_clients[ \t]*=[ \t]*\d)`], fail: "The attacker's address, or a whole network containing it, can still connect." },
         { id: "writers", label: "Only named hosts may write", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*write_clients[ \t]*=(?![ \t]*(?:none|10\.20\.0\.10(?:/32)?)[ \t]*(?:\n|$)))(?=(?:[\s\S]*\n)?[ \t]*write_clients[ \t]*=)`], fail: "Writes are open to more than the one operator station." },
         { id: "default-deny", label: "Everything else is denied", kind: "directive", key: "default_action", allowed: ["deny", "drop", "reject"], fail: "Unlisted traffic is still allowed." },
@@ -347,12 +350,14 @@ void loop() {
 `,
       success: "Patched. Silence now means off, and a hung loop reboots.",
       rules: [
-        { id: "timeout", label: "Silence is noticed", kind: "require", roots: ["setup", "loop"], patterns: [r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS`], fail: "Nothing measures how long it has been since the last command." },
+        { id: "timeout", label: "Silence is noticed", kind: "require", roots: ["setup", "loop"], patterns: [r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS`, r`(?:(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*(?:TIMEOUT_MS|\d{3,5}\b)|\b(\w+)\s*=\s*(?:millis\s*\(\s*\)|now)\s*-\s*\w+\s*;[\s\S]*?\bif\s*\(\s*\1\s*>=?\s*(?:TIMEOUT_MS|\d{3,5}\b))`], fail: "Nothing measures how long it has been since the last command." },
         { id: "stamp", label: "Each command restarts the clock", kind: "require", roots: ["setup", "loop"], patterns: [r`canRead\s*\(\s*command\s*\)\s*\)\s*\{[^}]*\b\w+\s*=\s*(?:millis\s*\(\s*\)|now\b)`], fail: "The time of the last command is never recorded." },
-        { id: "off", label: "A stale command turns the heater off", kind: "require", roots: ["setup", "loop"], patterns: [r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS\s*\)\s*\{?[^}]*digitalWrite\s*\(\s*HEATER_PIN\s*,\s*LOW\s*\)`, r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS\s*\)\s*(?:\{\s*)?(\w+)\s*=\s*false\b[\s\S]*?digitalWrite\s*\(\s*HEATER_PIN\s*,\s*\1\b`, r`\b(\w+)\s*=\s*\(?\s*(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS[\s\S]*?\bif\s*\(\s*\1\s*\)\s*(?:\{\s*)?digitalWrite\s*\(\s*HEATER_PIN\s*,\s*LOW\b`], fail: "The timeout does not switch the heater off." },
+        { id: "off", label: "A stale command turns the heater off", kind: "require", roots: ["setup", "loop"], patterns: [r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS\s*\)\s*\{?[^}]*digitalWrite\s*\(\s*HEATER_PIN\s*,\s*LOW\s*\)`, r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS\s*\)\s*(?:\{\s*)?(\w+)\s*=\s*false\b[\s\S]*?digitalWrite\s*\(\s*HEATER_PIN\s*,\s*\1\b`, r`\b(\w+)\s*=\s*\(?\s*(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS[\s\S]*?\bif\s*\(\s*\1\s*\)\s*(?:\{\s*)?digitalWrite\s*\(\s*HEATER_PIN\s*,\s*LOW\b`, r`(?:(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*(?:TIMEOUT_MS|\d{3,5}\b)|\b(\w+)\s*=\s*(?:millis\s*\(\s*\)|now)\s*-\s*\w+\s*;[\s\S]*?\bif\s*\(\s*\1\s*>=?\s*(?:TIMEOUT_MS|\d{3,5}\b))\s*\)\s*\{?[^}]*digitalWrite\s*\(\s*HEATER_PIN\s*,\s*LOW`, r`\bvoid\s+(\w+)\s*\(\s*\)\s*\{[^{}]*digitalWrite\s*\(\s*HEATER_PIN\s*,\s*LOW[^{}]*\}[\s\S]*?(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*(?:TIMEOUT_MS|\d{3,5})\s*\)\s*(?:\{\s*)?\1\s*\(`], fail: "The timeout does not switch the heater off." },
         { id: "watchdog", label: "A hung controller restarts", kind: "require", roots: ["setup", "loop"], patterns: [r`wdt_enable\s*\([\s\S]*wdt_reset\s*\(|wdt_reset\s*\([\s\S]*wdt_enable\s*\(`], fail: "If the loop locks up, the relay stays where it was." },
         { id: "one-stamp", label: "Only a command restarts the clock", kind: "forbid", roots: ["loop"], patterns: [r`\b(\w+)\s*=\s*millis\s*\(\s*\)[\s\S]*?\b\1\s*=\s*millis\b`], fail: "The clock is also restarted without a new command, so silence is never noticed." },
         { id: "armed", label: "The watchdog stays on", kind: "forbid", patterns: [r`\bwdt_disable\s*\(`], fail: "wdt_disable() switches the watchdog off again." },
+        { id: "always", label: "Silence is checked even with no messages", kind: "forbid", patterns: [r`canRead\s*\(\s*command\s*\)\s*\)\s*\{(?:[^{}]|\{[^{}]*\})*(?:TIMEOUT_MS|millis\s*\(\s*\)\s*-)`], fail: "The silence check only runs when a message arrives. Move it outside if (canRead(command))." },
+        { id: "window", label: "The limit is a few seconds", kind: "forbid", patterns: [r`\bTIMEOUT_MS\s*=?\s*\d{6,}`], fail: "A limit that long never triggers in practice." },
       ],
     },
     coach: [
@@ -448,14 +453,14 @@ void handle(String token, bool on) {
           facts: [r`==\w*token\w*(?:\(.*\))?$`, r`==hmac\w*\(`],
           fail: "The relay can switch without a matching token.",
         },
-        {
-          id: "lockout",
+        { id: "lockout", label: "Repeated failures are locked out", kind: "any", rules: [{
+          id: "gated",
           label: "Repeated failures are locked out",
           kind: "gate",
           action: { write: "RELAY_PIN" },
-          facts: [r`^(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+<=?(?:\d+|(?=\w*?(?:max|limit))\w+)$`, r`^(?:millis\(\)|now)>=?\w*(?:lock|until|backoff|next)\w*$`],
+          facts: [r`^(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+<=?(?:\d{1,2}|(?=\w*?(?:max|limit))\w+)$`, r`^(?:millis\(\)|now)>=?\w*(?:lock|until|backoff|next)\w*$`],
           fail: "An attacker can guess forever: the relay still answers after many failures.",
-        },
+        }, { id: "timed", label: "Refuses for a while after repeated failures", kind: "require", flags: "i", patterns: [r`\bif\s*\(\s*\w*(?:fail|attempt|tries|wrong|bad)\w*\s*>=?\s*(?:\d{1,2}|\w*(?:MAX|max|limit|LIMIT)\w*)\s*&&\s*\(?\s*millis\s*\(\s*\)\s*-\s*\w+\s*\)?\s*<\s*\w+\s*\)\s*(?:\{[^{}]*)?\breturn\b[\s\S]*?digitalWrite\s*\(\s*RELAY_PIN`], fail: "Nothing refuses guesses for a while." }], fail: "An attacker can guess forever: the relay still answers after many failures." },
         { id: "counted", label: "Failures are counted", kind: "require", flags: "i", patterns: [r`\b(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+\s*(?:\+\+|\+=)|\+\+\s*(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+`, r`\b((?=\w*?(?:fail|attempt|strike|tries|retry|bad|wrong|miss|error))\w+)\s*=\s*\1\s*\+`], fail: "Nothing adds up the failed attempts." },
         {
           id: "interval",
@@ -467,6 +472,7 @@ void handle(String token, bool on) {
         },
         { id: "stamped", label: "Each switch restarts the clock", kind: "require", patterns: [r`=\s*(?:millis\s*\(\s*\)|now\b)\s*;`], fail: "The time of the last switch is never recorded." },
         { id: "switches", label: "Valid commands still switch the load", kind: "require", patterns: [r`digitalWrite\s*\(\s*RELAY_PIN`], fail: "The relay is never driven." },
+        { id: "persists", label: "The count survives between calls", kind: "forbid", flags: "i", patterns: [r`\bhandle\s*\([^)]*\)\s*\{\s*\w*(?:fail|attempt|tries|wrong|bad)\w*\s*=\s*0\s*;`], fail: "The count is cleared on every call, so it never reaches the limit." },
       ],
     },
     coach: [

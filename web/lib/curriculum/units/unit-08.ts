@@ -126,7 +126,9 @@ subscribe = $aws/things/*/shadow/update/delta
     patch: {
       file: "agent.py",
       language: "python",
-      starter: r`import ssl
+      starter: r`# context.load_cert_chain(certfile, keyfile)
+# reads this unit's own files.
+import ssl
 import paho.mqtt.client as mqtt
 
 FLEET_KEY = """-----BEGIN PRIVATE KEY-----
@@ -280,7 +282,9 @@ def update():
     patch: {
       file: "api.py",
       language: "python",
-      starter: r`@app.post("/devices/<device_id>/unlock")
+      starter: r`# device.owner_id holds the id of the door's
+# owner; user.id is the caller.
+@app.post("/devices/<device_id>/unlock")
 def unlock(device_id):
     user = authenticate(request)
     if user is None:
@@ -300,10 +304,10 @@ def unlock(device_id):
           label: "Only the owner can unlock",
           kind: "require",
           patterns: [
-            r`^(?![\s\S]*\bdevice\.unlock\(\)[\s\S]*\.owner)[\s\S]*if(?![^\n]*\band\b)[^\n]*(?:device\.owner\w*\s*!=\s*user(?:\.id)?\b|user(?:\.id)?\s*!=\s*device\.owner\w*)[^\n]*:(?:\n[ \t]*(?:print|log[\w.]*|(?:app\.)?logger\.\w+)\([^\n]*\)[ \t]*(?=\n))*\s*(?:return|abort|raise)\b[\s\S]*device\.unlock\s*\(`,
-            r`if(?![^\n]*\bor\b)[^\n]*(?:device\.owner\w*\s*==\s*user(?:\.id)?\b|user(?:\.id)?\s*==\s*device\.owner\w*)[^\n]*:\s*\n[ \t]+device\.unlock\s*\(`,
+            r`^(?![\s\S]*\bdevice\.unlock\(\)[\s\S]*\.owner)[\s\S]*if(?![^\n]*\band\b)[^\n]*(?:device\.(?:owner\w*(?:\.id)?|user_id)\s*!=\s*user(?:\.id)?\b|user(?:\.id)?\s*!=\s*device\.(?:owner\w*(?:\.id)?|user_id))[^\n]*:(?:\n[ \t]*(?:print|log[\w.]*|(?:app\.)?logger\.\w+)\([^\n]*\)[ \t]*(?=\n))*\s*(?:return|abort|raise)\b[\s\S]*device\.unlock\s*\(`,
+            r`if(?![^\n]*\bor\b)[^\n]*(?:device\.(?:owner\w*(?:\.id)?|user_id)\s*==\s*user(?:\.id)?\b|user(?:\.id)?\s*==\s*device\.(?:owner\w*(?:\.id)?|user_id))[^\n]*:\s*\n[ \t]+device\.unlock\s*\(`,
             r`db\.\w*device\w*\s*\([^)]*\buser(?:\.id)?\b`,
-          r`if\s+not\s*\(\s*(?:device\.owner\w*\s*==\s*user(?:\.id)?\b|user(?:\.id)?\s*==\s*device\.owner\w*)\s*\)\s*:\s*(?:return|abort|raise)\b[\s\S]*device\.unlock\s*\(`],
+          r`if\s+not\s*\(\s*(?:device\.(?:owner\w*(?:\.id)?|user_id)\s*==\s*user(?:\.id)?\b|user(?:\.id)?\s*==\s*device\.(?:owner\w*(?:\.id)?|user_id))\s*\)\s*:\s*(?:return|abort|raise)\b[\s\S]*device\.unlock\s*\(`],
           fail: "A signed-in user can still unlock a device that belongs to someone else.",
         },
         { id: "no-client-owner", label: "Ownership never comes from the request", kind: "forbid", scope: "text", patterns: [r`request\.(?:args|json|form|headers)[^\n]*owner`], fail: "The caller is being asked who owns the door." },
@@ -369,7 +373,10 @@ def unlock(device_id):
     patch: {
       file: "gateway.conf",
       language: "conf",
-      starter: `# Everything on the site network is trusted.
+      starter: `# TLS needs cafile, certfile and keyfile.
+# crlfile lists revoked certificates.
+# In a pattern line, %u is the client's username.
+# Everything on the site network is trusted.
 listener 1883
 allow_anonymous true
 require_certificate false
@@ -385,7 +392,7 @@ commands.require_signature = false
         { id: "tls", label: "The listener is encrypted", kind: "require", scope: "text", flags: "m", patterns: [r`(?<![\s\S])(?=[\s\S]*^[ \t]*cafile[ \t]+\S)(?=[\s\S]*^[ \t]*certfile[ \t]+\S)(?=[\s\S]*^[ \t]*keyfile[ \t]+\S)`], fail: "The listener lacks an authority, certificate or key." },
         { id: "plain", label: "The plaintext port is closed", kind: "forbid", scope: "text", flags: "m", patterns: [r`^[ \t]*(?:listener|port)[ \t]+1883\b`], fail: "The unencrypted port is still open." },
         { id: "revocation", label: "Stolen certificates can be revoked", kind: "require", scope: "text", flags: "m", patterns: [r`^[ \t]*crlfile[ \t]+\S+`], fail: "A compromised device stays trusted until its certificate expires." },
-        { id: "scoped", label: "Each device is limited to its own branch", kind: "require", scope: "text", flags: "m", patterns: [r`^[ \t]*pattern[ \t]+(?:(?:read|write|readwrite)[ \t]+)?site/%u/`], fail: "Topics are not tied to the device's identity." },
+        { id: "scoped", label: "Each device is limited to its own branch", kind: "require", scope: "text", flags: "m", patterns: [r`^[ \t]*pattern[ \t]+(?:(?:read|write|readwrite)[ \t]+)?(?:[\w-]+/)*%u/`], fail: "Topics are not tied to the device's identity." },
         { id: "no-wide", label: "No grant spans other devices", kind: "forbid", scope: "text", flags: "m", patterns: [r`^[ \t]*(?:pattern|topic)[ \t]+(?:(?:read|write|readwrite)[ \t]+)?[^\n%]*[#+]`], fail: "A wildcard grant still reaches other devices." },
         { id: "signed", label: "Commands must be signed", kind: "directive", key: "commands.require_signature", allowed: ["true", "yes", "1"], fail: "Anyone who reaches the topic can issue commands." },
         { id: "one-door", label: "Only one network listener", kind: "forbid", scope: "text", flags: "m", patterns: [r`^[ \t]*listener\b[\s\S]*?^[ \t]*listener\b`, r`^[ \t]*topic[ \t]`], fail: "A second listener or a fixed topic grant gets around the rules above." },

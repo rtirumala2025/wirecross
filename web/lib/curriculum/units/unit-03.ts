@@ -433,13 +433,13 @@ def encrypt_report(reading: bytes) -> bytes:
           id: "fresh",
           label: "Each message gets a new nonce",
           kind: "any",
-          fail: "Nothing inside the function produces a nonce that differs between calls.",
+          fail: "No accepted nonce source. Use os.urandom(12) or secrets.token_bytes(12), or a counter that is loaded at start, increased and saved.",
           rules: [
             { id: "random", label: "Random nonce", kind: "require", patterns: [r`def\s+encrypt_report[\s\S]*\b(?:(?:os\s*\.\s*)?\burandom|secrets\s*\.\s*token_bytes)\s*\(\s*(?:12|NONCE_(?:SIZE|LEN|LENGTH|BYTES))\s*\)`, r`def\s+(\w+)\s*\(\s*\)[^:\n]*:\s*return\s+(?:os\s*\.\s*urandom|secrets\s*\.\s*token_bytes)\s*\(\s*12\s*\)[\s\S]*?def\s+encrypt_report[\s\S]*?=\s*\1\s*\(`], fail: "No random nonce." },
-            { id: "counter", label: "Counter nonce", kind: "require", patterns: [r`^(?=[\s\S]*?counter\w*\s*=\s*\w*(?:load|read|restore)\w*\s*\()(?=[\s\S]*?(?:save|store|write|persist)\w*\s*\([^)\n]*counter)[\s\S]*?def\s+encrypt_report[\s\S]*?counter\w*\s*\+=\s*1[\s\S]*?\.to_bytes\s*\(\s*12\b`], fail: "A counter must be loaded at start and saved, or it repeats after a reboot." },
+            { id: "counter", label: "Counter nonce", kind: "require", patterns: [r`^(?=[\s\S]*?counter\w*\s*=\s*\w*(?:load|read|restore)\w*\s*\()(?=[\s\S]*?(?:save|store|write|persist)\w*\s*\([^)\n]*counter)[\s\S]*?def\s+encrypt_report[\s\S]*?(?:counter\w*\s*\+=\s*1|\b(\w*counter\w*)\s*=\s*\1\s*\+\s*1)[\s\S]*?\.to_bytes\s*\(\s*12\b`], fail: "A counter must be loaded at start and saved, or it repeats after a reboot." },
           ],
         },
-        { id: "sent", label: "The receiver learns the nonce", kind: "require", patterns: [r`return\s+[^\n]*\b(?:\w*nonce\w*|iv)\b[^\n]*\+`, r`\b(\w+)\s*\+?=\s*(?:\w*nonce\w*|iv)\s*\+[\s\S]*?\breturn\s+\1\b`, r`return\s+b?§\d+§\s*\.\s*join\s*\(\s*[\[(]\s*(?:\w*nonce\w*|iv)\b`, r`return\s*\(\s*(?:\w*nonce\w*|iv)\s*\+`, r`\b(\w+)\s*=\s*(?:\w*nonce\w*|iv)[ \t]*\n[\s\S]*?\b\1\s*\+=[\s\S]*?\breturn\s+\1\b`], fail: "The gateway cannot decrypt without the nonce that was used." },
+        { id: "sent", label: "The receiver learns the nonce", kind: "require", flags: "i", patterns: [r`return\s+[^\n]*\b(?:\w*nonce\w*|iv)\b[^\n]*\+`, r`\b(\w+)\s*\+?=\s*(?:\w*nonce\w*|iv)\s*\+[\s\S]*?\breturn\s+\1\b`, r`return\s+b?§\d+§\s*\.\s*join\s*\(\s*[\[(]\s*(?:\w*nonce\w*|iv)\b`, r`return\s*\(\s*(?:\w*nonce\w*|iv)\s*\+`, r`\b(\w+)\s*=\s*(?:\w*nonce\w*|iv)[ \t]*\n[\s\S]*?\b\1\s*\+=[\s\S]*?\breturn\s+\1\b`, r`return\s*\(?\s*(?:\w*nonce\w*|iv)\s*,`], fail: "The gateway cannot decrypt without the nonce that was used." },
         { id: "encrypts", label: "Reports are still encrypted", kind: "require", patterns: [r`AESGCM\s*\(\s*KEY\s*\)\s*\.\s*encrypt\s*\(`, r`\b(\w+)\s*=\s*AESGCM\s*\(\s*KEY\s*\)[\s\S]*?\b\1\s*\.\s*encrypt\s*\(`], fail: "The report is no longer encrypted." },
         { id: "once", label: "Each message draws its own nonce", kind: "forbid", flags: "m", patterns: [r`def\s+encrypt_report\s*\([^\n]*\bnonce\b[^\n]*=`, r`^[ \t]+nonce\s*(?::[^=\n]*)?=(?!=)[\s\S]*?^[ \t]+nonce\s*(?::[^=\n]*)?=(?!=)`], fail: "The nonce is fixed when the function is defined, or replaced afterwards." },
         { id: "used", label: "The fresh nonce is the one used", kind: "require", patterns: [r`\b(\w+)\s*(?::\s*bytes\s*)?=\s*(?:(?:os\s*\.\s*)?urandom\s*\(|secrets\s*\.\s*token_bytes\s*\(|\w*nonce\w*\s*\(|[\w()]*counter[\w()]*\s*\.\s*to_bytes\s*\()[\s\S]*?\.encrypt\s*\(\s*\1\b`], fail: "The value passed to encrypt() is not the one generated for this message." },
@@ -545,14 +545,14 @@ void onPress(uint32_t counter, uint32_t tag) {
 `,
       success: "Patched. Old, far-future and forged codes are all refused.",
       rules: [
-        {
-          id: "forward",
+        { id: "forward", label: "Older counters are refused", kind: "any", rules: [{
+          id: "gated",
           label: "Older counters are refused",
           kind: "gate",
           action: { call: "openDoor" },
           fresh: "counter",
           fail: "A code from the past is still accepted.",
-        },
+        }, { id: "unsigned", label: "Unsigned distance ahead", kind: "require", patterns: [r`\buint32_t\s+(\w+)\s*=\s*counter\s*-\s*lastCounter\s*;[\s\S]*?\bif\s*\(\s*\1\s*==\s*0\s*\|\|\s*\1\s*>\s*(?:WINDOW|\d{1,3})\s*\)\s*(?:\{\s*)?return\b`], fail: "A code from the past is still accepted." }], fail: "A code from the past is still accepted." },
         {
           id: "bounded",
           label: "Look-ahead is bounded",
@@ -592,11 +592,13 @@ void onPress(uint32_t counter, uint32_t tag) {
         },
         { id: "opens", label: "A genuine press still opens the door", kind: "require", patterns: [r`openDoor\s*\(\s*\)\s*;`], fail: "Nothing opens the door any more." },
         { id: "one-copy", label: "The counter is stored in one place", kind: "forbid", patterns: [r`EEPROM\s*\.\s*get\s*\(\s*(\w+)\s*,\s*lastCounter\b[\s\S]*?EEPROM\s*\.\s*get\s*\(\s*(?!\1\b)\w+\s*,\s*lastCounter\b`], fail: "The counter is loaded from a second address, replacing the saved one." },
+        { id: "proven-first", label: "Nothing is remembered before the sender is proven", kind: "forbid", patterns: [r`\blastCounter\s*=\s*counter\s*;[^}]*?(?:\btag\s*[!=]=|[!=]=\s*hmacTag\s*\()`], fail: "The counter is stored before the code is verified, so one forged press locks out the real remote." },
+        { id: "no-rewind", label: "The counter never goes back", kind: "forbid", patterns: [r`(?<!0x[Ff]{8}\s*\)\s*\{?\s*)(?:[;{}]|\belse\b|\))\s*lastCounter\s*=\s*\d+\s*;`, r`\bsetup\s*\(\s*\)\s*\{(?:(?!EEPROM\s*\.\s*get)[^}])*?EEPROM\s*\.\s*put`], fail: "Setting the counter back after a reboot or a press makes old codes valid again." },
       ],
     },
     coach: [
       "Tickets numbered in order are useful only if the usher refuses numbers already passed, and is suspicious of one from next year. What must the usher remember, and for how long?",
-      "Note the counters in the log: which one was recorded, which one the door last saw. Then read what the receiver's single condition actually rejects, and look at the size of the window constant.",
+      "Note the counters in the log: which one was recorded, which one the door last saw. Then read what the receiver's single condition actually rejects, and look at the size of the window constant. The sketch defines WINDOW and never uses it.",
       "Verify the keyed tag first, require the counter to be strictly newer yet only a little ahead, then store it somewhere that survives power loss before acting. A time limit or challenge-response closes the remaining jam-and-hold gap.",
     ],
     debrief: {

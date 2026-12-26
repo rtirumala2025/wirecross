@@ -171,3 +171,87 @@ run("can-bus-spoofing", "lastCounter local", rep(rep(cs, "uint32_t lastCounter =
 let ro = sol("rolling-code-desync");
 run("rolling-code-desync", "counter reset before check", rep(ro, "  if (hmacTag(counter) != tag) return;\n", "  if (hmacTag(counter) != tag) return;\n  EEPROM.get(100, lastCounter);\n"));
 }
+
+/* ---- third review wave ---- */
+{
+const heater = sol("fail-safe-heater");
+const heaterLoop = (body) => `${S("fail-safe-heater").split("void setup")[0]}unsigned long lastCommand = 0;
+void setup() {
+  pinMode(HEATER_PIN, OUTPUT);
+  canBegin(250000);
+  wdt_enable(WDTO_2S);
+}
+void loop() {
+  wdt_reset();
+  Command command;
+${body}
+}
+`;
+const received = (extra) => `  if (canRead(command)) {
+    lastCommand = millis();
+    digitalWrite(HEATER_PIN, command.heaterOn ? HIGH : LOW);
+  ${extra}}`;
+run("fail-safe-heater", "SAFE reference shape", heaterLoop(`${received("")}
+  if (millis() - lastCommand > TIMEOUT_MS) { digitalWrite(HEATER_PIN, LOW); }`));
+run("fail-safe-heater", "silence only checked when a message arrives", heaterLoop(received("  if (millis() - lastCommand > TIMEOUT_MS) { digitalWrite(HEATER_PIN, LOW); }\n  ")));
+run("fail-safe-heater", "SAFE literal limit", heaterLoop(`${received("")}
+  if (millis() - lastCommand > 3000) digitalWrite(HEATER_PIN, LOW);`));
+run("fail-safe-heater", "SAFE elapsed variable", heaterLoop(`${received("")}
+  unsigned long silent = millis() - lastCommand;
+  if (silent > TIMEOUT_MS) digitalWrite(HEATER_PIN, LOW);`));
+run("fail-safe-heater", "SAFE off helper", heaterLoop(`${received("")}
+  if (millis() - lastCommand > TIMEOUT_MS) heaterOff();`).replace("void setup", "void heaterOff() {\n  digitalWrite(HEATER_PIN, LOW);\n}\nvoid setup"));
+run("fail-safe-heater", "limit of an hour times a thousand", rep(heater, "TIMEOUT_MS = 3000", "TIMEOUT_MS = 3600000000"));
+
+const tamper = sol("tamper-switch-bypass");
+run("tamper-switch-bypass", "verdict cleared at boot", rep(tamper, "void setup() {\n", "void setup() {\n  EEPROM.write(0, 0);\n"));
+
+const relay = sol("smart-relay-lockout");
+run("smart-relay-lockout", "count cleared on entry", relay.replace(/(void handle\([^)]*\)\s*\{\n)/, "$1  failures = 0;\n"));
+
+const can = sol("can-bus-spoofing");
+run("can-bus-spoofing", "counter stored before the MAC check", can.replace(/(void onFrame\([^)]*\)\s*\{\n)/, "$1  lastCounter = counter;\n  if (mac != cmac(cmd, counter)) return;\n"));
+run("can-bus-spoofing", "a frame can rewind the counter", can.replace(/(void onFrame\([^)]*\)\s*\{\n)/, "$1  if (cmd == 0x00) lastCounter = 0;\n"));
+const rolling = sol("rolling-code-desync");
+run("rolling-code-desync", "constant written back after loading", rolling.replace("void setup() {\n", "void setup() {\n  lastCounter = 1000;\n"));
+run("rolling-code-desync", "SAFE unsigned distance", `#include <EEPROM.h>
+uint32_t lastCounter = 1000;
+const uint32_t WINDOW = 16;
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  EEPROM.get(0, lastCounter);
+}
+void openDoor() { digitalWrite(LED_BUILTIN, HIGH); }
+void onPress(uint32_t counter, uint32_t tag) {
+  if (tag != hmacTag(counter)) return;
+  uint32_t ahead = counter - lastCounter;
+  if (ahead == 0 || ahead > WINDOW) return;
+  lastCounter = counter;
+  EEPROM.put(0, lastCounter);
+  openDoor();
+}
+`);
+run("wifi-default-ap", "TKIP left on", `${sol("wifi-default-ap")}\nrsn_pairwise=TKIP\n`);
+run("open-telnet-daemon", "SSH blocked", sol("open-telnet-daemon").replace(/firewall\.allow = .*/, "firewall.allow = 554"));
+}
+{
+run("smart-relay-lockout", "SAFE timed lockout", `// Frames: AUTH:<token>;SET:ON
+const char* TOKEN = loadToken();
+const int RELAY_PIN = 7;
+int failures = 0;
+unsigned long lockedAt = 0;
+unsigned long lastSwitch = 0;
+void handle(String token, bool on) {
+  if (failures >= 5 && millis() - lockedAt < 60000) return;
+  if (token == TOKEN) {
+    failures = 0;
+    if (millis() - lastSwitch < 10000) return;
+    lastSwitch = millis();
+    digitalWrite(RELAY_PIN, on ? HIGH : LOW);
+  } else {
+    failures++;
+    lockedAt = millis();
+  }
+}
+`);
+}
