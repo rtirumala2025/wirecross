@@ -129,7 +129,7 @@ run("serial-buffer-overflow","len <= 15 (overflow)",false,ov("if (len <= 15)"));
 run("serial-buffer-overflow","unused check, still overflow",false,st("serial-buffer-overflow")+"\nbool x(int i){ return i < 15; }\n");
 run("wifi-default-ap","SAE strong",true,"interface=wlan0\nssid=SmartHub-Setup\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=maple-orbit-quartz-91\nwps_state=0\nieee80211w=2\n");
 run("wifi-default-ap","12345678 extended to 123456789012",false,"wpa=2\nwpa_passphrase=123456789012\nwps_state=0\nieee80211w=1\n");
-run("wifi-default-ap","wps line removed (default off)",true,"wpa=2\nwpa_passphrase=maple-orbit-quartz-91\nieee80211w=1\n");
+run("wifi-default-ap","wps line removed (default off)",true,"wpa=2\nwpa_passphrase=maple-orbit-quartz-91\nieee80211w=2\n");
 run("unauth-mqtt-broker","tls on 8883 with require_certificate (no password file)",true,"listener 8883\ncafile /a\ncertfile /b\nkeyfile /c\nrequire_certificate true\nuse_identity_as_username true\nallow_anonymous false\nacl_file /etc/mosquitto/acl\n");
 run("unauth-mqtt-broker","cafile only, no certfile (no TLS)",false,"listener 8883\ncafile /a\nallow_anonymous false\npassword_file /p\nacl_file /a\n");
 run("unauth-mqtt-broker","listener 1884 plaintext",false,"listener 1884\nallow_anonymous false\npassword_file /p\nacl_file /a\nlistener 8883\ncafile /a\ncertfile /b\n");

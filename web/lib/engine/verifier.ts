@@ -51,7 +51,7 @@ const HELPER = /hash|hmac|sha\d|mask|redact|encrypt|cipher|xor/i;
 const XOR = /\^(?!\s*(?:0x0+|0b0+|0+)(?![\dxb]))/;
 /** Casts, wrappers and print formats that reveal nothing by themselves. */
 const NEUTRAL = new Set(
-  "F String char byte int long unsigned uint8_t uint16_t uint32_t const static HEX DEC BIN OCT".split(" "),
+  "F String char byte int long unsigned uint8_t uint16_t uint32_t const static HEX DEC BIN OCT millis micros".split(" "),
 );
 
 /** Index just past the bracket that closes the one at `open`. */
@@ -80,10 +80,18 @@ function calls(text: string) {
   });
 }
 
+/** Whether a `return` hands back one of the parameters, or a piece of it. */
+function returnsInput(body: string, parameters: string) {
+  const names = parameters.split(",").flatMap((part) => /([A-Za-z_]\w*)\s*(?:\[\s*\])?\s*$/.exec(part)?.[1] ?? []);
+  return Array.from(body.matchAll(/\breturn\b([^;]*);/g)).some(([, value]) =>
+    identifiers(value).some((name) => names.includes(name)),
+  );
+}
+
 /** Functions defined in the sketch, with whether each one actually transforms its input. */
 function helpers(source: string, literals: string[]) {
   const found = new Map<string, boolean>();
-  for (const { name, end } of calls(source)) {
+  for (const { name, end, args } of calls(source)) {
     const brace = /^\s*\{/.exec(source.slice(end));
     if (!brace || /^(?:if|for|while|switch)$/.test(name)) continue;
     const open = end + brace[0].length - 1;
@@ -92,8 +100,9 @@ function helpers(source: string, literals: string[]) {
       XOR.test(body) ||
       /<<|>>|%|\*\s*\d|\*=/.test(body) ||
       calls(body).some((call) => PRIMITIVE.test(call.name)) ||
-      // Masking: the output is built from filler characters.
-      Array.from(body.matchAll(/§(\d+)§/g)).some(([, i]) => /^[*#•]+$/.test(literals[Number(i)]));
+      // Masking: the output is built from filler characters and returns none of the input.
+      (Array.from(body.matchAll(/§(\d+)§/g)).some(([, i]) => /^[*#•]+$/.test(literals[Number(i)])) &&
+        !returnsInput(body, args));
     found.set(name, works);
   }
   return found;
@@ -133,7 +142,13 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
     return "An alias or macro for the output port hides what is sent. Call it directly.";
   }
 
-  const sink = new RegExp(`\\b(?:${ports})\\s*\\.\\s*(?:print|println|printf|write)\\s*(?=\\()`, "g");
+  // A port handed to other code can be written to from where these checks do not look.
+  const tests = new RegExp(`\\b(?:if|while)\\s*\\(\\s*!?\\s*(?:${ports})\\s*\\)`, "g");
+  if (new RegExp(`[(,]\\s*&?\\s*\\b(?:${ports})\\b\\s*[),]`).test(code.replace(tests, " "))) {
+    return "The output port is passed to other code, which hides what is sent. Print to it directly.";
+  }
+
+  const sink = new RegExp(`\\b(?:${ports})\\s*\\.\\s*(?:print|println|printf|write|transfer|transfer16)\\s*(?=\\()`, "g");
   // A print inside another print's brackets is already part of the outer one.
   const prints: string[] = [];
   let covered = 0;
@@ -173,17 +188,28 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
   ).concat(
     Array.from(code.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*concat\s*\(([^;]*)\)/g), ([, name, value]) => ({ name, value })),
     Array.from(
-      code.matchAll(/\b(?:strn?cpy|strn?cat|memcpy|sn?printf)\s*\(\s*([A-Za-z_]\w*)\s*,([^;]*)\)/g),
+      code.matchAll(/\b(?:str[nl]?cpy|str[nl]?cat|str[nl]?cpy_P|memcpy|memmove|sn?printf)\s*\(\s*([A-Za-z_]\w*)\s*,([^;]*)\)/g),
       ([, name, value]) => ({ name, value }),
     ),
     Array.from(
       code.matchAll(/\b([A-Za-z_]\w*)\s*\.\s*(?:toCharArray|getBytes)\s*\(\s*([A-Za-z_]\w*)/g),
       ([, value, name]) => ({ name, value }),
     ),
+    Array.from(
+      code.matchAll(/\b(?:String|std::string)\s+([A-Za-z_]\w*)\s*[({]([^;]*)[)}]\s*;/g),
+      ([, name, value]) => ({ name, value }),
+    ),
+    // Whatever a read call fills is outside input.
+    Array.from(code.matchAll(/\b(?:readBytes|readBytesUntil|fgets|getline)\s*\(([^;]*)\)/g), ([, args]) =>
+      identifiers(args).map((name) => ({ name, value: "input" })),
+    ).flat(),
   );
 
   // Taint: the secrets, plus anything built from them without a transform.
   const tainted = new Set(rule.secrets);
+  const spells = (value: string) =>
+    Array.from(value.matchAll(/§(\d+)§/g)).some(([, i]) => (rule.literals ?? []).some((l) => literals[Number(i)].includes(l)));
+  for (const { name, value } of assignments) if (spells(value)) tainted.add(name);
   for (let grew = true; grew; ) {
     grew = false;
     for (const { name, value } of assignments) {
@@ -199,8 +225,10 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
   const exposed = new Set<string>(tainted);
   for (const { name, value } of assignments) {
     const rest = strip(value);
-    if (identifiers(rest).length > 0) exposed.add(name);
-    else if (rest.includes("§T")) transformed.add(name);
+    // A value built only from fixed text and numbers carries nothing from outside.
+    if (identifiers(rest.replace(/§T|\b(?:true|false|HIGH|LOW|input)\b/g, (word) => (word === "input" ? word : " "))).length > 0) {
+      exposed.add(name);
+    } else transformed.add(name);
   }
   // Library style: sha256(input, digest) writes the result into its last argument.
   for (const { name, args } of calls(code)) {
@@ -257,6 +285,7 @@ function checkDirective(source: Source, rule: Extract<VerifierRule, { kind: "dir
     return `${rule.fail} Line ${insecure.line} still sets ${rule.key} to an unsafe value.${extra}`;
   }
   if (found.some((s) => !s.conditional)) return "";
+  if (found.length === 0 && rule.absentOk) return "";
   if (found.length > 0) return `${rule.key} is only set inside a ${rule.blockKeyword} block, so most connections skip it.`;
   const commented = source.raw
     .split("\n")
@@ -286,11 +315,9 @@ function isGated({ code }: Source, rule: Extract<VerifierRule, { kind: "gate" }>
   const names = rule.fresh ? new RegExp(rule.fresh, "i") : null;
   const wanted = (rule.facts ?? []).map((pattern) => new RegExp(pattern, "i"));
   const places = guardsOf(code, rule.action);
-  return (
-    places.length > 0 &&
-    places.every((facts) =>
-      facts.some((fact) => wanted.some((w) => w.test(fact)) || (names !== null && provesFresh(fact, names, code))),
-    )
+  if (places.length === 0) return rule.vacuous === true;
+  return places.every(({ facts, path }) =>
+    facts.some((fact) => wanted.some((w) => w.test(fact)) || (names !== null && provesFresh(fact, names, path))),
   );
 }
 

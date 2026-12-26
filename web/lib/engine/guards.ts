@@ -19,9 +19,15 @@ export interface GateAction {
   call?: string;
   /** An assignment into this buffer, other than a terminator. */
   store?: string;
+  /** An increase of this variable. */
+  increment?: string;
 }
 
-const MAX_CALL_DEPTH = 3;
+/** One place the action can happen: what must hold there, and the statements on the way. */
+export interface Place {
+  facts: string[];
+  path: string[];
+}
 
 /** Index of the bracket closing the one at `open`, or the end of the text. */
 function matching(source: string, open: number) {
@@ -133,7 +139,7 @@ const MIRRORED: Record<string, string> = { "==": "==", "!=": "!=", "<": ">", ">"
 /** Variables and one-line functions that stand for an expression. */
 type Definitions = Map<string, string>;
 
-const tidy = (term: string) => term.replace(/\s+/g, "");
+const tidy = (term: string) => term.replace(/\s+/g, "").replace(/\bString\(([^()]*)\)/g, "$1");
 
 function unwrap(text: string): string {
   let out = text.trim();
@@ -186,7 +192,7 @@ function facts(condition: string, truth: boolean, definitions: Definitions, dept
   const pair = (left: string, op: string, right: string) => {
     const expand = (term: string) => {
       const found = definitions.get(unwrap(term));
-      return found && /^\w+\s*\(/.test(found) ? [tidy(unwrap(term)), tidy(found)] : [tidy(unwrap(term))];
+      return found && /^(?:\w+\s*\(|\d+$)/.test(found) ? [tidy(unwrap(term)), tidy(found)] : [tidy(unwrap(term))];
     };
     return expand(left).flatMap((l) =>
       expand(right).flatMap((r) => [`${l}${op}${r}`, `${r}${MIRRORED[op]}${l}`]),
@@ -239,13 +245,19 @@ function writeFacts(value: string, definitions: Definitions): string[] | null {
   return facts(text, true, definitions);
 }
 
-/** For every place the action can happen, the facts that guard it. */
-export function guardsOf(code: string, action: GateAction): string[][] {
+/** For every place the action can happen, the facts that guard it. Empty when the sketch is too large to follow. */
+export function guardsOf(code: string, action: GateAction): Place[] {
   const program = parse(code.replace(/^[ \t]*#.*$/gm, ""));
   const functions = new Map(program.filter(isFunction).map((f) => [nameOf(f.header), f]));
 
+  // A name stands for an expression only while it is assigned exactly once.
   const definitions: Definitions = new Map();
-  for (const [, name, value] of code.matchAll(/\b([A-Za-z_]\w*)\s*=(?!=)\s*([^;{}]+);/g)) definitions.set(name, value.trim());
+  const assigned = new Set<string>();
+  for (const [, name, value] of code.matchAll(/\b([A-Za-z_]\w*)\s*=(?!=)\s*([^;{}]+);/g)) {
+    if (assigned.has(name)) definitions.delete(name);
+    else definitions.set(name, value.trim());
+    assigned.add(name);
+  }
   for (const [name, fn] of functions) {
     const [only] = fn.body;
     if (fn.body.length === 1 && only.type === "simple" && only.text.startsWith("return ")) {
@@ -253,42 +265,61 @@ export function guardsOf(code: string, action: GateAction): string[][] {
     }
   }
 
-  const found: string[][] = [];
+  const found: Place[] = [];
   let budget = 4000;
 
-  function look(text: string, held: string[], depth: number) {
+  const callees = (text: string) =>
+    Array.from(text.matchAll(/\b([A-Za-z_]\w*)\s*\(/g), ([, name]) => name).filter((name) => functions.has(name));
+
+  /** The plain statements run alongside `statements`, including those of the functions they call. */
+  function ran(statements: Statement[], seen: string[]): string[] {
+    return statements.flatMap((s) => {
+      if (s.type !== "simple" || --budget < 0) return [];
+      const inner = callees(s.text)
+        .filter((name) => !seen.includes(name))
+        .flatMap((name) => ran(functions.get(name)!.body, [...seen, name]));
+      return [s.text, ...inner];
+    });
+  }
+
+  function look(text: string, held: string[], path: string[], stack: string[]) {
+    const add = (facts: string[]) => found.push({ facts, path });
     if (action.write) {
       const write = new RegExp(`\\bdigitalWrite\\s*\\(\\s*${action.write}\\s*,`).exec(text);
       if (write) {
         const open = text.indexOf("(", write.index);
         const value = split(text.slice(open + 1, matching(text, open)), ",")[1] ?? "";
         const extra = writeFacts(value, definitions);
-        if (extra) found.push([...held, ...extra]);
+        if (extra) add([...held, ...extra]);
       }
     }
-    if (action.call && new RegExp(`\\b${action.call}\\s*\\(`).test(text)) found.push(held);
+    if (action.call && new RegExp(`\\b${action.call}\\s*\\(`).test(text)) add(held);
     if (action.store && new RegExp(`\\b${action.store}\\s*\\[.*\\]\\s*=(?!=)(?!\\s*(?:§|0\\b))`).test(text)) {
-      found.push(held);
+      add(held);
     }
-    if (depth >= MAX_CALL_DEPTH) return;
-    for (const [, name] of text.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)) {
-      const callee = functions.get(name);
-      if (callee) walk(callee.body, held, depth + 1);
+    if (action.increment) {
+      const name = action.increment;
+      if (new RegExp(`\\b${name}\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*${name}\\b`).test(text)) add(held);
+    }
+    for (const name of callees(text)) {
+      // Recursion is followed once; any depth of ordinary calls is followed fully.
+      if (!stack.includes(name)) walk(functions.get(name)!.body, held, path, [...stack, name]);
     }
   }
 
-  function walk(statements: Statement[], inherited: string[], depth: number) {
+  function walk(statements: Statement[], inherited: string[], before: string[], stack: string[]) {
     let held = inherited;
+    const path = [...before, ...ran(statements, stack)];
     for (const statement of statements) {
       if (--budget < 0) return;
-      if (statement.type === "simple") look(statement.text, held, depth);
-      else if (statement.type === "block") walk(statement.body, held, depth);
+      if (statement.type === "simple") look(statement.text, held, path, stack);
+      else if (statement.type === "block") walk(statement.body, held, path, stack);
       else {
         const yes = facts(statement.condition, true, definitions);
         const no = facts(statement.condition, false, definitions);
-        look(statement.condition, held, depth);
-        walk([statement.then], [...held, ...yes], depth);
-        if (statement.otherwise) walk([statement.otherwise], [...held, ...no], depth);
+        look(statement.condition, held, path, stack);
+        walk([statement.then], [...held, ...yes], path, stack);
+        if (statement.otherwise) walk([statement.otherwise], [...held, ...no], path, stack);
         if (exits(statement.then)) held = [...held, ...no];
         if (statement.otherwise && exits(statement.otherwise)) held = [...held, ...yes];
       }
@@ -304,26 +335,35 @@ export function guardsOf(code: string, action: GateAction): string[][] {
   }
   for (const statement of program) {
     if (isFunction(statement)) {
-      if (!called.has(nameOf(statement.header))) walk(statement.body, [], 0);
-    } else walk([statement], [], 0);
+      const name = nameOf(statement.header);
+      if (!called.has(name)) walk(statement.body, [], [], [name]);
+    } else walk([statement], [], [], []);
   }
-  return found;
+  // Fail closed: a sketch too tangled to follow proves nothing.
+  return budget < 0 ? [] : found;
 }
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Whether a fact proves the value is new: newer than a stored one that is then saved, or
- * equal to an expected value that changes after use.
+ * equal to an expected value that changes after use. The save must be on the same path as
+ * the action, so saving only on rejection does not count.
  */
-export function provesFresh(fact: string, names: RegExp, code: string): boolean {
-  const newer = /^([A-Za-z_][\w.]*)>([A-Za-z_]\w*)$/.exec(fact);
+export function provesFresh(fact: string, names: RegExp, path: string[]): boolean {
+  const ran = path.join(";\n") + ";";
+  const saves = (stored: string, value: string) =>
+    new RegExp(`\\b${escaped(stored)}\\s*=\\s*${escaped(value)}\\s*;`).test(ran);
+  const newer = /^([A-Za-z_][\w.]*)(?:>([A-Za-z_]\w*)|>=([A-Za-z_]\w*)\+1)$/.exec(fact);
   if (newer) {
-    const [, value, stored] = newer;
-    return names.test(stored) && new RegExp(`\\b${stored}\\s*=\\s*${value.replace(/\./g, "\\.")}\\b`).test(code);
+    const value = newer[1];
+    const stored = newer[2] ?? newer[3];
+    return names.test(stored) && saves(stored, value);
   }
   const expected = /^([A-Za-z_][\w.]*(?:\(\))?)==([A-Za-z_]\w*)(\+1)?$/.exec(fact);
   if (!expected) return false;
   const [, value, stored, successor] = expected;
   if (!names.test(stored)) return false;
   const advances = new RegExp(`\\b${stored}\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*${stored}\\b|\\b${stored}\\s*=\\s*[A-Za-z_]\\w*\\s*\\(`);
-  return advances.test(code) || (successor !== undefined && new RegExp(`\\b${stored}\\s*=\\s*${value}\\b`).test(code));
+  return advances.test(ran) || (successor !== undefined && saves(stored, value));
 }

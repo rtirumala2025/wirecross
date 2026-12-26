@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:labs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/labs.test.mjs tests/verifier.test.mjs",
+    "test:labs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/labs.test.mjs tests/verifier.test.mjs tests/audit.test.mjs",
     "export:curriculum": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/export-curriculum.mjs"
   },
   "dependencies": {

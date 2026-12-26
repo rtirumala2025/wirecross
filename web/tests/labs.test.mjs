@@ -115,3 +115,34 @@ test("the backend curriculum export is current", async () => {
   const { curriculumJson, OUTPUT } = await import("../scripts/export-curriculum.mjs");
   assert.equal(readFileSync(OUTPUT, "utf8"), await curriculumJson(), "run `npm run export:curriculum`");
 });
+
+test("no rule backtracks badly on a long, hostile file", () => {
+  const words = ["MAX", "key", "fail", "speed", "token", "window", "verify", "if not ", "listener 1883 ", "a ", "(", "\n"];
+  const rules = (rule) => [rule, ...(rule.rules ?? []).flatMap(rules)];
+  for (const word of words) {
+    const code = word.repeat(Math.floor(19_900 / word.length));
+    for (const lab of LABS) {
+      for (const rule of lab.patch.rules.flatMap(rules)) {
+        const started = performance.now();
+        verifyPatch({ ...lab.patch, rules: [rule] }, code);
+        const took = performance.now() - started;
+        assert.ok(took < 750, `${lab.slug} ${rule.id} took ${Math.round(took)} ms on repeated ${JSON.stringify(word)}`);
+      }
+    }
+  }
+});
+
+test("frame checksums shown in telemetry are real", () => {
+  const crc8 = (text) => {
+    let c = 0;
+    for (const char of text) {
+      c ^= char.charCodeAt(0);
+      for (let bit = 0; bit < 8; bit++) c = (c & 0x80 ? (c << 1) ^ 0x07 : c << 1) & 0xff;
+    }
+    return c.toString(16).toUpperCase().padStart(2, "0");
+  };
+  const lab = LABS.find((l) => l.slug === "missing-crc-integrity");
+  const [good] = lab.actions[0].lines[0][1].split("\n");
+  const [, body, sent] = /^(.*);CRC:(\w+)$/.exec(good);
+  assert.equal(sent, crc8(body));
+});

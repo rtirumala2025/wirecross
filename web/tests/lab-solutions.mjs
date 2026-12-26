@@ -136,7 +136,7 @@ char.owner_secret.permissions = none
     edit(
       ["wpa_passphrase=12345678", "wpa_passphrase=maple-orbit-quartz-91"],
       ["wps_state=2", "wps_state=0"],
-      ["ieee80211w=0", "ieee80211w=1"],
+      ["ieee80211w=0", "ieee80211w=2"],
     ),
   ],
   "mac-allowlist-bypass": [

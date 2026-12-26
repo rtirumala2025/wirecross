@@ -141,7 +141,7 @@ void loop() {
           id: "check-kept",
           label: "Only the correct PIN lights the LED",
           kind: "gate",
-          action: { write: "LED_BUILTIN" },
+          action: { write: "(?:LED_BUILTIN|13)" },
           facts: [r`==(?:ADMIN_PIN|SECRET_PIN)$`, r`==\w*(?:sha|hash|hmac|digest)\w*(?:\(.*\))?$`],
           fail: "The LED is not controlled by a correct comparison with the PIN.",
         },
@@ -156,7 +156,7 @@ void loop() {
       summary: "Debug prints are a data channel. The board told anyone on the wire both the secret and every guess.",
       realWorld:
         "Exposed UART headers on routers and cameras routinely print boot logs, credentials or a root shell, and are a standard first step in hardware assessments.",
-      cwe: { id: "CWE-532", name: "Insertion of Sensitive Information into Log File" },
+      cwe: { id: "CWE-1295", name: "Debug Messages Revealing Unnecessary Information" },
     },
   },
   {
@@ -395,10 +395,10 @@ secure_boot = false
 `,
       success: "Patched. The pads are dead and the flash cannot be read back.",
       rules: [
-        { id: "jtag", label: "JTAG is disabled", kind: "directive", key: "jtag.enabled", allowed: ["false", "no", "0", "disabled"], fail: "The JTAG port still answers." },
-        { id: "swd", label: "The second debug port is closed", kind: "directive", key: "swd.enabled", allowed: ["false", "no", "0", "disabled"], fail: "A second debug interface is still open." },
+        { id: "jtag", label: "JTAG is disabled", kind: "directive", key: "jtag.enabled", allowed: ["false", "no", "0", "off", "disabled"], fail: "The JTAG port still answers." },
+        { id: "swd", label: "The second debug port is closed", kind: "directive", key: "swd.enabled", allowed: ["false", "no", "0", "off", "disabled"], fail: "A second debug interface is still open." },
         { id: "rdp", label: "Flash cannot be read back", kind: "directive", key: "flash.readout_protection", allowed: ["1", "2"], fail: "Flash readout protection is off." },
-        { id: "boot", label: "Only signed firmware boots", kind: "directive", key: "secure_boot", allowed: ["true", "yes", "1", "enabled"], fail: "The chip boots any image written to it." },
+        { id: "boot", label: "Only signed firmware boots", kind: "directive", key: "secure_boot", allowed: ["true", "yes", "1", "on", "enabled"], fail: "The chip boots any image written to it." },
       ],
     },
     coach: [
@@ -497,7 +497,7 @@ secure_boot = false
         label: "Test Default Credentials",
         lines: [
           ["TX", "$ ssh pi@192.168.1.42"],
-          ["SYS", "Trying the default password: raspberry", "warn"],
+          ["SYS", "Trying the setup script's password", "warn"],
           ["RX", "Linux gateway 6.1.0-rpi7 aarch64", "warn"],
           ["TX", "pi@gateway:~$ sudo whoami"],
           ["RX", "root", "alert"],
@@ -530,14 +530,14 @@ MaxAuthTries 20
       success: "Patched. Password guessing and root password logins are blocked.",
       rules: [
         { id: "no-passwords", label: "Password logins are refused", kind: "directive", key: "PasswordAuthentication", allowed: ["no"], blockKeyword: "Match", fail: "Anyone can still guess a password." },
-        { id: "no-root", label: "Root cannot log in with a password", kind: "directive", key: "PermitRootLogin", allowed: ["no", "prohibit-password", "without-password"], blockKeyword: "Match", fail: "Root password logins are still possible." },
+        { id: "no-root", label: "Root cannot log in with a password", kind: "directive", key: "PermitRootLogin", allowed: ["no", "prohibit-password", "without-password"], blockKeyword: "Match", absentOk: true, fail: "Root password logins are still possible." },
         {
           id: "no-side-door",
           label: "No other password prompt is left open",
           kind: "forbid",
           scope: "text",
           flags: "im",
-          patterns: [r`^[ \t]*(?:KbdInteractiveAuthentication|ChallengeResponseAuthentication|PermitEmptyPasswords)(?:[ \t]*=[ \t]*|[ \t]+)yes\b`],
+          patterns: [r`^[ \t]*(?:KbdInteractiveAuthentication|ChallengeResponseAuthentication|PermitEmptyPasswords)(?:[ \t]*=[ \t]*|[ \t]+)"?yes\b`],
           fail: "Another setting still lets a password, or none, get through.",
         },
         {
@@ -554,7 +554,7 @@ MaxAuthTries 20
     coach: [
       "If every unit leaves the factory with the same key under the mat, locking the door achieves little. What could a login require that cannot be printed in a manual?",
       "Read the port scan's list of authentication methods, then find the settings in the server config that control who may log in and how.",
-      "Remove the guessable method entirely and leave only key-based login, with the most powerful account held to the same rule or stricter. Remember that this server obeys the first value it reads for each setting.",
+      "Remove the guessable method entirely and leave only key-based login, with the most powerful account held to the same rule or stricter. Then check that no other line in the file still says otherwise.",
     ],
     debrief: {
       summary: "A default account is public knowledge. Key-only authentication removes the thing that can be guessed.",
@@ -673,15 +673,15 @@ firewall.allow = 23,80,554
           label: "The firewall blocks the Telnet port",
           kind: "require",
           scope: "text",
-          patterns: [r`^(?![\s\S]*firewall\.allow[ \t]*=[^\n]*\b23\b)(?=(?:[\s\S]*\n)?[ \t]*firewall\.allow[ \t]*=)`],
-          fail: "The firewall rule is missing or still passes the Telnet port.",
+          patterns: [r`^(?=(?:[\s\S]*\n)?[ \t]*firewall\.allow[ \t]*=)(?![\s\S]*firewall\.allow[ \t]*=(?![ \t]*\d+(?:[ \t]*,[ \t]*\d+)*[ \t]*(?:\n|$)))(?![\s\S]*firewall\.allow[ \t]*=[^\n]*\b23\b)`],
+          fail: "The firewall rule is missing, not a list of single ports, or still passes the Telnet port.",
         },
       ],
     },
     coach: [
       "Telnet is like reading your password aloud across an open office. What property must a remote-management channel have so that a listener learns nothing?",
       "Compare the port scan with the captured session. The same config file decides which services start and which ports the firewall lets through.",
-      "Replace the plaintext service with an encrypted one before removing it, require a credential that cannot be guessed, and close the old port at the firewall as a second barrier.",
+      "Bring up an encrypted replacement, then switch the plaintext service off, require a credential that cannot be guessed, and close the old port at the firewall as a second barrier.",
     ],
     debrief: {
       summary: "Turning a daemon off is only half the job: the replacement must be encrypted and the old port blocked.",
@@ -799,12 +799,13 @@ allow_anonymous true
           flags: "m",
           patterns: [
             r`^[ \t]*listener[ \t]+1883(?![ \t]+(?:127\.0\.0\.1|localhost|::1))`,
+            r`^[ \t]*port[ \t]+1883\b`,
             // A network listener whose own section names no certificate.
             r`^[ \t]*listener[ \t]+\d+(?![ \t]+(?:127\.0\.0\.1|localhost|::1))[^\n]*(?:\n(?![ \t]*(?:listener|certfile)[ \t])[^\n]*)*(?:\n[ \t]*listener[ \t]|(?![\s\S]))`,
           ],
           fail: "An unencrypted port is still reachable from the LAN.",
         },
-        { id: "tls", label: "The network listener uses TLS", kind: "require", scope: "text", flags: "m", patterns: [r`^(?=[\s\S]*^[ \t]*certfile[ \t]+\S)(?=[\s\S]*^[ \t]*keyfile[ \t]+\S)`], fail: "Credentials and commands cross the network unencrypted." },
+        { id: "tls", label: "The network listener uses TLS", kind: "require", scope: "text", flags: "m", patterns: [r`(?<![\s\S])(?=[\s\S]*^[ \t]*certfile[ \t]+\S)(?=[\s\S]*^[ \t]*keyfile[ \t]+\S)`], fail: "Credentials and commands cross the network unencrypted." },
       ],
     },
     coach: [
@@ -865,14 +866,14 @@ allow_anonymous true
         id: "sniff",
         label: "Attach Logic Sniffer",
         traffic: ["tap-link"],
-        capture: { key: "frame", value: "CMD:UNLOCK;SEQ:NONE;CRC:A1F2", patchedValue: "CMD:UNLOCK;SEQ:0042;MAC:9C1E7A" },
+        capture: { key: "frame", value: "CMD:UNLOCK;SEQ:NONE;CRC:A1F2", patchedValue: "CMD:UNLOCK;SEQ:0042" },
         lines: [
           ["SYS", "Logic sniffer attached to the TCP link and the actuator TX/RX"],
           ["RX", "CMD:UNLOCK;SEQ:NONE;CRC:A1F2", "warn"],
         ],
         patchedLines: [
           ["SYS", "Logic sniffer attached to the TCP link and the actuator TX/RX"],
-          ["RX", "CMD:UNLOCK;SEQ:0042;MAC:9C1E7A", "secure"],
+          ["RX", "CMD:UNLOCK;SEQ:0042", "secure"],
         ],
       },
       {
@@ -938,8 +939,8 @@ void loop() {
           id: "fresh",
           label: "Every frame must be new",
           kind: "gate",
-          action: { write: "LED_BUILTIN" },
-          fresh: "seq|nonce|counter|challenge",
+          action: { write: "(?:LED_BUILTIN|13)" },
+          fresh: "seq|nonce|counter|challenge|number|last",
           fail: "The lock can open without proof that the frame is new, so a recording stays valid.",
         },
       ],
@@ -985,11 +986,11 @@ void loop() {
         id: "tap",
         label: "Tap the Link",
         lines: [
-          ["RX", "CMD:SPEED;VAL:40;CRC:7C"],
+          ["RX", "CMD:SPEED;VAL:40;CRC:69"],
           ["RX", "MOTOR: speed=40"],
         ],
         patchedLines: [
-          ["RX", "CMD:SPEED;VAL:40;CRC:7C"],
+          ["RX", "CMD:SPEED;VAL:40;CRC:69"],
           ["RX", "MOTOR: speed=40", "secure"],
         ],
       },
@@ -998,12 +999,12 @@ void loop() {
         label: "Inject Tampered Frame",
         traffic: ["tap-link"],
         lines: [
-          ["TX", "CMD:SPEED;VAL:999;CRC:7C", "warn"],
+          ["TX", "CMD:SPEED;VAL:999;CRC:69", "warn"],
           ["RX", "MOTOR: speed=999 OVERSPEED", "alert"],
           ["RX", "DIAG: FLAG{crc_is_not_checked}", "alert"],
         ],
         patchedLines: [
-          ["TX", "CMD:SPEED;VAL:999;CRC:7C", "warn"],
+          ["TX", "CMD:SPEED;VAL:999;CRC:69", "warn"],
           ["RX", "REJECTED: checksum mismatch", "secure"],
         ],
       },
@@ -1012,7 +1013,7 @@ void loop() {
     patch: {
       file: "conveyor.ino",
       language: "c",
-      starter: r`// Frames look like CMD:SPEED;VAL:40;CRC:7C
+      starter: r`// Frames look like CMD:SPEED;VAL:40;CRC:69
 const int MOTOR_PIN = 9;
 
 uint8_t crc8(const String& s) {
@@ -1049,19 +1050,25 @@ void loop() {
           label: "Altered frames are detected",
           kind: "gate",
           action: { call: "analogWrite" },
-          facts: [r`==(?:crc|checksum|hmac)\w*\(`, r`^received\w*==\w*(?:crc|sum|expected|computed|mac)`],
+          facts: [r`==(?:crc|checksum|hmac)\w*\((?:body|frame\.substring\(0,mark\))[,)]`],
           fail: "The motor can run without the check value matching one computed from the frame.",
         },
         {
           id: "range",
           label: "Unsafe speeds are refused",
-          kind: "require",
-          patterns: [
-            r`\bspeed\s*(?:<=?|>=?)\s*(?:\d+|\w*(?:MAX|MIN|LIMIT)\w*)`,
-            r`(?:\b\d+|\w*(?:MAX|MIN|LIMIT)\w*)\s*(?:<=?|>=?)\s*speed\b`,
-            r`\bconstrain\s*\(\s*speed\b`,
-          ],
+          kind: "any",
           fail: "A well-formed frame can still command any speed.",
+          rules: [
+            {
+              id: "guard",
+              label: "Speed is checked against its limit",
+              kind: "gate",
+              action: { call: "analogWrite" },
+              facts: [r`^speed<=?(?:120|1[01]\d|\d{1,2}|(?=\w*?(?:max|limit))\w+)$`, r`^speed<121$`],
+              fail: "The motor can run with a speed above its limit.",
+            },
+            { id: "clamp", label: "Speed is clamped", kind: "require", flags: "i", patterns: [r`(?:\bspeed\s*=\s*|analogWrite\s*\(\s*MOTOR_PIN\s*,\s*)constrain\s*\(\s*(?:speed|[^;]*toInt\s*\(\s*\))\s*,\s*0\s*,\s*(?:120|1[01]\d|\d{1,2}|\w*(?:max|limit)\w*)\s*\)`], fail: "The clamped value is not the one used." },
+          ],
         },
         { id: "drives", label: "Valid commands still drive the motor", kind: "require", patterns: [r`analogWrite\s*\(\s*MOTOR_PIN`], fail: "The motor is no longer driven." },
       ],
@@ -1075,7 +1082,7 @@ void loop() {
       summary: "Integrity checks must be enforced, and even a correct frame needs a range check.",
       realWorld:
         "A CRC is designed for line noise and anyone can recompute it. Safety-relevant protocols add a keyed authentication code and independent limits.",
-      cwe: { id: "CWE-353", name: "Missing Support for Integrity Check" },
+      cwe: { id: "CWE-354", name: "Improper Validation of Integrity Check Value" },
     },
   },
   {
@@ -1147,6 +1154,11 @@ void loop() {
 uint32_t lastCounter = 1000;
 const uint32_t WINDOW = 65535;
 
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  EEPROM.get(0, lastCounter);
+}
+
 void openDoor() {
   digitalWrite(LED_BUILTIN, HIGH);
 }
@@ -1172,10 +1184,19 @@ void onPress(uint32_t counter, uint32_t tag) {
           label: "Look-ahead is bounded",
           kind: "gate",
           action: { call: "openDoor" },
-          facts: [r`^counter-lastCounter<=?WINDOW$`, r`^counter<=?lastCounter\+WINDOW$`],
+          facts: [r`^counter-lastCounter<=?(?:\d{1,3}|(?=\w*?(?:window|ahead|skip))\w+)$`, r`^counter<=?lastCounter\+(?:\d{1,3}|(?=\w*?(?:window|ahead|skip))\w+)$`],
           fail: "A code from far in the future is accepted without question.",
         },
-        { id: "narrow", label: "The resync window is small", kind: "require", patterns: [r`\bWINDOW\s*=\s*(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-6])\s*;`], fail: "The window is so wide that almost any counter fits." },
+        {
+          id: "narrow",
+          label: "The resync window is small",
+          kind: "require",
+          flags: "i",
+          patterns: [
+            r`(?:\b(?=\w*?(?:window|ahead|skip))\w+\s*=\s*|#\s*define\s+(?=\w*?(?:window|ahead|skip))\w+\s+|counter\s*-\s*lastCounter\s*>=?\s*|lastCounter\s*\+\s*)(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-6])\b`,
+          ],
+          fail: "The window is so wide that almost any counter fits.",
+        },
         {
           id: "authentic",
           label: "Forged codes are refused",
@@ -1184,7 +1205,17 @@ void onPress(uint32_t counter, uint32_t tag) {
           facts: [r`^tag==hmacTag\(`],
           fail: "The door can open without a matching tag, so anyone can invent a counter.",
         },
-        { id: "persist", label: "The last counter survives a power cycle", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\(`], fail: "After a reboot, old codes become valid again." },
+        { id: "persist", label: "The last counter is saved", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\(`], fail: "After a reboot, old codes become valid again." },
+        { id: "restore", label: "The saved counter is read back at start", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:get|read)\s*\(`], fail: "The counter is never reloaded, so a reboot forgets it." },
+        {
+          id: "no-bypass",
+          label: "Nothing else drives the door output",
+          kind: "gate",
+          action: { write: "(?:LED_BUILTIN|13)" },
+          facts: [r`^tag==hmacTag\(`],
+          vacuous: true,
+          fail: "Another line can open the door without the checks.",
+        },
         { id: "opens", label: "A genuine press still opens the door", kind: "require", patterns: [r`openDoor\s*\(\s*\)\s*;`], fail: "Nothing opens the door any more." },
       ],
     },
@@ -1195,7 +1226,7 @@ void onPress(uint32_t counter, uint32_t tag) {
     ],
     debrief: {
       summary: "Rolling codes work only when the receiver moves forward, checks authenticity and keeps its place.",
-      realWorld: "Samy Kamkar's RollJam (2015) showed that jamming and recording can bank a valid unused code against many car and garage remotes.",
+      realWorld: "Samy Kamkar's RollJam (2015) showed that jamming and recording can bank a valid unused code against many car and garage remotes. A forward-only counter still honours a newer code an attacker banked, until the owner gets one through.",
       cwe: { id: "CWE-294", name: "Authentication Bypass by Capture-replay" },
     },
   },
@@ -1279,9 +1310,10 @@ void loop() {
           scope: "text",
           flags: "i",
           patterns: [
-            r`\b\w*(?:key|secret|token|passw)\w*\s*(?:\[[^\]]*\])?\s*=\s*\{?\s*["'][^"'\n]+["']`,
-            r`#\s*define\s+\w*(?:key|secret|token|passw)\w*\s+["']`,
+            r`\b(?=\w*?(?:key|secret|token|passw))\w+\s*(?:\[[^\]]*\])?\s*=\s*\{?\s*["'][^"'\n]{6,}["']`,
+            r`#\s*define\s+(?=\w*?(?:key|secret|token|passw))\w+\s+["']`,
             r`"(?:sk|live|pk)_\w+`,
+            r`"(?=[\w-]*\d)[\w-]{12,}"`,
             r`\bsendReading\s*\(\s*(?:String\s*\(\s*)?"`,
           ],
           fail: "A credential is still written into the source.",
@@ -1294,14 +1326,14 @@ void loop() {
           patterns: [r`EEPROM\s*\.\s*(?:get|read)\s*\(`, r`\bprefs\s*\.\s*get\w*\s*\(`, r`\bsecureElement\s*\.\s*\w+\s*\(`, r`\b(?:load|read)\w*key\w*\s*\(`],
           fail: "Nothing reads a provisioned key at run time.",
         },
-        { id: "no-leak", label: "The key is never printed", kind: "no-leak", secrets: ["API_KEY", "apiKey", "deviceKey"], ports: ["Serial"], fail: "Secret still reachable on serial output." },
+        { id: "no-leak", label: "The key is never printed", kind: "no-leak", secrets: ["API_KEY", "apiKey", "deviceKey", "key"], ports: ["Serial"], fail: "Secret still reachable on serial output." },
         { id: "sends", label: "Readings are still sent", kind: "require", patterns: [r`sendReading\s*\(`], fail: "The thermostat stopped reporting." },
       ],
     },
     coach: [
       "Writing the safe combination inside every safe of the same model means opening one opens all. Where could each unit keep something only it knows?",
       "Look at what the dump yields, then at where that value is defined in the sketch. Would deleting the printout change what is inside the binary?",
-      "Ship identical firmware with no secrets, give each device its own credential during provisioning, read it at run time from storage that is read-protected, and be able to revoke one device without touching the rest.",
+      "Ship identical firmware with no secrets, give each device its own credential during provisioning, read it at run time from storage kept out of the shared image, with the chip's read-out lock set, and be able to revoke one device without touching the rest.",
     ],
     debrief: {
       summary: "Anything compiled in can be extracted. One shared key turns one stolen unit into a fleet-wide breach.",
@@ -1394,17 +1426,32 @@ void loop() {
               kind: "gate",
               action: { store: "cmd" },
               facts: [
-                r`^\w+<\(?(?:sizeof\(?cmd\)?|CMD_\w+)-1\)?$`,
-                r`^\w+<1[0-5]$`,
-                r`^\w+<=1[0-4]$`,
-                r`^\w+<=(?:sizeof\(?cmd\)?|CMD_\w+)-2$`,
-                r`^\w+\+1<(?:sizeof\(?cmd\)?|CMD_\w+)$`,
+                r`^len<\(?(?:sizeof\(?cmd\)?|CMD_\w+)-1\)?$`,
+                r`^len<(?:[1-9]|1[0-5])$`,
+                r`^len<=(?:\d|1[0-4])$`,
+                r`^len<=(?:sizeof\(?cmd\)?|CMD_\w+)-2$`,
+                r`^len\+1<(?:sizeof\(?cmd\)?|CMD_\w+)$`,
               ],
               fail: "A byte can be stored without checking the index.",
             },
-            { id: "helper", label: "Bounded read", kind: "require", patterns: [r`readBytesUntil\s*\([^;]*sizeof\s*\(?\s*cmd\s*\)?\s*-\s*1`], fail: "No bounded read is used." },
+            { id: "helper", label: "Bounded read", kind: "require", patterns: [r`^(?![\s\S]*\bcmd\s*\[[^\]]*\]\s*=(?!=)(?!\s*(?:§\d+§|0\s*;)))[\s\S]*readBytesUntil\s*\([^;]*\bcmd\b[^;]*sizeof\s*\(?\s*cmd\s*\)?\s*-\s*1`], fail: "No bounded read is used." },
           ],
           fail: "The buffer index can still grow past the end.",
+        },
+        {
+          id: "index-bounded",
+          label: "The index never runs past the buffer",
+          kind: "gate",
+          action: { increment: "len" },
+          facts: [
+            r`^len<\(?(?:sizeof\(?cmd\)?|CMD_\w+)-1\)?$`,
+            r`^len<(?:[1-9]|1[0-5])$`,
+            r`^len<=(?:\d|1[0-4])$`,
+            r`^len<=(?:sizeof\(?cmd\)?|CMD_\w+)-2$`,
+            r`^len\+1<(?:sizeof\(?cmd\)?|CMD_\w+)$`,
+          ],
+          vacuous: true,
+          fail: "The index still advances without a limit, so the terminator lands outside the buffer.",
         },
         { id: "terminator-room", label: "Room is kept for the terminator", kind: "forbid", patterns: [r`<=\s*sizeof\s*\(\s*cmd\s*\)(?!\s*-)`, r`<\s*sizeof\s*\(\s*cmd\s*\)(?!\s*-)`, r`<\s*16\b`, r`<=\s*1[5-9]\b`], fail: "Off by one: the terminator would land outside the buffer." },
         { id: "terminated", label: "The command is still a terminated string", kind: "require", scope: "text", patterns: [r`cmd\s*\[[^\]]+\]\s*=\s*(?:'\\0'|0)\s*;`], fail: "The buffer is no longer terminated." },
@@ -1492,16 +1539,19 @@ def apply_update():
 `,
       success: "Patched. Only a newer image signed by the vendor gets flashed.",
       rules: [
-        { id: "tls", label: "Downloads use an authenticated channel", kind: "forbid", scope: "text", patterns: [r`http://`], fail: "The update is still fetched over plain HTTP." },
-        { id: "verified", label: "The image is verified before it is flashed", kind: "require", patterns: [r`\bverify\w*\s*\([\s\S]*\bflash\s*\(\s*\w+`], fail: "Nothing checks a signature before flashing." },
+        { id: "tls", label: "Downloads use an authenticated channel", kind: "forbid", scope: "text", patterns: [r`http://`, r`verify\s*=\s*False`, r`CERT_NONE`], fail: "The download channel is not authenticated." },
+        { id: "verified", label: "The image is verified before it is flashed", kind: "require", patterns: [r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?\bverify\w*\s*\([^\n]*(?:\n(?:[ \t]+[^\n]*)?)*?\n[ \t]+[^\n]*?\bflash\s*\(\s*\w+`], fail: "Nothing in the update path checks a signature before flashing." },
+        { id: "vendor-key", label: "The check uses the vendor's public key", kind: "require", patterns: [r`\bverify\w*\s*\([^\n]*(?:public_key|pubkey|PUBLIC_KEY)|(?:public_key|pubkey|PUBLIC_KEY)\w*\s*\.\s*verify\s*\(`], fail: "Without the vendor's key, whoever serves the file can also vouch for it." },
+        { id: "no-swallow", label: "Failures are not swallowed", kind: "forbid", patterns: [r`except[^\n]*:[ \t]*\n(?:[ \t]*(?:pass|(?:print|log[\w.]*)\([^\n]*\))[ \t]*(?:\n|$))+(?![ \t]*(?:raise|return|sys\.exit|pass|print|log))`], fail: "An exception handler lets a failed check carry on to the flash." },
         {
           id: "fail-closed",
           label: "A bad signature stops the update",
           kind: "require",
           patterns: [
-            r`if\s+not\s+[\w.]*verify\w*\s*\(.*\)\s*:\s*(?:raise|return)\b`,
-            r`if\s+[\w.]*verify\w*\s*\(.*\)\s*:\s*flash\s*\(`,
-            r`\b\w*(?:public_key|pubkey|PUBLIC_KEY)\w*\s*\.\s*verify\s*\(`,
+            r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?if\s+not\s+[\w.]*verify\w*\s*\(.*\)\s*:(?:\s*(?:print|log[\w.]*)\([^\n]*\))*\s*(?:raise|return|sys\.exit)\b`,
+            r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?if\s+[\w.]*verify\w*\s*\(.*\)\s*:\s*flash\s*\(`,
+            r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?\b(\w+)\s*=\s*[\w.]*verify\w*\s*\([^\n]*\n\s*if\s+not\s+\1\s*:(?:\s*(?:print|log[\w.]*)\([^\n]*\))*\s*(?:raise|return|sys\.exit)\b`,
+            r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?\b\w*(?:public_key|pubkey|PUBLIC_KEY)\w*\s*\.\s*verify\s*\(`,
           ],
           fail: "A failed check does not clearly prevent flashing.",
         },
@@ -1510,7 +1560,10 @@ def apply_update():
           label: "Older versions are refused",
           kind: "require",
           scope: "text",
-          patterns: [r`version\w*["'\])]*\s*(?:<=|>)\s*CURRENT_VERSION`, r`CURRENT_VERSION\s*(?:>=|<)\s*[\w\[\]"'.()]*version`],
+          patterns: [
+            r`if[^\n]*(?:version\w*["'\])]*\s*<=\s*CURRENT_VERSION|CURRENT_VERSION\s*>=\s*[\w\[\]"'.()]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n]*\))*\s*(?:raise|return|sys\.exit)\b`,
+            r`if[^\n]*(?:version\w*["'\])]*\s*>\s*CURRENT_VERSION|CURRENT_VERSION\s*<\s*[\w\[\]"'.()]*version)[^\n]*:(?:\n[ \t]+[^\n]*){0,6}?\bflash\s*\(`,
+          ],
           fail: "An old, vulnerable release could be reinstalled.",
         },
       ],
@@ -1595,7 +1648,7 @@ char.owner_secret.permissions = read
         { id: "pairing", label: "Pairing resists a man in the middle", kind: "directive", key: "pairing", allowed: ["passkey", "numeric_comparison", "oob"], fail: "This pairing method cannot tell the owner from anyone else." },
         { id: "bonding", label: "The owner is remembered", kind: "directive", key: "bonding", allowed: ["true", "yes"], fail: "Keys are not stored between connections." },
         { id: "unlock", label: "Unlock requires authentication", kind: "directive", key: "char.unlock.permissions", allowed: ["write_authenticated", "write_encrypted_mitm"], fail: "Any connected device can write the unlock value." },
-        { id: "secret", label: "The owner secret is not openly readable", kind: "directive", key: "char.owner_secret.permissions", allowed: ["none", "read_authenticated"], fail: "Secret still readable over the air." },
+        { id: "secret", label: "The owner secret is not openly readable", kind: "directive", key: "char.owner_secret.permissions", allowed: ["none", "read_authenticated", "read_encrypted_mitm"], fail: "Secret still readable over the air." },
       ],
     },
     coach: [
@@ -1670,7 +1723,7 @@ ieee80211w=0
 `,
       success: "Patched. The network has its own strong key and resists kicks.",
       rules: [
-        { id: "wpa", label: "Traffic is encrypted with WPA2 or newer", kind: "directive", key: "wpa", allowed: ["2", "3"], fail: "Legacy or no encryption." },
+        { id: "wpa", label: "Traffic is encrypted with WPA2 or newer", kind: "directive", key: "wpa", allowed: ["2"], fail: "Legacy or no encryption." },
         {
           id: "passphrase",
           label: "The passphrase is long and not a factory default",
@@ -1681,7 +1734,7 @@ ieee80211w=0
           fail: "The passphrase is short, common or missing.",
         },
         { id: "wps", label: "WPS is disabled", kind: "forbid", scope: "text", flags: "m", patterns: [r`^[ \t]*wps_state=[12]`], fail: "WPS offers a second, weaker way in." },
-        { id: "pmf", label: "Management frames are protected", kind: "directive", key: "ieee80211w", allowed: ["1", "2"], fail: "Anyone can forge a disconnect." },
+        { id: "pmf", label: "Management frames are protected", kind: "directive", key: "ieee80211w", allowed: ["2"], fail: "Anyone can forge a disconnect." },
       ],
     },
     coach: [
@@ -1763,9 +1816,20 @@ ieee80211w=0
 `,
       success: "Patched. Joining now takes a secret, not a copied address.",
       rules: [
-        { id: "encrypted", label: "The network is encrypted", kind: "directive", key: "wpa", allowed: ["2", "3"], fail: "Everything is still sent in the open." },
+        { id: "encrypted", label: "The network is encrypted", kind: "directive", key: "wpa", allowed: ["2"], fail: "Everything is still sent in the open." },
         { id: "auth-method", label: "Clients authenticate cryptographically", kind: "directive", key: "wpa_key_mgmt", allowed: ["sae", "wpa-eap", "wpa-eap-sha256"], fail: "Joining does not require a strong handshake." },
-        { id: "credential", label: "A real credential or auth server is configured", kind: "require", scope: "text", flags: "m", patterns: [r`^[ \t]*sae_password=\S{12,}`, r`^[ \t]*auth_server_addr=\S+`], fail: "There is nothing strong to check clients against." },
+        {
+          id: "credential",
+          label: "A real credential or auth server is configured",
+          kind: "require",
+          scope: "text",
+          flags: "im",
+          patterns: [
+            r`(?<![\s\S])(?=[\s\S]*^[ \t]*wpa_key_mgmt[ \t]*=[ \t]*SAE\b)(?=[\s\S]*^[ \t]*(?:sae_password|wpa_passphrase)=(?!password|smarthub|admin|qwerty|1234)(?!\d+[ \t]*$)\S{12,})`,
+            r`(?<![\s\S])(?=[\s\S]*^[ \t]*wpa_key_mgmt[ \t]*=[ \t]*WPA-EAP)(?=[\s\S]*^[ \t]*auth_server_addr=\S+)`,
+          ],
+          fail: "There is nothing strong to check clients against.",
+        },
         { id: "pmf", label: "Management frames are required to be protected", kind: "directive", key: "ieee80211w", allowed: ["2"], fail: "Clients can be impersonated or kicked with forged frames." },
         { id: "isolate", label: "Clients cannot reach each other", kind: "directive", key: "ap_isolate", allowed: ["1"], fail: "One intruder can attack every machine." },
       ],
@@ -1862,7 +1926,7 @@ void onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {
           label: "Forged frames are rejected",
           kind: "gate",
           action: { call: "unlockDoors" },
-          facts: [r`^mac==cmac\(`],
+          facts: [r`^mac==cmac\(\w*cmd\w*,\w*(?:counter|ctr|seq|nonce|last)\w*\)$`],
           fail: "The doors can unlock without a matching authentication code.",
         },
         {
@@ -1870,8 +1934,17 @@ void onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {
           label: "Recorded frames cannot be replayed",
           kind: "gate",
           action: { call: "unlockDoors" },
-          fresh: "counter|nonce|seq",
+          fresh: "counter|nonce|seq|last",
           fail: "A captured frame can still unlock the doors.",
+        },
+        {
+          id: "no-bypass",
+          label: "Nothing else drives the lock output",
+          kind: "gate",
+          action: { write: "(?:LED_BUILTIN|13)" },
+          facts: [r`^mac==cmac\(`],
+          vacuous: true,
+          fail: "Another line can unlock the doors without the checks.",
         },
         { id: "unlocks", label: "Genuine requests still unlock", kind: "require", patterns: [r`unlockDoors\s*\(\s*\)\s*;`], fail: "Nothing unlocks the doors any more." },
       ],
@@ -1952,8 +2025,8 @@ default_action = allow
       success: "Patched. Only the control room can reach or write to the PLC.",
       rules: [
         { id: "bind", label: "The service listens on the control network only", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*listen[ \t]*=[ \t]*(?:0\.0\.0\.0|\*|::))(?=(?:[\s\S]*\n)?[ \t]*listen[ \t]*=[ \t]*\d{1,3}(?:\.\d{1,3}){3}:\d+)`], fail: "The gateway still listens on every interface." },
-        { id: "clients", label: "Only known hosts may connect", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*allow_clients[ \t]*=[^\n]*(?:any|\*|0\.0\.0\.0))(?=(?:[\s\S]*\n)?[ \t]*allow_clients[ \t]*=[ \t]*\d)`], fail: "Any address can still connect." },
-        { id: "writers", label: "Only named hosts may write", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*write_clients[ \t]*=[^\n]*(?:any|\*|/(?:0|8|16)\b|0\.0\.0\.0))(?=(?:[\s\S]*\n)?[ \t]*write_clients[ \t]*=[ \t]*(?:\d|none))`], fail: "Writes are still open to too many hosts." },
+        { id: "clients", label: "Only known hosts may connect", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*allow_clients[ \t]*=[^\n]*(?:any|\*|(?<![\d.])0\.0\.0\.0(?![\d.])|10\.20\.0\.77(?!\d)|/(?:\d|1\d|2[0-7])(?!\d)))(?=(?:[\s\S]*\n)?[ \t]*allow_clients[ \t]*=[ \t]*\d)`], fail: "The attacker's address, or a whole network containing it, can still connect." },
+        { id: "writers", label: "Only named hosts may write", kind: "require", scope: "text", patterns: [r`^(?![\s\S]*write_clients[ \t]*=(?![ \t]*(?:none|10\.20\.0\.10(?:/32)?)[ \t]*(?:\n|$)))(?=(?:[\s\S]*\n)?[ \t]*write_clients[ \t]*=)`], fail: "Writes are open to more than the one operator station." },
         { id: "default-deny", label: "Everything else is denied", kind: "directive", key: "default_action", allowed: ["deny", "drop", "reject"], fail: "Unlisted traffic is still allowed." },
       ],
     },
@@ -2040,7 +2113,7 @@ void handle(String token, bool on) {
 `,
       success: "Patched. Guessing stalls and the relay cannot be hammered.",
       rules: [
-        { id: "no-default", label: "No default or short token", kind: "forbid", scope: "text", flags: "i", patterns: [r`\b\w*(?:token|password|secret|key)\w*\s*=\s*"(?:admin|1234\d*|password\d*|relay\d*|default|[^"\n]{1,7})"`], fail: "The token is a default or far too short." },
+        { id: "no-default", label: "No default or short token", kind: "forbid", scope: "text", flags: "i", patterns: [r`(?:#\s*define\s+(?=\w*?(?:token|password|secret|key))\w+\s+|\b(?=\w*?(?:token|password|secret|key))\w+\s*(?:\[[^\]]*\]\s*)?[=(]\s*)"(?:admin|1234\d*|password\d*|relay\d*|default|[^"\n]{1,7})"`], fail: "The token is a default or far too short." },
         {
           id: "auth",
           label: "Commands still require the token",
@@ -2049,8 +2122,24 @@ void handle(String token, bool on) {
           facts: [r`==\w*token\w*(?:\(.*\))?$`, r`==hmac\w*\(`],
           fail: "The relay can switch without a matching token.",
         },
-        { id: "lockout", label: "Repeated failures are locked out", kind: "fresh-value", names: "fail|attempt|strike|tries|retry|retries|bad|wrong|miss", fail: "An attacker can guess forever." },
-        { id: "interval", label: "The relay cannot be switched rapidly", kind: "require", patterns: [r`^(?=[\s\S]*=\s*millis\s*\(\s*\))(?=[\s\S]*millis\s*\(\s*\)\s*-\s*\w+\s*(?:<=?|>=?))`], fail: "Commands switch the load as fast as they arrive." },
+        {
+          id: "lockout",
+          label: "Repeated failures are locked out",
+          kind: "gate",
+          action: { write: "RELAY_PIN" },
+          facts: [r`^(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+<=?(?:\d+|(?=\w*?(?:max|limit))\w+)$`],
+          fail: "An attacker can guess forever: the relay still answers after many failures.",
+        },
+        { id: "counted", label: "Failures are counted", kind: "require", flags: "i", patterns: [r`\b(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+\s*(?:\+\+|\+=)|\+\+\s*(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+`], fail: "Nothing adds up the failed attempts." },
+        {
+          id: "interval",
+          label: "The relay cannot be switched rapidly",
+          kind: "gate",
+          action: { write: "RELAY_PIN" },
+          facts: [r`^(?:millis\(\)|now)-\w+>=?(?:\d{3,}(?:UL|L)?|(?=\w*?(?:interval|min|period|cooldown|gap|delay))\w+)$`],
+          fail: "Commands switch the load as fast as they arrive.",
+        },
+        { id: "stamped", label: "Each switch restarts the clock", kind: "require", patterns: [r`=\s*(?:millis\s*\(\s*\)|now\b)\s*;`], fail: "The time of the last switch is never recorded." },
         { id: "switches", label: "Valid commands still switch the load", kind: "require", patterns: [r`digitalWrite\s*\(\s*RELAY_PIN`], fail: "The relay is never driven." },
       ],
     },
