@@ -40,10 +40,7 @@ export function SidePanel() {
     <aside
       className={`flex w-full flex-col border-line bg-panel max-lg:border-t lg:w-(--panel-width,400px) lg:max-w-[60vw] lg:shrink-0 ${
         state.activeTab === "brief" ? "max-lg:shrink-0" : "min-h-0 flex-1 lg:flex-none"
-      } ${
-        // Code needs more room than prose.
-        state.activeTab === "patch" ? "xl:w-(--panel-width,480px)" : "xl:w-(--panel-width,440px)"
-      }`}
+      } xl:w-(--panel-width,460px)`}
     >
       <div className="flex shrink-0 items-center gap-2 p-3 max-lg:hidden">
         <div

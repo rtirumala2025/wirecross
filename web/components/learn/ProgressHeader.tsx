@@ -52,7 +52,7 @@ export function ProgressHeader({
         </p>
       </div>
 
-      <div role="group" aria-label="Filter by track" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none]">
+      <div role="group" aria-label="Filter by track" className="flex flex-wrap gap-1.5">
         {FILTERS.map((item) => (
           <button
             key={item.id}

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function LearnPage() {
   return (
     <div className="min-h-dvh">
-      <SiteHeader />
+      <SiteHeader narrow />
       <main className="mx-auto max-w-xl px-4 py-6">
         <h1 className="mb-4 text-[22px] font-semibold tracking-tight">Skill map</h1>
         <PcbSkillMap />

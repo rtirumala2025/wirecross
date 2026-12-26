@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ConnectionNotice } from "@/components/ConnectionNotice";
 import { StatusBar } from "@/components/StatusBar";
+import { focusCoachOpener } from "./focus";
 import { TopBar } from "@/components/TopBar";
 import { TopologyCanvas } from "@/components/canvas/TopologyCanvas";
 import { stackHeight } from "@/components/canvas/stacked";
@@ -32,12 +33,12 @@ function useLabShortcuts() {
         deployPatch();
       } else if (event.key === "Escape" && state.coachOpen) {
         dispatch({ type: "COACH", open: false });
-        document.getElementById("coach-toggle")?.focus();
+        focusCoachOpener(state.activeTab);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.coachOpen, dispatch, deployPatch]);
+  }, [state.coachOpen, state.activeTab, dispatch, deployPatch]);
 }
 
 /** Phone and tablet navigation: one view at a time. */
@@ -56,6 +57,7 @@ function ViewTabs() {
       {views.map(({ label, tab }) => (
         <button
           key={tab}
+          id={`view-${tab}`}
           type="button"
           aria-current={current === tab ? "true" : undefined}
           onClick={() => {
@@ -97,7 +99,7 @@ function SplitHandle({ width }: { width: number | null }) {
       aria-label="Resize side panel"
       aria-valuemin={MIN_WIDTH}
       aria-valuemax={MAX_WIDTH}
-      aria-valuenow={width ?? 440}
+      aria-valuenow={width ?? 460}
       tabIndex={0}
       onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
       onPointerMove={onPointerMove}

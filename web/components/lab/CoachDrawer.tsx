@@ -2,6 +2,7 @@
 
 import { Lock, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { focusCoachOpener } from "./focus";
 import { useLab } from "@/context/LabContext";
 import { COACH_TIERS, xpFor } from "@/lib/engine/coach";
 
@@ -20,14 +21,14 @@ export function CoachDrawer() {
 
   function close() {
     dispatch({ type: "COACH", open: false });
-    document.getElementById("coach-toggle")?.focus();
+    focusCoachOpener(state.activeTab);
   }
 
   return (
     <aside
       id="coach-drawer"
       aria-labelledby="coach-title"
-      className="panel-enter z-30 flex flex-col border-line-hover bg-elevated max-lg:absolute max-lg:inset-0 lg:fixed lg:bottom-10 lg:left-4 lg:max-h-[75dvh] lg:w-[380px] lg:rounded-lg lg:border"
+      className="panel-enter z-30 flex flex-col border-line-hover bg-elevated max-lg:absolute max-lg:inset-0 lg:fixed lg:bottom-10 lg:left-16 lg:max-h-[75dvh] lg:w-[380px] lg:rounded-lg lg:border"
     >
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-hover p-4">
         <div>

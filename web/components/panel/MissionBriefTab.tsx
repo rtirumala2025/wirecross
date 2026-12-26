@@ -6,7 +6,7 @@ import { useLab } from "@/context/LabContext";
 import { ShareCard } from "@/components/ShareCard";
 import { CATALOG } from "@/lib/curriculum/catalog";
 import { milestoneFor } from "@/lib/curriculum/discover";
-import { rankFor } from "@/lib/curriculum/progression";
+import { nextOpenLab, rankFor } from "@/lib/curriculum/progression";
 import { UNITS } from "@/lib/curriculum/units";
 import { useProgress } from "@/lib/storage/progress-store";
 
@@ -28,13 +28,13 @@ function Debrief() {
   const { progress, totalXp } = useProgress();
   const { summary, realWorld, cwe } = lab.debrief;
   const milestone = milestoneFor(CATALOG, UNITS, progress, lab.slug);
-  const next = CATALOG[CATALOG.findIndex((item) => item.slug === lab.slug) + 1];
+  const next = nextOpenLab(progress, lab.slug);
 
   return (
     <section aria-labelledby="debrief-title" className="rounded-lg border border-hardened p-4">
       <h3 id="debrief-title" className="flex items-center gap-2 text-[15px] font-semibold text-hardened">
         <Check className="size-4" aria-hidden />
-        Debrief · <span className="tabular-nums">{record?.xpEarned ?? 0} XP earned</span>
+        <span className="tabular-nums">Debrief · {record?.xpEarned ?? 0} XP earned</span>
       </h3>
       <p className="mt-2 text-[15px] leading-[22px]">{summary}</p>
       <p className="mt-3 text-[13px] leading-5 text-muted">{realWorld}</p>
@@ -95,6 +95,9 @@ export function MissionBriefTab() {
           <Objective done={record?.flagCaptured ?? false} label="Attack: capture the secret" />
           <Objective done={completed} label="Defense: deploy a verified patch" />
         </ul>
+        {completed && !record?.flagCaptured && (
+          <p className="text-[13px] text-muted">The patch closed the hole. Reset the lab to try the attack on the unpatched device.</p>
+        )}
       </div>
 
       {completed && <Debrief />}

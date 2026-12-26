@@ -9869,7 +9869,7 @@
             "y": 0,
             "status": "vulnerable",
             "interfaces": [
-              "TCP 1883"
+              "MQTT"
             ],
             "details": [
               {

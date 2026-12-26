@@ -334,7 +334,7 @@ def unlock(device_id):
     },
     nodes: [
       { id: "intruder", kind: "host", title: "Your laptop", role: "In a wall port", x: 0, y: 0, interfaces: ["ETH"], details: [{ label: "Credentials", value: "None" }] },
-      { id: "gateway", kind: "service", title: "Building gateway", role: "Message broker", x: 420, y: 0, status: "vulnerable", interfaces: ["TCP 1883"], details: [{ label: "Config", value: "gateway.conf" }] },
+      { id: "gateway", kind: "service", title: "Building gateway", role: "Message broker", x: 420, y: 0, status: "vulnerable", interfaces: ["MQTT"], details: [{ label: "Config", value: "gateway.conf" }] },
       { id: "hvac", kind: "arduino", title: "HVAC controller", role: "Takes commands", x: 420, y: 300, interfaces: ["MQTT"], details: [{ label: "Commands", value: "Unsigned" }] },
     ],
     edges: [

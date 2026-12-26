@@ -45,9 +45,12 @@ function HardwareNodeCard({ data, selected }: NodeProps<HardwareNodeType>) {
         <span className="truncate text-[15px] font-semibold">{data.title}</span>
       </div>
       <p className="mt-2 text-[13px] text-muted">{data.role}</p>
-      <div className="mt-2">
-        <StatusBadge status={data.status} />
-      </div>
+      {/* A badge marks a security state; a device nobody has judged needs none. */}
+      {data.status !== "inspecting" && (
+        <div className="mt-2">
+          <StatusBadge status={data.status} />
+        </div>
+      )}
       <ul className="mt-3 flex flex-wrap gap-1">
         {data.interfaces.map((tag) => (
           <li

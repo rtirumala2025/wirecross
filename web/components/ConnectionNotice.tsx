@@ -28,7 +28,7 @@ export function ConnectionNotice({ className = "" }: { className?: string }) {
       {(!online || expired) && (
         <p className={`border-line bg-elevated px-3 py-2 text-[13px] ${className}`}>
           {!online ? (
-            "You're offline. Code and progress are saved in this browser and sync when you reconnect."
+            `You're offline. Code and progress are saved in this browser${state.status === "signed-in" ? " and sync when you reconnect" : ""}.`
           ) : (
             <>
               Your sign-in expired. Your code and progress are saved in this browser.{" "}

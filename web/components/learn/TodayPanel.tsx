@@ -30,7 +30,7 @@ export function TodayPanel({ progress, pads }: { progress: UserProgress; pads: M
           <ArrowRight className="size-4 shrink-0 text-copper" aria-hidden />
         </Link>
       )}
-      {today && (
+      {today && today.slug !== next?.slug && (
         <Link href={`/lab/${today.slug}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-elevated">
           <span className="shrink-0 text-xs font-medium text-muted">Lab of the day</span>
           <span className="min-w-0 flex-1 truncate text-right text-[13px]">{today.title}</span>
@@ -46,7 +46,7 @@ export function TodayPanel({ progress, pads }: { progress: UserProgress; pads: M
             <span
               key={entry.day}
               title={`${entry.day}: ${entry.count}`}
-              className={`max-w-6 flex-1 rounded-sm ${entry.count ? "bg-copper" : "bg-elevated"}`}
+              className={`max-w-6 flex-1 rounded-sm ${entry.count ? "bg-copper" : "bg-line-hover"}`}
               style={{ height: entry.count ? `${Math.min(100, 40 + entry.count * 20)}%` : "25%" }}
             />
           ))}

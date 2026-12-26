@@ -122,7 +122,7 @@ export function LoginPanel() {
       <div className="mt-6 flex flex-col gap-1 border-t border-line pt-4">
         <Link
           href="/learn"
-          className="flex h-10 items-center justify-center rounded-lg text-[13px] font-medium text-muted hover:text-fg"
+          className="flex h-10 items-center justify-center rounded-lg border border-line-hover text-[13px] font-medium hover:border-muted"
         >
           {signedIn ? "Open the skill map" : "Continue as Guest"}
         </Link>

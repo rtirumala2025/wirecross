@@ -18,7 +18,7 @@ export interface HardwareIconProps {
 const ACCENT: Record<SecurityStatus, string> = {
   vulnerable: "text-vulnerable",
   hardened: "text-hardened",
-  inspecting: "text-warning",
+  inspecting: "text-muted",
 };
 
 function accentOf(status: SecurityStatus | undefined): string | undefined {

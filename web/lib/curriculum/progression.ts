@@ -58,6 +58,16 @@ export const RANKS = [
   { name: "Fleet Defender", xp: 5000 },
 ] as const;
 
+/** The first open, unfinished lab after `slug`, wrapping round to earlier ones. */
+export function nextOpenLab(progress: UserProgress, slug: string) {
+  const pads = padStates(progress, false);
+  const at = CATALOG.findIndex((lab) => lab.slug === slug);
+  return [...CATALOG.slice(at + 1), ...CATALOG.slice(0, at)].find((lab) => {
+    const state = pads.get(lab.slug)?.state;
+    return state !== "completed" && state !== "locked";
+  });
+}
+
 export function rankFor(xp: number) {
   const index = RANKS.findLastIndex((rank) => xp >= rank.xp);
   return { current: RANKS[index], next: RANKS[index + 1] ?? null };

@@ -64,7 +64,9 @@ function SelectionSummary() {
     return (
       <p className="flex items-center gap-2 border-y border-line py-2 text-[13px] text-muted">
         <MousePointerClick className="size-4 shrink-0" aria-hidden />
-        Click a device or wire to inspect it.
+        <span>
+          Click a device or wire<span className="lg:hidden"> in Topology</span> to inspect it.
+        </span>
       </p>
     );
   }
@@ -183,7 +185,7 @@ export function InspectorTab() {
           ref={logRef}
           role="log"
           aria-label="Serial and network log"
-          className="flex max-h-72 min-h-0 flex-1 flex-col overflow-y-auto"
+          className="flex min-h-0 flex-1 basis-0 flex-col overflow-y-auto"
         >
           {logs.length === 0 ? (
             <p className="m-auto p-3 text-[13px] text-muted">
@@ -204,7 +206,7 @@ export function InspectorTab() {
                     {SEVERITY[entry.severity].tag && `[${SEVERITY[entry.severity].tag}] `}
                     {entry.ascii}
                   </span>
-                  <span className="col-start-3 break-words text-subtle">{entry.hex}</span>
+                  {entry.direction !== "SYS" && <span className="col-start-3 break-words text-muted">{entry.hex}</span>}
                 </div>
               ))}
             </div>

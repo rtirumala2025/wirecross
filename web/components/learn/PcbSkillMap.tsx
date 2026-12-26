@@ -47,9 +47,8 @@ export function PcbSkillMap() {
   const guest = authState === "signed-out";
   const pads = padStates(progress, accountsAvailable && guest);
   const units = UNITS.filter((unit) => filter === "all" || unit.track === filter);
-  const found = isSearching(query)
-    ? filterLabs(CATALOG, UNITS, query, progress).filter((lab) => units.some((u) => u.id === lab.unitId))
-    : null;
+  // Search covers every track, whichever one is selected above.
+  const found = isSearching(query) ? filterLabs(CATALOG, UNITS, query, progress) : null;
   const nextUnit = CATALOG.find((lab) => pads.get(lab.slug)!.state === "next")?.unitId ?? UNITS[0].id;
   const footer = `${rankFor(totalXp).current.name} · ${totalXp} XP`;
 

@@ -1,12 +1,23 @@
 "use client";
 
 import { Check, X } from "lucide-react";
+import Link from "next/link";
 import { useLab } from "@/context/LabContext";
+import { nextOpenLab } from "@/lib/curriculum/progression";
+import { useProgress } from "@/lib/storage/progress-store";
 
 /** Deploy results, one security property at a time. */
 export function PatchDiagnostics() {
-  const { state } = useLab();
+  const { lab, state, dispatch } = useLab();
   const { verification, notice } = state;
+  const { progress } = useProgress();
+  const next = verification?.passed ? nextOpenLab(progress, lab.slug) : undefined;
+
+  function showDebrief() {
+    dispatch({ type: "SET_TAB", tab: "brief" });
+    // Wait for the brief to be shown before moving to it.
+    requestAnimationFrame(() => document.getElementById("debrief-title")?.scrollIntoView({ block: "start" }));
+  }
 
   return (
     <div aria-live="polite" className="max-h-[45%] shrink-0 overflow-y-auto">
@@ -39,6 +50,19 @@ export function PatchDiagnostics() {
               );
             })}
           </ul>
+          {verification.passed && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={showDebrief} className="min-h-9 flex-1 rounded-lg bg-copper px-3 text-[13px] font-semibold text-canvas hover:opacity-90">
+                View debrief
+              </button>
+              <Link
+                href={next ? `/lab/${next.slug}` : "/learn"}
+                className="flex min-h-9 flex-1 items-center justify-center rounded-lg border border-line-hover px-3 text-[13px] font-medium hover:border-muted"
+              >
+                {next ? "Next lab" : "Skill map"}
+              </Link>
+            </div>
+          )}
         </section>
       )}
     </div>
