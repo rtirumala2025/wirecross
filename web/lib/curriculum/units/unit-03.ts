@@ -256,6 +256,7 @@ void loop() {
           ],
         },
         { id: "drives", label: "Valid commands still drive the motor", kind: "require", patterns: [r`analogWrite\s*\(\s*MOTOR_PIN`], fail: "The motor is no longer driven." },
+        { id: "floor", label: "Speed cannot be negative", kind: "any", rules: [{ id: "low", label: "Speed is checked against zero", kind: "gate", action: { call: "analogWrite" }, facts: [r`^speed>=?(?:0|1)$`, r`^speed>-1$`], fail: "A negative speed reaches the motor." }, { id: "clamped", label: "Speed is clamped", kind: "require", patterns: [r`(?:\bspeed\s*=\s*|analogWrite\s*\(\s*MOTOR_PIN\s*,\s*)constrain\s*\([^;]*,\s*0\s*,`], fail: "The value used is not clamped at zero." }], fail: "A negative speed such as -1 drives the motor at full power." },
       ],
     },
     coach: [
@@ -337,7 +338,7 @@ void loop() {
 `,
       success: "Patched. Right and wrong guesses now look identical from outside.",
       rules: [
-        { id: "no-early", label: "The check never stops early", kind: "forbid", patterns: [r`guess\s*\[[^\]]*\]\s*(?:!=|==)[^;{]*\)\s*\{?\s*(?:return|break)`, r`\b(?:strn?cmp|memcmp)\s*\(`], fail: "The comparison still returns sooner when an early digit is wrong." },
+        { id: "no-early", label: "The check never stops early", kind: "forbid", patterns: [r`(?:guess|PIN)\s*\[[^\]]*\]\s*(?:!=|==)[^;{]*\)\s*(?:\{\s*)?(?:return|break)`, r`(?:!=|==)\s*(?:guess|PIN)\s*\[[^\]]*\][^;{]*\)\s*(?:\{\s*)?(?:return|break)`, r`\b(?:strn?cmp|memcmp)\s*\(`], fail: "The comparison still returns sooner when an early digit is wrong." },
         {
           id: "accumulate",
           label: "Every digit is always compared",
@@ -350,6 +351,8 @@ void loop() {
         },
         { id: "limited", label: "Failed attempts are counted", kind: "require", patterns: [r`\b(?=\w*?(?:fail|attempt|tries|wrong))\w+\s*(?:\+\+|\+=)|\+\+\s*(?=\w*?(?:fail|attempt|tries|wrong))\w+`], flags: "i", fail: "An attacker can still try forever." },
         { id: "opens", label: "The right PIN still opens the safe", kind: "require", patterns: [r`openSafe\s*\(\s*\)\s*;`], fail: "Nothing opens the safe any more." },
+        { id: "checked", label: "The safe opens only on a match", kind: "gate", action: { call: "openSafe" }, facts: [r`^\w*(?:check|verify|match|equal|valid|compare|pin)\w*\(.*\)(?::true|==true|!=false)$`, r`^\w+==0$`, r`^(?:timingsafe_bcmp|timingsafe_memcmp|crypto_verify_\d+|CRYPTO_memcmp|consttime_memequal)\(.*\)(?::false|==0)$`], fail: "openSafe() can run whether or not the PIN matched." },
+        { id: "enforced", label: "Too many failures stop further tries", kind: "gate", action: { call: "openSafe" }, facts: [r`^(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+<=?(?:\d+|(?=\w*?(?:max|limit))\w+)$`, r`^(?:millis\(\)|now)>=?\w*(?:lock|until|backoff|next)\w*$`, r`^(?:millis\(\)|now)-\w+>=?\w+$`], fail: "Failures are counted, but nothing stops the next guess." },
       ],
     },
     coach: [
@@ -422,19 +425,20 @@ def encrypt_report(reading: bytes) -> bytes:
 `,
       success: "Patched. Each report gets a fresh nonce that travels with it.",
       rules: [
-        { id: "no-fixed", label: "No constant nonce is used", kind: "forbid", scope: "text", flags: "m", patterns: [r`^\w*NONCE\w*\s*=`, r`\.encrypt\s*\(\s*(?:bytes\s*\(|b["'])`], fail: "A nonce fixed at load time is shared by every message." },
+        { id: "no-fixed", label: "No constant nonce is used", kind: "forbid", scope: "text", flags: "m", patterns: [r`^(?!NONCE_(?:SIZE|LEN|LENGTH|BYTES)\b)\w*NONCE\w*\s*=`, r`\.encrypt\s*\(\s*(?:bytes\s*\(|b[\"'])`], fail: "A nonce fixed at load time is shared by every message." },
         {
           id: "fresh",
           label: "Each message gets a new nonce",
           kind: "any",
           fail: "Nothing inside the function produces a nonce that differs between calls.",
           rules: [
-            { id: "random", label: "Random nonce", kind: "require", patterns: [r`def\s+encrypt_report[\s\S]*\b(?:os\s*\.\s*urandom|secrets\s*\.\s*token_bytes)\s*\(\s*12\s*\)`], fail: "No random nonce." },
-            { id: "counter", label: "Counter nonce", kind: "require", patterns: [r`def\s+encrypt_report[\s\S]*\w*counter\w*\s*\+=\s*1[\s\S]*\.to_bytes\s*\(\s*12\b`], fail: "No counter nonce." },
+            { id: "random", label: "Random nonce", kind: "require", patterns: [r`def\s+encrypt_report[\s\S]*\b(?:os\s*\.\s*urandom|secrets\s*\.\s*token_bytes)\s*\(\s*(?:12|NONCE_(?:SIZE|LEN|LENGTH|BYTES))\s*\)`], fail: "No random nonce." },
+            { id: "counter", label: "Counter nonce", kind: "require", patterns: [r`^(?=[\s\S]*?counter\w*\s*=\s*\w*(?:load|read|restore)\w*\s*\()(?=[\s\S]*?(?:save|store|write|persist)\w*\s*\([^)\n]*counter)[\s\S]*?def\s+encrypt_report[\s\S]*?counter\w*\s*\+=\s*1[\s\S]*?\.to_bytes\s*\(\s*12\b`], fail: "A counter must be loaded at start and saved, or it repeats after a reboot." },
           ],
         },
         { id: "sent", label: "The receiver learns the nonce", kind: "require", patterns: [r`return\s+[^\n]*\bnonce\b[^\n]*\+`], fail: "The gateway cannot decrypt without the nonce that was used." },
-        { id: "encrypts", label: "Reports are still encrypted", kind: "require", patterns: [r`AESGCM\s*\(\s*KEY\s*\)\s*\.\s*encrypt\s*\(`], fail: "The report is no longer encrypted." },
+        { id: "encrypts", label: "Reports are still encrypted", kind: "require", patterns: [r`AESGCM\s*\(\s*KEY\s*\)\s*\.\s*encrypt\s*\(`, r`\b(\w+)\s*=\s*AESGCM\s*\(\s*KEY\s*\)[\s\S]*?\b\1\s*\.\s*encrypt\s*\(`], fail: "The report is no longer encrypted." },
+        { id: "once", label: "Each message draws its own nonce", kind: "forbid", flags: "m", patterns: [r`def\s+encrypt_report\s*\([^\n]*\bnonce\b[^\n]*=`, r`^[ \t]+nonce\s*(?::[^=\n]*)?=(?!=)[\s\S]*?^[ \t]+nonce\s*(?::[^=\n]*)?=(?!=)`], fail: "The nonce is fixed when the function is defined, or replaced afterwards." },
       ],
     },
     coach: [
@@ -581,6 +585,7 @@ void onPress(uint32_t counter, uint32_t tag) {
           fail: "Another line can open the door without the checks.",
         },
         { id: "opens", label: "A genuine press still opens the door", kind: "require", patterns: [r`openDoor\s*\(\s*\)\s*;`], fail: "Nothing opens the door any more." },
+        { id: "one-copy", label: "The counter is stored in one place", kind: "forbid", patterns: [r`EEPROM\s*\.\s*get\s*\(\s*(\w+)\s*,\s*lastCounter\b[\s\S]*?EEPROM\s*\.\s*get\s*\(\s*(?!\1\b)\w+\s*,\s*lastCounter\b`], fail: "The counter is loaded from a second address, replacing the saved one." },
       ],
     },
     coach: [

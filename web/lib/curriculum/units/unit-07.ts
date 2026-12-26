@@ -59,7 +59,7 @@ fuses.locked = false
         { id: "jtag", label: "JTAG is off", kind: "directive", key: "debug.jtag", allowed: ["disabled", "off", "false", "no", "0"], fail: "The chip still answers an enumeration scan." },
         { id: "swd", label: "The two-wire debug port is off", kind: "directive", key: "debug.swd", allowed: ["disabled", "off", "false", "no", "0"], fail: "A second debug route is still open." },
         { id: "shell", label: "No console shell ships", kind: "directive", key: "debug.uart_shell", allowed: ["disabled", "off", "false", "no", "0"], fail: "The serial pads still hand out a shell." },
-        { id: "fused", label: "The setting is burned into the chip", kind: "directive", key: "fuses.locked", allowed: ["true", "yes", "1"], fail: "Anyone with a programmer can switch debugging back on." },
+        { id: "fused", label: "The setting is burned into the chip", kind: "directive", key: "fuses.locked", allowed: ["true", "yes", "1", "enabled", "on"], fail: "Anyone with a programmer can switch debugging back on." },
       ],
     },
     coach: [
@@ -128,8 +128,9 @@ void onImage(const Image& img) {
       success: "Patched. Genuine but outdated images are refused.",
       rules: [
         { id: "newer", label: "Older images are never flashed", kind: "gate", action: { call: "flashImage" }, facts: [r`^[\w.>-]*ver\w*>=?\w*(?:installed|current|min|stored|floor)\w*$`], fail: "An image with a lower version number can still reach flash." },
-        { id: "signed", label: "The signature is still enforced", kind: "require", patterns: [r`!\s*verifySignature\s*\([^)]*\)\s*\)\s*(?:return|\{[^}]*return)|if\s*\(\s*verifySignature\s*\([^)]*\)[^{;]*\)\s*\{[^}]*flashImage`], fail: "An unsigned image could be flashed." },
+        { id: "signed", label: "The signature is still enforced", kind: "gate", action: { call: "flashImage" }, facts: [r`^verifySignature\(.*\)(?::true|==true|!=false)$`], fail: "An unsigned image could be flashed." },
         { id: "remembered", label: "The new version is recorded", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\([^;]*\bversion\b`], fail: "The device forgets what it has installed." },
+        { id: "loaded", label: "The installed version is read back", kind: "require", patterns: [r`EEPROM\s*\.\s*get\s*\([^;,]*,\s*(\w+)\s*\)[\s\S]*?(?:[<>]=?\s*\1\b|\b\1\s*[<>]=?)`, r`\b(\w+)\s*=\s*EEPROM\s*\.\s*read\s*\([\s\S]*?(?:[<>]=?\s*\1\b|\b\1\s*[<>]=?)`], fail: "The version being compared against is never loaded from storage." },
       ],
     },
     coach: [
@@ -274,10 +275,12 @@ void loop() {
 `,
       success: "Patched. A cut wire now looks like an open lid, and the kiosk remembers.",
       rules: [
-        { id: "failsafe", label: "A broken loop counts as tampering", kind: "gate", action: { call: "serveRequests" }, facts: [r`^digitalRead\(TAMPER_PIN\)==LOW$`, r`^digitalRead\(TAMPER_PIN\)!=HIGH$`], fail: "Requests are still served when the pin floats high, which is what a cut wire does." },
+        { id: "failsafe", label: "A broken loop counts as tampering", kind: "gate", action: { call: "serveRequests" }, facts: [r`^digitalRead\(TAMPER_PIN\)==LOW$`, r`^digitalRead\(TAMPER_PIN\)!=HIGH$`, r`^digitalRead\(TAMPER_PIN\):false$`], fail: "Requests are still served when the pin floats high, which is what a cut wire does." },
         { id: "latched", label: "The verdict is stored", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:put|write|update)\s*\(`], fail: "Power-cycling the kiosk forgets that it was opened." },
         { id: "recalled", label: "The stored verdict is checked", kind: "require", patterns: [r`EEPROM\s*\.\s*(?:get|read)\s*\(`], fail: "Nothing reads the stored verdict back." },
         { id: "wipes", label: "Keys are destroyed", kind: "require", patterns: [r`wipeKeys\s*\(\s*\)\s*;`], fail: "The keys survive an intrusion." },
+        { id: "obeyed", label: "The stored tamper flag is checked", kind: "require", patterns: [r`\bif\s*\(\s*!?\s*EEPROM\s*\.\s*read\s*\(`, r`\b(\w+)\s*=\s*EEPROM\s*\.\s*read\s*\([\s\S]*?\b(?:if|while)\s*\([^;{}]*\b\1\b`, r`EEPROM\s*\.\s*get\s*\([^;,]*,\s*(\w+)\s*\)[\s\S]*?\b(?:if|while)\s*\([^;{}]*\b\1\b`], fail: "The flag is read, but nothing acts on it." },
+        { id: "pulled", label: "A cut wire reads as open", kind: "require", patterns: [r`pinMode\s*\(\s*TAMPER_PIN\s*,\s*INPUT_PULLUP\s*\)`], fail: "Without INPUT_PULLUP a cut wire leaves the pin floating." },
       ],
     },
     coach: [
@@ -354,6 +357,8 @@ void boot() {
         { id: "app", label: "The application is verified before it runs", kind: "gate", action: { call: "startApp" }, facts: [r`^verifyImage\(app,\w+\)==VERIFIED$`], fail: "The application can run without passing verification." },
         { id: "anchor", label: "The key cannot be rewritten", kind: "require", patterns: [r`^(?![\s\S]*\breadFlashKey\b)[\s\S]*\breadOtpKey\s*\(`], fail: "The verification key still comes from memory an attacker can replace." },
         { id: "no-fallback", label: "Nothing unsigned ever boots", kind: "forbid", patterns: [r`\bbootUnsigned\b`], fail: "A failed check still leads to running unverified code." },
+        { id: "one-key", label: "Only the fused key is trusted", kind: "forbid", patterns: [r`\bKey\s+\w+\s*=(?!\s*readOtpKey\b)`, r`\b(\w+)\s*=\s*readOtpKey\s*\([\s\S]*?\b\1\s*=(?!=)`], fail: "A key from somewhere else can reach verification." },
+        { id: "same-image", label: "What was verified is what runs", kind: "forbid", patterns: [r`\bverifyImage\s*\(\s*(\w+)\b[\s\S]*?\b\1\s*=(?!=)`], fail: "The image is replaced after it was verified." },
       ],
     },
     coach: [

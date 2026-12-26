@@ -71,7 +71,7 @@ interface RuleBase {
 
 export type VerifierRule =
   /** `code` scope blanks string literals; `text` keeps them. Comments are always removed. */
-  | (RuleBase & { kind: "require" | "forbid"; patterns: string[]; flags?: string; scope?: "code" | "text" })
+  | (RuleBase & { kind: "require" | "forbid"; patterns: string[]; flags?: string; scope?: "code" | "text"; roots?: string[] })
   /** A secret never reaches output. `strict` also refuses any other untransformed variable. */
   | (RuleBase & { kind: "no-leak"; secrets: string[]; literals?: string[]; ports: string[]; strict?: boolean })
   /** Every active `key value` line uses an allowed value, and at least one exists. */

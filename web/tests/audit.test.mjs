@@ -73,7 +73,8 @@ t('missing-crc-integrity','over-limit only logs',false,cr(chk+'if (speed > 120) 
 t('missing-crc-integrity','lower bound only',false,cr(chk+'if (speed < 0) return; analogWrite(MOTOR_PIN, speed);'));
 t('missing-crc-integrity','constrain result discarded',false,cr(chk+'constrain(speed, 0, 120); analogWrite(MOTOR_PIN, speed);'));
 t('missing-crc-integrity','crc over empty string',false,cr('if (crc8("") != received) return; if (speed > 120) return; analogWrite(MOTOR_PIN, speed);'));
-t('missing-crc-integrity','const int maxSpeed = 120',true,cr(chk+'const int maxSpeed = 120; if (speed > maxSpeed) return; analogWrite(MOTOR_PIN, speed);'));
+t('missing-crc-integrity','const int maxSpeed = 120',true,cr(chk+'const int maxSpeed = 120; if (speed < 0 || speed > maxSpeed) return; analogWrite(MOTOR_PIN, speed);'));
+t('missing-crc-integrity','upper bound only lets VAL:-1 through',false,cr(chk+'if (speed > 120) return; analogWrite(MOTOR_PIN, speed);'));
 // rolling
 const ro=F('rolling-code-desync');
 t('rolling-code-desync','reference fix saves and reloads',true,ro);

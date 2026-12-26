@@ -218,13 +218,20 @@ function facts(
 
   const name = text.replace(/\s*\(.*\)$/, "");
   const meaning = definitions.get(name);
+  const isCall = /^[\w.]+\s*\([^]*\)$/;
   // Each name is expanded once per condition, so definitions that mention each other cannot multiply.
   const key = `${name} ${truth}`;
   if (meaning && !expanded.has(key) && (comparison(meaning) || equality(meaning) || compared(meaning) || /&&|\|\|/.test(meaning))) {
     expanded.add(key);
     return next(meaning, truth);
   }
-  return [];
+  // `bool ok = verify(x); if (ok)` asks the same question as `if (verify(x))`.
+  if (meaning && isCall.test(meaning) && !expanded.has(key)) {
+    expanded.add(key);
+    return next(meaning, truth);
+  }
+  // A yes/no call is a fact of its own: `verify(image):true`.
+  return isCall.test(text) ? [`${tidy(text)}:${truth}`] : [];
 }
 
 /* ---------- Walking the sketch ---------- */
@@ -235,8 +242,14 @@ const nameOf = (header: string) => /\b([A-Za-z_]\w*)\s*\(/.exec(header)?.[1] ?? 
 
 /** Whether control always leaves the enclosing function or loop here. */
 function exits(statement: Statement): boolean {
-  if (statement.type === "simple") return /^(?:return|continue|break)\b/.test(statement.text);
-  if (statement.type === "block") return statement.header === "" && statement.body.some(exits);
+  if (statement.type === "simple") {
+    return /^(?:return|continue|break)\b|^(?:halt|abort|panic|esp_restart|ESP\s*\.\s*restart)\s*\(/.test(statement.text);
+  }
+  if (statement.type === "block") {
+    // A loop with no way out stops the program here, like a return.
+    if (/^(?:while\((?:true|1)\)|for\(\s*;\s*;\s*\))$/.test(statement.header)) return !JSON.stringify(statement.body).includes("break");
+    return statement.header === "" && statement.body.some(exits);
+  }
   return statement.otherwise !== null && exits(statement.then) && exits(statement.otherwise);
 }
 
@@ -351,6 +364,53 @@ export function guardsOf(code: string, action: GateAction): Place[] {
   }
   // Fail closed: a sketch too tangled to follow proves nothing.
   return budget < 0 ? [] : found;
+}
+
+const REMEMBERS = /fail|attempt|strike|tries|retr|wrong|last|prev|stored|expected|toggle|switched|stamp|seen/i;
+const LOCAL =
+  /^(?:(?:const|volatile)\s+)?(?:unsigned\s+|signed\s+)?(?:long\s+long|long|int|short|char|bool|byte|size_t|u?int\d+_t)\s+([A-Za-z_]\w*)\s*(?:=\s*(?:\d\w*|true|false))?$/;
+
+/**
+ * Names meant to remember something, declared inside a function without `static`. They
+ * start over on every call, so a check against one protects nothing.
+ */
+export function forgotten(code: string): string[] {
+  const found = new Set<string>();
+  const visit = (statement: Statement, inside: boolean) => {
+    if (statement.type === "simple") {
+      const name = inside ? LOCAL.exec(statement.text)?.[1] : undefined;
+      if (name && REMEMBERS.test(name)) found.add(name);
+    } else if (statement.type === "block") {
+      statement.body.forEach((s) => visit(s, inside || isFunction(statement)));
+    } else {
+      visit(statement.then, inside);
+      if (statement.otherwise) visit(statement.otherwise, inside);
+    }
+  };
+  parse(code.replace(/^[ \t]*#.*$/gm, "")).forEach((s) => visit(s, false));
+  // A local filled from a call, such as one read from EEPROM, is loaded rather than forgotten.
+  return Array.from(found).filter(
+    (name) => !new RegExp(`\\b${name}\\s*=\\s*(?!millis\\b|micros\\b)[A-Za-z_][\\w.]*\\s*\\(|&\\s*${name}\\b|,\\s*${name}\\s*\\)`).test(code),
+  );
+}
+
+/** The code without functions that nothing reachable from `roots` ever mentions. */
+export function reachable(code: string, roots: string[]): string {
+  const header = /\b([A-Za-z_]\w*)\s*\([^;{}]{0,200}\)\s*(?:const\s*)?\{/g;
+  const functions: { name: string; start: number; end: number }[] = [];
+  for (let match = header.exec(code); match; match = header.exec(code)) {
+    if (/^(?:if|for|while|switch)$/.test(match[1])) continue;
+    const end = matching(code, header.lastIndex - 1) + 1;
+    functions.push({ name: match[1], start: match.index, end });
+    header.lastIndex = end;
+  }
+  const live = new Set(functions.filter((f) => roots.includes(f.name)));
+  if (live.size === 0) return code;
+  for (const from of live) {
+    const body = code.slice(from.start, from.end);
+    for (const f of functions) if (new RegExp(`\\b${f.name}\\b`).test(body)) live.add(f);
+  }
+  return functions.reduceRight((out, f) => (live.has(f) ? out : out.slice(0, f.start) + out.slice(f.end)), code);
 }
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

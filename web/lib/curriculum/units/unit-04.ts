@@ -300,8 +300,9 @@ void loop() {
       success: "Patched. Percent signs are just characters again.",
       rules: [
         { id: "literal-format", label: "Every format string is fixed", kind: "forbid", patterns: [r`\b(?:Serial\s*\.\s*)?printf\s*\(\s*[A-Za-z_]`, r`\bs?n?printf\s*\(\s*[A-Za-z_]\w*\s*,\s*[A-Za-z_(]\w*(?:\([^)]*\))?\s*\)`, r`\bsnprintf\s*\([^,;]*,[^,;]*,\s*[A-Za-z_]\w*\s*[,)]`], fail: "A variable is still used as a format string." },
-        { id: "echo", label: "The console still echoes the command", kind: "require", patterns: [r`Serial\s*\.\s*(?:print|println|write)\s*\(\s*line\s*\)|Serial\s*\.\s*printf\s*\(\s*§\d+§\s*,[^;]*\bline\b`], fail: "Technicians no longer see what was rejected." },
+        { id: "echo", label: "The console still echoes the command", kind: "require", patterns: [r`Serial\s*\.\s*(?:print|println|write)\s*\(\s*line\s*\)`, r`\bprintf\s*\(\s*§\d+§\s*,[^;]*\bline\b`, r`Serial\s*\.\s*print(?:ln)?\s*\([^;]*\+\s*line\s*\)`], fail: "Technicians no longer see what was rejected." },
         { id: "runs", label: "Commands still run", kind: "require", patterns: [r`runCommand\s*\(\s*line\s*\)`], fail: "The console no longer runs commands." },
+        { id: "literal-only", label: "The format string is fixed text", kind: "forbid", patterns: [r`\b(?:Serial\s*\.\s*)?printf(?:_P)?\s*\(\s*(?!§|(?:F|PSTR)\s*\(\s*§)[^\s)]`], fail: "A format string comes from a variable." },
       ],
     },
     coach: [
@@ -370,8 +371,8 @@ void handlePacket(const uint8_t* data, uint8_t len) {
 `,
       success: "Patched. No length, however large, gets past the check.",
       rules: [
-        { id: "no-narrow", label: "The sum cannot wrap", kind: "forbid", patterns: [r`\b(?:uint8_t|byte|char)\s+\w+\s*=\s*len\s*\+`], fail: "The total is still stored in a type that wraps around at 256." },
-        { id: "bounded", label: "Oversized packets never reach the copy", kind: "gate", action: { call: "memcpy" }, facts: [r`^len<=?\(?sizeof\(buf\)-HEADER\)?$`, r`^total<=?sizeof\(buf\)$`, r`^len\+HEADER<=?sizeof\(buf\)$`], fail: "The copy can still run with more bytes than the buffer has room for." },
+        { id: "no-narrow", label: "The sum cannot wrap", kind: "forbid", patterns: [r`\b(?:uint8_t|byte|char)\s+\w+\s*=\s*(?:len|HEADER)\s*\+`, r`\b(?:uint8_t|byte|char)\s+(\w+)\s*;[\s\S]*?\b\1\s*=\s*(?:len|HEADER)\s*\+`], fail: "The total is still stored in a type that wraps around at 256." },
+        { id: "bounded", label: "Oversized packets never reach the copy", kind: "gate", action: { call: "memcpy" }, facts: [r`^len<=?\(?sizeof\(buf\)-HEADER\)?$`, r`^total<=?sizeof\(buf\)$`, r`^len\+HEADER<=?sizeof\(buf\)$`, r`^HEADER\+len<=?sizeof\(buf\)$`, r`^len<=?(?:[1-5]?\d|60)$`], fail: "The copy can still run with more bytes than the buffer has room for." },
         { id: "works", label: "Valid packets are still processed", kind: "require", patterns: [r`process\s*\(\s*buf\s*\)`], fail: "Packets are no longer processed." },
       ],
     },

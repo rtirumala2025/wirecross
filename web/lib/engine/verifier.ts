@@ -2,7 +2,7 @@
  * Declarative patch verifier. This is a static check of the text, not a compiler: it
  * accepts any fix that satisfies each security property, and reports them one by one.
  */
-import { guardsOf, provesFresh } from "./guards";
+import { forgotten, guardsOf, provesFresh, reachable } from "./guards";
 import type { PatchLanguage, PatchSpec, RuleCheck, VerifierRule, VerifyResult } from "./types";
 
 /** Longer input is refused, so the checks stay fast. */
@@ -39,7 +39,9 @@ export function lex(raw: string, language: PatchLanguage): Source {
     literals.push(token.replace(/^("""|'''|"|')|("""|'''|"|')$/g, ""));
     return `§${quoted.push(token) - 1}§`;
   });
-  return { code, text: code.replace(/§(\d+)§/g, (_, i: string) => quoted[Number(i)]), literals, raw };
+  // `#if 0` blocks are never compiled.
+  const live = language === "c" ? code.replace(/^[ \t]*#[ \t]*if[ \t]+0\b[\s\S]*?^[ \t]*#[ \t]*(?:endif|else)\b.*/gm, " ") : code;
+  return { code: live, text: live.replace(/§(\d+)§/g, (_, i: string) => quoted[Number(i)]), literals, raw };
 }
 
 /* ---------- Secret-leak analysis ---------- */
@@ -148,7 +150,7 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
     return "The output port is passed to other code, which hides what is sent. Print to it directly.";
   }
 
-  const sink = new RegExp(`\\b(?:${ports})\\s*\\.\\s*(?:print|println|printf|write|transfer|transfer16)\\s*(?=\\()`, "g");
+  const sink = new RegExp(`\\b(?:${ports})\\s*\\.\\s*(?:print|println|printf|write|writeBytes|transfer|transfer16)\\s*(?=\\()`, "g");
   // A print inside another print's brackets is already part of the outer one.
   const prints: string[] = [];
   let covered = 0;
@@ -199,6 +201,10 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
       code.matchAll(/\b(?:String|std::string)\s+([A-Za-z_]\w*)\s*[({]([^;]*)[)}]\s*;/g),
       ([, name, value]) => ({ name, value }),
     ),
+    Array.from(
+      code.matchAll(/\b([A-Za-z_]\w*)\s*\[[^\]]*\]\s*=\s*\{([^{};]*)\}/g),
+      ([, name, value]) => ({ name, value }),
+    ),
     // Whatever a read call fills is outside input.
     Array.from(code.matchAll(/\b(?:readBytes|readBytesUntil|fgets|getline)\s*\(([^;]*)\)/g), ([, args]) =>
       identifiers(args).map((name) => ({ name, value: "input" })),
@@ -208,10 +214,31 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
   // Taint: the secrets, plus anything built from them without a transform.
   const tainted = new Set(rule.secrets);
   const spells = (value: string) =>
-    Array.from(value.matchAll(/§(\d+)§/g)).some(([, i]) => (rule.literals ?? []).some((l) => literals[Number(i)].includes(l)));
+    Array.from(value.matchAll(/§(\d+)§/g)).some(([, i]) => (rule.literals ?? []).some((l) => literals[Number(i)]?.includes(l)));
   for (const { name, value } of assignments) if (spells(value)) tainted.add(name);
+  // Helpers that print: whatever they are handed can reach the port through their parameters.
+  const printers = new Map<string, string[]>();
+  const invocations: { name: string; args: string }[] = [];
+  for (const { name, end, args } of calls(code)) {
+    const brace = /^\s*\{/.exec(code.slice(end));
+    if (!brace) invocations.push({ name, args });
+    else if (new RegExp(sink.source).test(code.slice(end, closing(code, end + brace[0].length - 1)))) {
+      printers.set(name, args.split(",").map((p) => /([A-Za-z_]\w*)\s*(?:\[\s*\])?\s*$/.exec(p)?.[1] ?? ""));
+    }
+  }
   for (let grew = true; grew; ) {
     grew = false;
+    for (const { name, args } of invocations) {
+      const parameters = printers.get(name);
+      if (!parameters) continue;
+      args.split(",").forEach((arg, i) => {
+        const parameter = parameters[i];
+        if (parameter && !tainted.has(parameter) && identifiers(strip(arg)).some((n) => tainted.has(n))) {
+          tainted.add(parameter);
+          grew = true;
+        }
+      });
+    }
     for (const { name, value } of assignments) {
       if (!tainted.has(name) && identifiers(strip(value)).some((n) => tainted.has(n))) {
         tainted.add(name);
@@ -300,7 +327,9 @@ function checkDirective(source: Source, rule: Extract<VerifierRule, { kind: "dir
 function hasFreshValue({ code }: Source, rule: Extract<VerifierRule, { kind: "fresh-value" }>): boolean {
   const pattern = new RegExp(rule.names, "i");
   const names = new Set(Array.from(code.matchAll(/\b[A-Za-z_]\w*\b/g), ([n]) => n).filter((n) => pattern.test(n)));
+  const lost = forgotten(code);
   return Array.from(names).some((name) => {
+    if (lost.includes(name)) return false;
     const stored = new RegExp(
       `\\b${name}\\s*(?:\\[[^\\]]*\\]\\s*)?(?:=(?!=)|\\+=|-=|\\+\\+|--)|(?:\\+\\+|--)\\s*${name}\\b`,
     ).test(code);
@@ -316,8 +345,10 @@ function isGated({ code }: Source, rule: Extract<VerifierRule, { kind: "gate" }>
   const wanted = (rule.facts ?? []).map((pattern) => new RegExp(pattern, "i"));
   const places = guardsOf(code, rule.action);
   if (places.length === 0) return rule.vacuous === true;
+  const lost = forgotten(code).map((name) => new RegExp(`\\b${name}\\b`));
+  const lasting = (fact: string) => !lost.some((name) => name.test(fact));
   return places.every(({ facts, path }) =>
-    facts.some((fact) => wanted.some((w) => w.test(fact)) || (names !== null && provesFresh(fact, names, path))),
+    facts.some((fact) => lasting(fact) && (wanted.some((w) => w.test(fact)) || (names !== null && provesFresh(fact, names, path)))),
   );
 }
 
@@ -328,7 +359,8 @@ function failure(source: Source, rule: VerifierRule): string {
   switch (rule.kind) {
     case "require":
     case "forbid": {
-      const target = rule.scope === "text" ? source.text : source.code;
+      const all = rule.scope === "text" ? source.text : source.code;
+      const target = rule.roots ? reachable(all, rule.roots) : all;
       const matched = rule.patterns.some((pattern) => new RegExp(pattern, rule.flags).test(target));
       return matched === (rule.kind === "require") ? "" : rule.fail;
     }

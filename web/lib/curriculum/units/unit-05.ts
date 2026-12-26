@@ -231,8 +231,8 @@ unlock.permission = encrypted
       success: "Patched. A relay cannot complete pairing without the person at the lock.",
       rules: [
         { id: "io", label: "The lock declares its real input", kind: "directive", key: "io_capability", allowed: ["keyboardonly", "keyboarddisplay", "displayyesno", "displayonly"], fail: "Claiming no input or output forces the unauthenticated method." },
-        { id: "mitm", label: "Man-in-the-middle protection is required", kind: "directive", key: "mitm_protection", allowed: ["true", "yes", "required", "1"], fail: "Pairing still accepts an unauthenticated key." },
-        { id: "lesc", label: "LE Secure Connections is used", kind: "directive", key: "secure_connections", allowed: ["true", "yes", "only", "required", "1"], fail: "Legacy pairing keys can be cracked from a capture." },
+        { id: "mitm", label: "Man-in-the-middle protection is required", kind: "directive", key: "mitm_protection", allowed: ["true", "yes", "required", "1", "enabled", "on"], fail: "Pairing still accepts an unauthenticated key." },
+        { id: "lesc", label: "LE Secure Connections is used", kind: "directive", key: "secure_connections", allowed: ["true", "yes", "only", "required", "1", "enabled", "on"], fail: "Legacy pairing keys can be cracked from a capture." },
         { id: "perm", label: "Unlocking needs an authenticated link", kind: "directive", key: "unlock.permission", allowed: ["authenticated", "encrypted-authenticated", "lesc-authenticated"], fail: "Any encrypted link, even an unauthenticated one, may still unlock." },
       ],
     },
@@ -307,6 +307,7 @@ ieee80211w=0
         { id: "sae", label: "Only WPA3 authentication is offered", kind: "directive", key: "wpa_key_mgmt", allowed: ["sae", "sae ft-sae", "ft-sae sae"], fail: "A pre-shared key handshake can still be captured and guessed offline." },
         { id: "rsn", label: "Traffic stays encrypted with AES", kind: "directive", key: "rsn_pairwise", allowed: ["ccmp", "gcmp", "ccmp gcmp", "gcmp-256", "ccmp-256"], fail: "A weak or missing cipher is configured." },
         { id: "secret", label: "The network still has a password", kind: "require", scope: "text", flags: "m", patterns: [r`^[ \t]*(?:sae_password|wpa_passphrase)=\S+`], fail: "No password is configured." },
+        { id: "encrypted", label: "The network stays encrypted", kind: "directive", key: "wpa", allowed: ["2"], fail: "Without wpa=2 the network is open." },
       ],
     },
     coach: [
