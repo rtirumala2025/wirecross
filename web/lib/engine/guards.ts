@@ -198,7 +198,7 @@ function facts(
   const pair = (left: string, op: string, right: string) => {
     const expand = (term: string) => {
       const found = definitions.get(unwrap(term));
-      return found && /^(?:\w+\s*\(|\d+$)/.test(found) ? [tidy(unwrap(term)), tidy(found)] : [tidy(unwrap(term))];
+      return found && /^(?:\w+\s*\(|\d+$|\w+\s*-\s*\w+$)/.test(found) ? [tidy(unwrap(term)), tidy(found)] : [tidy(unwrap(term))];
     };
     return expand(left).flatMap((l) =>
       expand(right).flatMap((r) => [`${l}${op}${r}`, `${r}${MIRRORED[op]}${l}`]),
@@ -208,7 +208,8 @@ function facts(
   const found = comparison(text);
   if (found) {
     const op = truth ? found.op : NEGATED[found.op];
-    const strings = tidy(found.right) === "0" ? compared(found.left) : null;
+    // `int result = strcmp(a, b); if (result == 0)` still compares a with b.
+    const strings = tidy(found.right) === "0" ? compared(definitions.get(unwrap(found.left)) ?? found.left) : null;
     return strings ? pair(strings[0], op, strings[1]) : pair(found.left, op, found.right);
   }
   const equal = equality(text);
@@ -217,7 +218,7 @@ function facts(
   if (strings) return pair(strings[0], truth ? "!=" : "==", strings[1]);
 
   const name = text.replace(/\s*\(.*\)$/, "");
-  const meaning = definitions.get(name);
+  const meaning = unwrap(definitions.get(name) ?? "");
   const isCall = /^[\w.]+\s*\([^]*\)$/;
   // Each name is expanded once per condition, so definitions that mention each other cannot multiply.
   const key = `${name} ${truth}`;
@@ -269,7 +270,14 @@ function writeFacts(value: string, definitions: Definitions): string[] | null {
 }
 
 /** For every place the action can happen, the facts that guard it. Empty when the sketch is too large to follow. */
-export function guardsOf(code: string, action: GateAction): Place[] {
+export function guardsOf(source: string, action: GateAction): Place[] {
+  // `const int LED = LED_BUILTIN;` is another name for the same pin.
+  let code = source;
+  if (action.write) {
+    const alias = new RegExp(`\\bconst\\s+\\w+\\s+([A-Za-z_]\\w*)\\s*=\\s*(${action.write})\\s*;`);
+    const match = alias.exec(code);
+    if (match) code = code.replace(match[0], "").replace(new RegExp(`\\b${match[1]}\\b`, "g"), () => match[2]);
+  }
   const program = parse(code.replace(/^[ \t]*#.*$/gm, ""));
   const functions = new Map(program.filter(isFunction).map((f) => [nameOf(f.header), f]));
 
@@ -316,7 +324,11 @@ export function guardsOf(code: string, action: GateAction): Place[] {
         if (extra) add([...held, ...extra]);
       }
     }
-    if (action.call && new RegExp(`\\b${action.call}\\s*\\(`).test(text)) add(held);
+    if (action.call && new RegExp(`\\b${action.call}\\s*\\(`).test(text)) {
+      // Writing zero switches an output off, which is always safe.
+      const off = action.call === "analogWrite" && !/\banalogWrite\s*\((?![^,()]*,\s*0\s*\))/.test(text);
+      if (!off) add(held);
+    }
     if (action.store && new RegExp(`\\b${action.store}\\s*\\[.*\\]\\s*=(?!=)(?!\\s*(?:§|0\\b))`).test(text)) {
       add(held);
     }
@@ -349,6 +361,36 @@ export function guardsOf(code: string, action: GateAction): Place[] {
     }
   }
 
+  /** What must hold wherever a `bool` function returns something other than false. */
+  function successes(statements: Statement[], inherited: string[], out: string[][]) {
+    let held = inherited;
+    for (const statement of statements) {
+      if (--budget < 0) return;
+      if (statement.type === "simple") {
+        const value = unwrap(/^return\b([^]*)$/.exec(statement.text)?.[1] ?? "false");
+        if (/^(?:false|0)$/.test(value)) continue;
+        out.push(/^(?:true|1)$/.test(value) ? held : [...held, ...facts(value, true, definitions)]);
+      } else if (statement.type === "block") successes(statement.body, held, out);
+      else {
+        const yes = facts(statement.condition, true, definitions);
+        const no = facts(statement.condition, false, definitions);
+        successes([statement.then], [...held, ...yes], out);
+        if (statement.otherwise) successes([statement.otherwise], [...held, ...no], out);
+        if (exits(statement.then)) held = [...held, ...no];
+        if (statement.otherwise && exits(statement.otherwise)) held = [...held, ...yes];
+      }
+    }
+  }
+  const helpers = new Map<string, Place>();
+  for (const [name, fn] of functions) {
+    if (!/\bbool\b[^(]*\(/.test(fn.header)) continue;
+    const out: string[][] = [];
+    successes(fn.body, [], out);
+    if (out.length === 0) continue;
+    const shared = out[0].filter((fact) => out.every((other) => other.includes(fact)));
+    if (shared.length > 0) helpers.set(name, { facts: shared, path: ran(fn.body, [name]) });
+  }
+
   // Start from functions nothing else calls; helpers are read where they are called.
   const called = new Set<string>();
   for (const [name, fn] of functions) {
@@ -363,7 +405,13 @@ export function guardsOf(code: string, action: GateAction): Place[] {
     } else walk([statement], [], [], []);
   }
   // Fail closed: a sketch too tangled to follow proves nothing.
-  return budget < 0 ? [] : found;
+  if (budget < 0) return [];
+  // `if (isFresh(frame))` holds whatever the helper guarantees, including what it saved.
+  return found.map((place) => {
+    const used = place.facts.flatMap((fact) => helpers.get(/^([\w.]+)\(.*:true$/.exec(fact)?.[1] ?? "") ?? []);
+    if (used.length === 0) return place;
+    return { facts: [...place.facts, ...used.flatMap((h) => h.facts)], path: [...place.path, ...used.flatMap((h) => h.path)] };
+  });
 }
 
 const REMEMBERS = /fail|attempt|strike|tries|retr|wrong|last|prev|stored|expected|toggle|switched|stamp|seen/i;

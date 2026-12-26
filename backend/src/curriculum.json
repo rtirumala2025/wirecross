@@ -701,21 +701,11 @@
               "fail": "Nothing is read from the lock, so every transmission looks the same and can be replayed."
             },
             {
-              "id": "answered",
-              "label": "The response depends on that value",
-              "kind": "require",
-              "patterns": [
-                "(?:hmac|cmac)\\w*\\s*\\([^;]*(?:challenge|nonce)"
-              ],
-              "flags": "i",
-              "fail": "The reply is not computed from the lock's challenge, so a recording still works."
-            },
-            {
               "id": "replies",
               "label": "The keypad still answers the lock",
               "kind": "require",
               "patterns": [
-                "Wire\\s*\\.\\s*write\\s*\\("
+                "Wire\\s*\\.\\s*(?:write|print)\\s*\\("
               ],
               "fail": "The keypad no longer sends anything."
             },
@@ -724,7 +714,7 @@
               "label": "The answer uses the lock's challenge",
               "kind": "require",
               "patterns": [
-                "Wire\\s*\\.\\s*readBytes\\s*\\(\\s*(\\w+)[\\s\\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\\w*\\s*\\([^;]*\\b\\1\\b",
+                "Wire\\s*\\.\\s*readBytes\\s*\\(\\s*(?:\\([^()]*\\)\\s*)?&?\\s*(\\w+)[\\s\\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\\w*\\s*\\([^;]*\\b\\1\\b",
                 "\\b(\\w+)\\s*\\[[^\\]]*\\]\\s*=\\s*Wire\\s*\\.\\s*read\\s*\\([\\s\\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\\w*\\s*\\([^;]*\\b\\1\\b"
               ],
               "fail": "The value that is signed was not read from the lock."
@@ -1168,6 +1158,16 @@
                 "^bootcmd=.*boot"
               ],
               "fail": "Without a boot command the camera never starts."
+            },
+            {
+              "id": "no-single",
+              "label": "No single-user mode",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "bootargs[^\\n]*[ \\t]single\\b"
+              ],
+              "fail": "Single-user mode gives a root shell without a password."
             }
           ]
         },
@@ -2190,6 +2190,16 @@
                 "auth_basic[ \\t]+[\\\"']"
               ],
               "fail": "The admin page is now open to anyone."
+            },
+            {
+              "id": "no-default-port",
+              "label": "Every server says where it listens",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "\\bserver\\s*\\{(?:(?!\\bserver\\s*\\{|\\blisten\\b)[\\s\\S])*?\\b(?:proxy_pass|auth_basic)\\b(?:(?!\\blisten\\b)[\\s\\S])*?(?:\\bserver\\s*\\{|$(?![\\s\\S]))"
+              ],
+              "fail": "A server block with no listen line answers on port 80 in the clear."
             }
           ]
         },
@@ -2352,7 +2362,8 @@
               "patterns": [
                 "os\\s*\\.\\s*(?:system|popen)\\s*\\(",
                 "shell\\s*=\\s*True",
-                "subprocess\\s*\\.\\s*get(?:status)?output"
+                "subprocess\\s*\\.\\s*get(?:status)?output",
+                "\\bfrom\\s+os\\s+import\\b[^\\n]*\\b(?:system|popen)\\b"
               ],
               "fail": "A shell still parses the text, so its special characters still work."
             },
@@ -2372,7 +2383,7 @@
               "label": "Only an IP address is accepted",
               "kind": "require",
               "patterns": [
-                "ipaddress\\s*\\.\\s*ip_address\\s*\\(\\s*host"
+                "(?:ipaddress\\s*\\.\\s*)?\\b(?:ip_address|IPv[46]Address)\\s*\\(\\s*host"
               ],
               "fail": "Nothing checks that the value is an address before using it."
             },
@@ -2384,6 +2395,15 @@
                 "\\bshell\\s*=(?!\\s*False\\b)"
               ],
               "fail": "shell= hands the text to a shell."
+            },
+            {
+              "id": "no-swallow",
+              "label": "Failures are not swallowed",
+              "kind": "forbid",
+              "patterns": [
+                "except[^\\n]*:[ \\t]*\\n(?:[ \\t]*(?:pass|(?:print|log[\\w.]*)\\([^\\n]*\\))[ \\t]*(?:\\n|$))+(?![ \\t]*(?:raise|return|sys\\.exit|pass|print|log))"
+              ],
+              "fail": "An exception handler lets a failed check carry on to the flash."
             }
           ]
         },
@@ -2558,7 +2578,7 @@
               "scope": "text",
               "flags": "im",
               "patterns": [
-                "^[ \\t]*createUser[ \\t]+\\S+[ \\t]+SHA(?:-?(?:224|256|384|512))?[ \\t]+\\S+[ \\t]+AES(?:-?(?:128|192|256))?\\b"
+                "^[ \\t]*createUser[ \\t]+\\S+[ \\t]+SHA(?:-?(?:224|256|384|512))?[ \\t]+(?:\\\"[^\\\"\\n]+\\\"|\\S+)[ \\t]+AES(?:-?(?:128|192|256))?\\b"
               ],
               "fail": "There is no SNMPv3 user with both an authentication and a privacy key."
             },
@@ -2843,7 +2863,7 @@
               "patterns": [
                 "^[ \\t]*listener[ \\t]+1883(?![ \\t]+(?:127\\.0\\.0\\.1|localhost|::1))",
                 "^[ \\t]*port[ \\t]+1883\\b",
-                "^[ \\t]*listener[ \\t]+\\d+(?![ \\t]+(?:127\\.0\\.0\\.1|localhost|::1))[^\\n]*(?:\\n(?![ \\t]*(?:listener|certfile)[ \\t])[^\\n]*)*(?:\\n[ \\t]*listener[ \\t]|(?![\\s\\S]))"
+                "^[ \\t]*listener[ \\t]+\\d+(?!\\d)(?![ \\t]+(?:127\\.0\\.0\\.1|localhost|::1))[^\\n]*(?:\\n(?![ \\t]*(?:listener|certfile)[ \\t])[^\\n]*)*(?:\\n[ \\t]*listener[ \\t]|(?![\\s\\S]))"
               ],
               "fail": "An unencrypted port is still reachable from the LAN."
             },
@@ -3125,7 +3145,7 @@
               "label": "A legitimate frame can still unlock",
               "kind": "require",
               "patterns": [
-                "digitalWrite\\s*\\(\\s*LED_BUILTIN\\s*,\\s*HIGH\\s*\\)"
+                "digitalWrite\\s*\\(\\s*(?:LED_BUILTIN|13)\\s*,\\s*HIGH\\s*\\)"
               ],
               "fail": "The unlock output is gone."
             },
@@ -3394,7 +3414,8 @@
                   "kind": "require",
                   "flags": "i",
                   "patterns": [
-                    "(?:\\bspeed\\s*=\\s*|analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*)constrain\\s*\\(\\s*(?:speed|[^;]*toInt\\s*\\(\\s*\\))\\s*,\\s*0\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:max|limit)\\w*)\\s*\\)"
+                    "(?:\\bspeed\\s*=\\s*|analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*)constrain\\s*\\(\\s*(?:speed|[^;]*toInt\\s*\\(\\s*\\))\\s*,\\s*0\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:max|limit)\\w*)\\s*\\)",
+                    "\\bif\\s*\\(\\s*speed\\s*>=?\\s*(?:12[01]|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)\\s*(?:\\{\\s*)?speed\\s*=\\s*(?:120|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\b"
                   ],
                   "fail": "The clamped value is not the one used."
                 }
@@ -3432,7 +3453,8 @@
                   "label": "Speed is clamped",
                   "kind": "require",
                   "patterns": [
-                    "(?:\\bspeed\\s*=\\s*|analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*)constrain\\s*\\([^;]*,\\s*0\\s*,"
+                    "(?:\\bspeed\\s*=\\s*|analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*)constrain\\s*\\([^;]*,\\s*0\\s*,",
+                    "\\bif\\s*\\(\\s*speed\\s*<\\s*0\\s*\\)\\s*(?:\\{\\s*)?speed\\s*=\\s*0\\b"
                   ],
                   "fail": "The value used is not clamped at zero."
                 }
@@ -3626,7 +3648,8 @@
               "patterns": [
                 "(?:guess|PIN)\\s*\\[[^\\]]*\\]\\s*(?:!=|==)[^;{]*\\)\\s*(?:\\{\\s*)?(?:return|break)",
                 "(?:!=|==)\\s*(?:guess|PIN)\\s*\\[[^\\]]*\\][^;{]*\\)\\s*(?:\\{\\s*)?(?:return|break)",
-                "\\b(?:strn?cmp|memcmp)\\s*\\("
+                "\\b(?:strn?cmp|memcmp)\\s*\\(",
+                "\\bfor\\s*\\([^()]*\\)\\s*\\{[^{}]*\\b(?:return|break)\\b"
               ],
               "fail": "The comparison still returns sooner when an early digit is wrong."
             },
@@ -3641,7 +3664,10 @@
                   "label": "Accumulated difference",
                   "kind": "require",
                   "patterns": [
-                    "\\w+\\s*\\|=\\s*[^;]*\\^"
+                    "\\b\\w+\\s*\\|=\\s*[^;]*\\^",
+                    "\\b\\w+\\s*&=\\s*[^;]*(?:guess|PIN)\\s*\\[",
+                    "\\b\\w+\\s*\\+=\\s*[^;]*(?:guess|PIN)\\s*\\[[^;]*[!=]=",
+                    "\\b(\\w+)\\s*=\\s*\\1\\s*\\|\\s*[^;]*\\^"
                   ],
                   "fail": "No accumulated difference."
                 },
@@ -3661,7 +3687,8 @@
               "label": "Failed attempts are counted",
               "kind": "require",
               "patterns": [
-                "\\b(?=\\w*?(?:fail|attempt|tries|wrong))\\w+\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*(?=\\w*?(?:fail|attempt|tries|wrong))\\w+"
+                "\\b(?=\\w*?(?:fail|attempt|tries|wrong))\\w+\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*(?=\\w*?(?:fail|attempt|tries|wrong))\\w+",
+                "\\b((?=\\w*?(?:fail|attempt|strike|tries|retry|bad|wrong|miss|error))\\w+)\\s*=\\s*\\1\\s*\\+"
               ],
               "flags": "i",
               "fail": "An attacker can still try forever."
@@ -3683,7 +3710,7 @@
                 "call": "openSafe"
               },
               "facts": [
-                "^\\w*(?:check|verify|match|equal|valid|compare|pin)\\w*\\(.*\\)(?::true|==true|!=false)$",
+                "^\\w*(?:check|verify|match|equal|valid|compare|pin|correct|right|auth)\\w*\\(.*\\)(?::true|==true|!=false)$",
                 "^\\w+==0$",
                 "^(?:timingsafe_bcmp|timingsafe_memcmp|crypto_verify_\\d+|CRYPTO_memcmp|consttime_memequal)\\(.*\\)(?::false|==0)$"
               ],
@@ -3928,7 +3955,10 @@
               "label": "The receiver learns the nonce",
               "kind": "require",
               "patterns": [
-                "return\\s+[^\\n]*\\bnonce\\b[^\\n]*\\+"
+                "return\\s+[^\\n]*\\bnonce\\b[^\\n]*\\+",
+                "\\b(\\w+)\\s*\\+?=\\s*nonce\\s*\\+[\\s\\S]*?\\breturn\\s+\\1\\b",
+                "return\\s+§\\d+§\\s*\\.\\s*join\\s*\\(\\s*[\\[(]\\s*nonce\\b",
+                "return\\s*\\(\\s*nonce\\s*\\+"
               ],
               "fail": "The gateway cannot decrypt without the nonce that was used."
             },
@@ -4693,11 +4723,11 @@
                     "store": "cmd"
                   },
                   "facts": [
-                    "^len<\\(?(?:sizeof\\(?cmd\\)?|CMD_\\w+)-1\\)?$",
+                    "^len<\\(?(?:sizeof\\(?cmd\\)?|(?:CMD|BUF|BUFFER|MAX|LINE)_?\\w*)-1\\)?$",
                     "^len<(?:[1-9]|1[0-5])$",
                     "^len<=(?:\\d|1[0-4])$",
-                    "^len<=(?:sizeof\\(?cmd\\)?|CMD_\\w+)-2$",
-                    "^len\\+1<(?:sizeof\\(?cmd\\)?|CMD_\\w+)$"
+                    "^len<=(?:sizeof\\(?cmd\\)?|(?:CMD|BUF|BUFFER|MAX|LINE)_?\\w*)-2$",
+                    "^len\\+1<(?:sizeof\\(?cmd\\)?|(?:CMD|BUF|BUFFER|MAX|LINE)_?\\w*)$"
                   ],
                   "fail": "A byte can be stored without checking the index."
                 },
@@ -4721,11 +4751,11 @@
                 "increment": "len"
               },
               "facts": [
-                "^len<\\(?(?:sizeof\\(?cmd\\)?|CMD_\\w+)-1\\)?$",
+                "^len<\\(?(?:sizeof\\(?cmd\\)?|(?:CMD|BUF|BUFFER|MAX|LINE)_?\\w*)-1\\)?$",
                 "^len<(?:[1-9]|1[0-5])$",
                 "^len<=(?:\\d|1[0-4])$",
-                "^len<=(?:sizeof\\(?cmd\\)?|CMD_\\w+)-2$",
-                "^len\\+1<(?:sizeof\\(?cmd\\)?|CMD_\\w+)$"
+                "^len<=(?:sizeof\\(?cmd\\)?|(?:CMD|BUF|BUFFER|MAX|LINE)_?\\w*)-2$",
+                "^len\\+1<(?:sizeof\\(?cmd\\)?|(?:CMD|BUF|BUFFER|MAX|LINE)_?\\w*)$"
               ],
               "vacuous": true,
               "fail": "The index still advances without a limit, so the terminator lands outside the buffer."
@@ -4736,8 +4766,8 @@
               "kind": "forbid",
               "patterns": [
                 "<=\\s*sizeof\\s*\\(\\s*cmd\\s*\\)(?!\\s*-)",
-                "<\\s*sizeof\\s*\\(\\s*cmd\\s*\\)(?!\\s*-)",
-                "<\\s*16\\b",
+                "(?<!\\+\\s*1\\s*)<\\s*sizeof\\s*\\(\\s*cmd\\s*\\)(?!\\s*-)",
+                "(?<!\\+\\s*1\\s*)<\\s*16\\b",
                 "<=\\s*1[5-9]\\b"
               ],
               "fail": "Off by one: the terminator would land outside the buffer."
@@ -4915,8 +4945,8 @@
               "label": "Every format string is fixed",
               "kind": "forbid",
               "patterns": [
-                "\\b(?:Serial\\s*\\.\\s*)?printf\\s*\\(\\s*[A-Za-z_]",
-                "\\bs?n?printf\\s*\\(\\s*[A-Za-z_]\\w*\\s*,\\s*[A-Za-z_(]\\w*(?:\\([^)]*\\))?\\s*\\)",
+                "\\b(?:Serial\\s*\\.\\s*)?printf\\s*\\(\\s*(?!(?:F|PSTR)\\s*\\()[A-Za-z_]",
+                "\\bs?n?printf\\s*\\(\\s*(?!(?:F|PSTR)\\s*\\()[A-Za-z_]\\w*\\s*,\\s*[A-Za-z_(]\\w*(?:\\([^)]*\\))?\\s*\\)",
                 "\\bsnprintf\\s*\\([^,;]*,[^,;]*,\\s*[A-Za-z_]\\w*\\s*[,)]"
               ],
               "fail": "A variable is still used as a format string."
@@ -4928,7 +4958,10 @@
               "patterns": [
                 "Serial\\s*\\.\\s*(?:print|println|write)\\s*\\(\\s*line\\s*\\)",
                 "\\bprintf\\s*\\(\\s*§\\d+§\\s*,[^;]*\\bline\\b",
-                "Serial\\s*\\.\\s*print(?:ln)?\\s*\\([^;]*\\+\\s*line\\s*\\)"
+                "Serial\\s*\\.\\s*print(?:ln)?\\s*\\([^;]*\\+\\s*line\\s*\\)",
+                "Serial\\s*\\.\\s*print(?:ln)?\\s*\\([^;]*\\+\\s*(?:String\\s*\\(\\s*)?line\\b",
+                "\\bsnprintf\\s*\\(\\s*(\\w+)\\s*,[^;]*§\\d+§\\s*,[^;]*\\bline\\b[\\s\\S]*?\\bprint(?:ln)?\\s*\\(\\s*\\1\\b",
+                "\\bprintf\\s*\\(\\s*F\\s*\\(\\s*§\\d+§\\s*\\)\\s*,[^;]*\\bline\\b"
               ],
               "fail": "Technicians no longer see what was rejected."
             },
@@ -7293,7 +7326,8 @@
               "label": "Guessing is limited",
               "kind": "require",
               "patterns": [
-                "\\b(?=\\w*?(?:fail|attempt|tries|wrong))\\w+\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*(?=\\w*?(?:fail|attempt|tries|wrong))\\w+"
+                "\\b(?=\\w*?(?:fail|attempt|tries|wrong))\\w+\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*(?=\\w*?(?:fail|attempt|tries|wrong))\\w+",
+                "\\b((?=\\w*?(?:fail|attempt|strike|tries|retry|bad|wrong|miss|error))\\w+)\\s*=\\s*\\1\\s*\\+"
               ],
               "flags": "i",
               "fail": "Wrong keys are not counted."
@@ -7492,7 +7526,7 @@
                 "loop"
               ],
               "patterns": [
-                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*>=?\\s*TIMEOUT_MS"
+                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS"
               ],
               "fail": "Nothing measures how long it has been since the last command."
             },
@@ -7518,7 +7552,7 @@
                 "loop"
               ],
               "patterns": [
-                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*>=?\\s*TIMEOUT_MS\\s*\\)\\s*\\{?[^}]*digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\s*\\)"
+                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS\\s*\\)\\s*\\{?[^}]*digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\s*\\)"
               ],
               "fail": "The timeout does not switch the heater off."
             },
@@ -7811,7 +7845,8 @@
                 "write": "RELAY_PIN"
               },
               "facts": [
-                "^(?=\\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\\w+<=?(?:\\d+|(?=\\w*?(?:max|limit))\\w+)$"
+                "^(?=\\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\\w+<=?(?:\\d+|(?=\\w*?(?:max|limit))\\w+)$",
+                "^(?:millis\\(\\)|now)>=?\\w*(?:lock|until|backoff|next)\\w*$"
               ],
               "fail": "An attacker can guess forever: the relay still answers after many failures."
             },
@@ -7821,7 +7856,8 @@
               "kind": "require",
               "flags": "i",
               "patterns": [
-                "\\b(?=\\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\\w+\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*(?=\\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\\w+"
+                "\\b(?=\\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\\w+\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*(?=\\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\\w+",
+                "\\b((?=\\w*?(?:fail|attempt|strike|tries|retry|bad|wrong|miss|error))\\w+)\\s*=\\s*\\1\\s*\\+"
               ],
               "fail": "Nothing adds up the failed attempts."
             },
@@ -9345,7 +9381,8 @@
               "kind": "require",
               "patterns": [
                 "load_cert_chain\\s*\\(|secure_element\\s*\\.\\s*\\w+\\s*\\(",
-                "\\btls_set\\s*\\([^)]*\\bcertfile\\s*=[^)]*\\bkeyfile\\s*="
+                "\\btls_set\\s*\\([^)]*\\bcertfile\\s*=[^)]*\\bkeyfile\\s*=",
+                "\\btls_set\\s*\\(\\s*[^,()=]+,\\s*[^,()=]+,\\s*[^,()=]+[,)]"
               ],
               "fail": "Nothing loads a key provisioned to this unit."
             },
@@ -9356,7 +9393,8 @@
               "scope": "text",
               "patterns": [
                 "client_id\\s*=\\s*(?:device_id\\b|f[\\\"'][^\\\"'\\n]*\\{device_id\\})",
-                "\\bClient\\s*\\(\\s*device_id\\b"
+                "\\bClient\\s*\\(\\s*device_id\\b",
+                "client_id\\s*=\\s*[^,\\n]*\\bdevice_id\\b"
               ],
               "fail": "Every unit still presents the same client id."
             },
@@ -9553,7 +9591,8 @@
               "kind": "require",
               "patterns": [
                 "if\\s+not\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
-                "\\b(?:public_key|PUBLIC_KEY)\\s*\\.\\s*verify\\s*\\([^\\n]*\\bimage\\b[\\s\\S]*\\bflash\\s*\\("
+                "\\b(?:public_key|PUBLIC_KEY)\\s*\\.\\s*verify\\s*\\([^\\n]*\\bimage\\b[\\s\\S]*\\bflash\\s*\\(",
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\("
               ],
               "fail": "The image is flashed without a signature check that stops the update."
             },
@@ -9564,7 +9603,8 @@
               "scope": "text",
               "patterns": [
                 "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*INSTALLED|INSTALLED\\s*>=[^\\n]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
-                "if[^\\n]*(?:version\\w*[\\\"'\\])]*\\s*>\\s*INSTALLED|INSTALLED\\s*<[^\\n=]*version)[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]+else\\s*:\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\("
+                "if[^\\n]*(?:version\\w*[\\\"'\\])]*\\s*>\\s*INSTALLED|INSTALLED\\s*<[^\\n=]*version)[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]+else\\s*:\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\("
               ],
               "fail": "An older release, or the same one, can still be installed."
             },
@@ -9752,7 +9792,8 @@
               "patterns": [
                 "^(?![\\s\\S]*\\bdevice\\.unlock\\(\\)[\\s\\S]*\\.owner)[\\s\\S]*if(?![^\\n]*\\band\\b)[^\\n]*(?:device\\.owner\\w*\\s*!=\\s*user\\.id|user\\.id\\s*!=\\s*device\\.owner\\w*)[^\\n]*:(?:\\n[ \\t]*(?:print|log[\\w.]*|(?:app\\.)?logger\\.\\w+)\\([^\\n]*\\)[ \\t]*(?=\\n))*\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\(",
                 "if(?![^\\n]*\\bor\\b)[^\\n]*(?:device\\.owner\\w*\\s*==\\s*user\\.id|user\\.id\\s*==\\s*device\\.owner\\w*)[^\\n]*:\\s*\\n[ \\t]+device\\.unlock\\s*\\(",
-                "db\\.\\w*device\\w*\\s*\\([^)]*\\buser(?:\\.id)?\\b"
+                "db\\.\\w*device\\w*\\s*\\([^)]*\\buser(?:\\.id)?\\b",
+                "if\\s+not\\s*\\(\\s*(?:device\\.owner\\w*\\s*==\\s*user\\.id|user\\.id\\s*==\\s*device\\.owner\\w*)\\s*\\)\\s*:\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\("
               ],
               "fail": "A signed-in user can still unlock a device that belongs to someone else."
             },

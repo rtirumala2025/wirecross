@@ -22,6 +22,23 @@ const TOKENS: Record<Exclude<PatchLanguage, "conf">, RegExp> = {
   python: /#.*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,
 };
 
+/** Removes line breaks inside brackets. */
+function joinBrackets(code: string) {
+  let depth = 0;
+  let out = "";
+  for (let i = 0; i < code.length; i++) {
+    const char = code[i];
+    if (char === "(" || char === "[" || char === "{") depth++;
+    else if (char === ")" || char === "]" || char === "}") depth = Math.max(0, depth - 1);
+    if (char !== "\n" || depth === 0) out += char;
+    else {
+      while (/[ \t]/.test(code[i + 1] ?? "")) i++;
+      if (!/[([{]$/.test(out) && !/^[)\]}]/.test(code.slice(i + 1, i + 2))) out += " ";
+    }
+  }
+  return out;
+}
+
 /** Drops comments and hides literals, so their text cannot confuse parsing. */
 export function lex(raw: string, language: PatchLanguage): Source {
   if (language === "conf") {
@@ -39,15 +56,16 @@ export function lex(raw: string, language: PatchLanguage): Source {
     literals.push(token.replace(/^("""|'''|"|')|("""|'''|"|')$/g, ""));
     return `§${quoted.push(token) - 1}§`;
   });
+  const joined = language === "python" ? joinBrackets(code) : code;
   // `#if 0` blocks are never compiled.
-  const live = language === "c" ? code.replace(/^[ \t]*#[ \t]*if[ \t]+0\b[\s\S]*?^[ \t]*#[ \t]*(?:endif|else)\b.*/gm, " ") : code;
+  const live = language === "c" ? joined.replace(/^[ \t]*#[ \t]*if[ \t]+0\b[\s\S]*?^[ \t]*#[ \t]*(?:endif|else)\b.*/gm, " ") : joined;
   return { code: live, text: live.replace(/§(\d+)§/g, (_, i: string) => quoted[Number(i)]), literals, raw };
 }
 
 /* ---------- Secret-leak analysis ---------- */
 
 /** Library hashes a sketch may call without defining them. */
-const PRIMITIVE = /^(?:hmac_?)?(?:sha_?(?:1|224|256|384|512)?|md5|hmac)(?:_?hmac)?$/i;
+const PRIMITIVE = /^(?:(?:hmac_?)?(?:sha_?(?:1|224|256|384|512)?|md5|hmac)(?:_?hmac)?|(?:aes_?)?(?:hmac|cmac)_?\d*)$/i;
 /** Helper names that claim to transform; the sketch must define them. */
 const HELPER = /hash|hmac|sha\d|mask|redact|encrypt|cipher|xor/i;
 const XOR = /\^(?!\s*(?:0x0+|0b0+|0+)(?![\dxb]))/;
@@ -114,7 +132,7 @@ const identifiers = (expression: string) =>
   Array.from(
     expression
       // Lengths reveal nothing about a secret's characters.
-      .replace(/§\w*§?|sizeof\s*\([^)]*\)|\[[^\]]*\]|\b[A-Za-z_]\w*\s*\.\s*length\s*\(\s*\)/g, " ")
+      .replace(/§\w*§?|(?:sizeof|strlen)\s*\([^)]*\)|\[[^\]]*\]|\b[A-Za-z_]\w*\s*\.\s*length\s*\(\s*\)/g, " ")
       .matchAll(/(?<![\w.])[A-Za-z_]\w*/g),
     ([name]) => name,
   ).filter((name) => !NEUTRAL.has(name));
@@ -205,6 +223,11 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
       code.matchAll(/\b([A-Za-z_]\w*)\s*\[[^\]]*\]\s*=\s*\{([^{};]*)\}/g),
       ([, name, value]) => ({ name, value }),
     ),
+    // `for (byte b : KEY)` hands out the key a piece at a time.
+    Array.from(
+      code.matchAll(/\bfor\s*\(\s*(?:const\s+)?[\w:]+\s*&?\s*\b([A-Za-z_]\w*)\s*:\s*([A-Za-z_][\w.]*)\s*\)/g),
+      ([, name, value]) => ({ name, value }),
+    ),
     // Whatever a read call fills is outside input.
     Array.from(code.matchAll(/\b(?:readBytes|readBytesUntil|fgets|getline)\s*\(([^;]*)\)/g), ([, args]) =>
       identifiers(args).map((name) => ({ name, value: "input" })),
@@ -261,6 +284,15 @@ function findLeak(source: Source, rule: Extract<VerifierRule, { kind: "no-leak" 
   for (const { name, args } of calls(code)) {
     const output = /,\s*([A-Za-z_]\w*)\s*$/.exec(args)?.[1];
     if (output && PRIMITIVE.test(name) && !defined.has(name)) transformed.add(output);
+  }
+
+  // A printing helper that is only ever handed fixed text is safe to print from.
+  for (const [name, parameters] of printers) {
+    const sites = invocations.filter((call) => call.name === name);
+    parameters.forEach((parameter, i) => {
+      const fixedText = (call: { args: string }) => identifiers(call.args.split(",")[i] ?? "").length === 0;
+      if (parameter && !tainted.has(parameter) && sites.length > 0 && sites.every(fixedText)) transformed.add(parameter);
+    });
   }
 
   for (const args of prints) {
@@ -340,16 +372,20 @@ function hasFreshValue({ code }: Source, rule: Extract<VerifierRule, { kind: "fr
 
 /* ---------- Guarded actions ---------- */
 
-function isGated({ code }: Source, rule: Extract<VerifierRule, { kind: "gate" }>): boolean {
+/** "" when guarded; otherwise whether there is any condition around the action at all. */
+function isGated({ code }: Source, rule: Extract<VerifierRule, { kind: "gate" }>): "" | "bare" | "unread" {
   const names = rule.fresh ? new RegExp(rule.fresh, "i") : null;
   const wanted = (rule.facts ?? []).map((pattern) => new RegExp(pattern, "i"));
   const places = guardsOf(code, rule.action);
-  if (places.length === 0) return rule.vacuous === true;
+  if (places.length === 0) return rule.vacuous === true ? "" : "bare";
   const lost = forgotten(code).map((name) => new RegExp(`\\b${name}\\b`));
   const lasting = (fact: string) => !lost.some((name) => name.test(fact));
-  return places.every(({ facts, path }) =>
-    facts.some((fact) => lasting(fact) && (wanted.some((w) => w.test(fact)) || (names !== null && provesFresh(fact, names, path)))),
+  const open = places.filter(
+    ({ facts, path }) =>
+      !facts.some((fact) => lasting(fact) && (wanted.some((w) => w.test(fact)) || (names !== null && provesFresh(fact, names, path)))),
   );
+  if (open.length === 0) return "";
+  return open.every((place) => place.facts.length > 0) ? "unread" : "bare";
 }
 
 /* ---------- Rules ---------- */
@@ -370,8 +406,11 @@ function failure(source: Source, rule: VerifierRule): string {
       return checkDirective(source, rule);
     case "fresh-value":
       return hasFreshValue(source, rule) ? "" : rule.fail;
-    case "gate":
-      return isGated(source, rule) ? "" : rule.fail;
+    case "gate": {
+      const state = isGated(source, rule);
+      if (!state) return "";
+      return state === "bare" ? rule.fail : `${rule.fail} There is a condition here, but not one this check can follow.`;
+    }
     case "any":
       return rule.rules.some((child) => failure(source, child) === "") ? "" : rule.fail;
   }

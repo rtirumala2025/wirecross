@@ -348,6 +348,7 @@ firewall.allow = 23,80,554
         { id: "no-plain", label: "Port 80 serves no content", kind: "forbid", scope: "text", patterns: [r`listen[ \t]+(?:\S*:)?80\b(?:(?!\bserver\s*\{)[\s\S])*?\b(?:proxy_pass|auth_basic|root)\b`], fail: "The admin page can still be reached without encryption." },
         { id: "modern", label: "Old TLS versions are off", kind: "forbid", scope: "text", patterns: [r`ssl_protocols[^;]*TLSv1(?:\.1)?(?![.\d])`], fail: "A broken TLS version is still allowed." },
         { id: "auth", label: "The page still asks who you are", kind: "require", scope: "text", patterns: [r`auth_basic[ \t]+[\"']`], fail: "The admin page is now open to anyone." },
+        { id: "no-default-port", label: "Every server says where it listens", kind: "forbid", scope: "text", patterns: [r`\bserver\s*\{(?:(?!\bserver\s*\{|\blisten\b)[\s\S])*?\b(?:proxy_pass|auth_basic)\b(?:(?!\blisten\b)[\s\S])*?(?:\bserver\s*\{|$(?![\s\S]))`], fail: "A server block with no listen line answers on port 80 in the clear." },
       ],
     },
     coach: [
@@ -412,10 +413,11 @@ def ping(host):
 `,
       success: "Patched. Input is validated and handed to ping as a single argument.",
       rules: [
-        { id: "no-shell", label: "No shell reads the input", kind: "forbid", patterns: [r`os\s*\.\s*(?:system|popen)\s*\(`, r`shell\s*=\s*True`, r`subprocess\s*\.\s*get(?:status)?output`], fail: "A shell still parses the text, so its special characters still work." },
+        { id: "no-shell", label: "No shell reads the input", kind: "forbid", patterns: [r`os\s*\.\s*(?:system|popen)\s*\(`, r`shell\s*=\s*True`, r`subprocess\s*\.\s*get(?:status)?output`, r`\bfrom\s+os\s+import\b[^\n]*\b(?:system|popen)\b`], fail: "A shell still parses the text, so its special characters still work." },
         { id: "argv", label: "Ping receives an argument list", kind: "require", scope: "text", patterns: [r`\b(?:run|call|check_call|check_output|Popen)\s*\(\s*\[\s*[\"'](?:/(?:usr/)?s?bin/)?ping[\"']`, r`\b(\w+)\s*=\s*\[\s*[\"'](?:/(?:usr/)?s?bin/)?ping[\"'][\s\S]*?\b(?:run|call|check_call|check_output|Popen)\s*\(\s*\1\b`], fail: "The command is not passed as a list of separate arguments." },
-        { id: "validated", label: "Only an IP address is accepted", kind: "require", patterns: [r`ipaddress\s*\.\s*ip_address\s*\(\s*host`], fail: "Nothing checks that the value is an address before using it." },
+        { id: "validated", label: "Only an IP address is accepted", kind: "require", patterns: [r`(?:ipaddress\s*\.\s*)?\b(?:ip_address|IPv[46]Address)\s*\(\s*host`], fail: "Nothing checks that the value is an address before using it." },
         { id: "no-shell-flag", label: "The shell stays off", kind: "forbid", patterns: [r`\bshell\s*=(?!\s*False\b)`], fail: "shell= hands the text to a shell." },
+        { id: "no-swallow", label: "Failures are not swallowed", kind: "forbid", patterns: [r`except[^\n]*:[ \t]*\n(?:[ \t]*(?:pass|(?:print|log[\w.]*)\([^\n]*\))[ \t]*(?:\n|$))+(?![ \t]*(?:raise|return|sys\.exit|pass|print|log))`], fail: "An exception handler lets a failed check carry on to the flash." },
       ],
     },
     coach: [
@@ -480,7 +482,7 @@ rwcommunity private
       success: "Patched. Only an authenticated, encrypted SNMPv3 user gets answers.",
       rules: [
         { id: "no-community", label: "Community strings are gone", kind: "forbid", scope: "text", flags: "im", patterns: [r`^[ \t]*(?:ro|rw)community6?\b`, r`^[ \t]*com2sec\w*`, r`^[ \t]*auth(?:community|user|group|access)\b`], fail: "A community string still grants access, and it travels in the clear." },
-        { id: "user", label: "A user with strong keys exists", kind: "require", scope: "text", flags: "im", patterns: [r`^[ \t]*createUser[ \t]+\S+[ \t]+SHA(?:-?(?:224|256|384|512))?[ \t]+\S+[ \t]+AES(?:-?(?:128|192|256))?\b`], fail: "There is no SNMPv3 user with both an authentication and a privacy key." },
+        { id: "user", label: "A user with strong keys exists", kind: "require", scope: "text", flags: "im", patterns: [r`^[ \t]*createUser[ \t]+\S+[ \t]+SHA(?:-?(?:224|256|384|512))?[ \t]+(?:\"[^\"\n]+\"|\S+)[ \t]+AES(?:-?(?:128|192|256))?\b`], fail: "There is no SNMPv3 user with both an authentication and a privacy key." },
         { id: "priv", label: "Access requires encryption", kind: "require", scope: "text", flags: "im", patterns: [r`^[ \t]*(?:rouser|rwuser)[ \t]+(?:-s[ \t]+usm[ \t]+)?\S+[ \t]+(?:priv|authpriv)\b`], fail: "No user is restricted to encrypted requests." },
         { id: "no-open", label: "No user may skip authentication", kind: "forbid", scope: "text", flags: "im", patterns: [r`^[ \t]*(?:rouser|rwuser)[ \t]+(?:-s[ \t]+usm[ \t]+)?\S+[ \t]+(?:noauth|auth)\b`], fail: "A user can still connect without encryption." },
         { id: "every-user", label: "Every account requires encryption", kind: "forbid", scope: "text", flags: "im", patterns: [r`^[ \t]*(?:rouser|rwuser)[ \t]+(?![^\n]*\b(?:priv|authpriv)\b)`], fail: "An account without priv accepts unencrypted requests." },
@@ -609,7 +611,7 @@ allow_anonymous true
             r`^[ \t]*listener[ \t]+1883(?![ \t]+(?:127\.0\.0\.1|localhost|::1))`,
             r`^[ \t]*port[ \t]+1883\b`,
             // A network listener whose own section names no certificate.
-            r`^[ \t]*listener[ \t]+\d+(?![ \t]+(?:127\.0\.0\.1|localhost|::1))[^\n]*(?:\n(?![ \t]*(?:listener|certfile)[ \t])[^\n]*)*(?:\n[ \t]*listener[ \t]|(?![\s\S]))`,
+            r`^[ \t]*listener[ \t]+\d+(?!\d)(?![ \t]+(?:127\.0\.0\.1|localhost|::1))[^\n]*(?:\n(?![ \t]*(?:listener|certfile)[ \t])[^\n]*)*(?:\n[ \t]*listener[ \t]|(?![\s\S]))`,
           ],
           fail: "An unencrypted port is still reachable from the LAN.",
         },

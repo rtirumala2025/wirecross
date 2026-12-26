@@ -370,9 +370,9 @@ void loop() {
       rules: [
         { id: "no-leak", label: "The code never crosses the bus", kind: "no-leak", secrets: ["UNLOCK_CODE"], literals: ["7351"], ports: ["Wire"], fail: "The code is still written to the bus." },
         { id: "challenge", label: "The lock can ask for a fresh value", kind: "require", patterns: [r`Wire\s*\.\s*requestFrom\s*\(`], fail: "Nothing is read from the lock, so every transmission looks the same and can be replayed." },
-        { id: "answered", label: "The response depends on that value", kind: "require", patterns: [r`(?:hmac|cmac)\w*\s*\([^;]*(?:challenge|nonce)`], flags: "i", fail: "The reply is not computed from the lock's challenge, so a recording still works." },
-        { id: "replies", label: "The keypad still answers the lock", kind: "require", patterns: [r`Wire\s*\.\s*write\s*\(`], fail: "The keypad no longer sends anything." },
-        { id: "from-lock", label: "The answer uses the lock's challenge", kind: "require", patterns: [r`Wire\s*\.\s*readBytes\s*\(\s*(\w+)[\s\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\w*\s*\([^;]*\b\1\b`, r`\b(\w+)\s*\[[^\]]*\]\s*=\s*Wire\s*\.\s*read\s*\([\s\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\w*\s*\([^;]*\b\1\b`], fail: "The value that is signed was not read from the lock." },
+        
+        { id: "replies", label: "The keypad still answers the lock", kind: "require", patterns: [r`Wire\s*\.\s*(?:write|print)\s*\(`], fail: "The keypad no longer sends anything." },
+        { id: "from-lock", label: "The answer uses the lock's challenge", kind: "require", patterns: [r`Wire\s*\.\s*readBytes\s*\(\s*(?:\([^()]*\)\s*)?&?\s*(\w+)[\s\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\w*\s*\([^;]*\b\1\b`, r`\b(\w+)\s*\[[^\]]*\]\s*=\s*Wire\s*\.\s*read\s*\([\s\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\w*\s*\([^;]*\b\1\b`], fail: "The value that is signed was not read from the lock." },
       ],
     },
     coach: [
@@ -537,6 +537,7 @@ recovery=setenv bootargs \${bootargs} init=/bin/sh; boot
         },
         { id: "no-shell", label: "No script hands out a shell", kind: "forbid", scope: "text", patterns: [r`\b(?:rd)?init=\S*(?:sh|busybox)\b`], fail: "An environment script still boots straight into a root shell." },
         { id: "boots", label: "The camera still boots", kind: "require", scope: "text", flags: "m", patterns: [r`^bootcmd=.*boot`], fail: "Without a boot command the camera never starts." },
+        { id: "no-single", label: "No single-user mode", kind: "forbid", scope: "text", patterns: [r`bootargs[^\n]*[ \t]single\b`], fail: "Single-user mode gives a root shell without a password." },
       ],
     },
     coach: [

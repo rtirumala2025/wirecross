@@ -264,7 +264,7 @@ void onSendKey(uint32_t key) {
       rules: [
         { id: "random", label: "Every request gets a new seed", kind: "require", patterns: [r`\bonRequestSeed\s*\([^)]*\)\s*\{[^}]*\bseed\s*=\s*(?:trng|hwRandom|secureRandom|randomFromHardware|esp_random)\w*\s*\(`], fail: "The seed is not drawn from a hardware random source when it is requested." },
         { id: "mac", label: "Only a keyed MAC unlocks", kind: "gate", action: { call: "unlockEcu" }, facts: [r`^key==\w*(?:cmac|hmac)\w*\(.*\bseed\b.*\)$`], fail: "Unlocking is not tied to a keyed MAC of the seed." },
-        { id: "limited", label: "Guessing is limited", kind: "require", patterns: [r`\b(?=\w*?(?:fail|attempt|tries|wrong))\w+\s*(?:\+\+|\+=)|\+\+\s*(?=\w*?(?:fail|attempt|tries|wrong))\w+`], flags: "i", fail: "Wrong keys are not counted." },
+        { id: "limited", label: "Guessing is limited", kind: "require", patterns: [r`\b(?=\w*?(?:fail|attempt|tries|wrong))\w+\s*(?:\+\+|\+=)|\+\+\s*(?=\w*?(?:fail|attempt|tries|wrong))\w+`, r`\b((?=\w*?(?:fail|attempt|strike|tries|retry|bad|wrong|miss|error))\w+)\s*=\s*\1\s*\+`], flags: "i", fail: "Wrong keys are not counted." },
         { id: "every-time", label: "Every request draws a new seed", kind: "forbid", patterns: [r`\bif\s*\([^;{}]*\)\s*(?:\{\s*)?seed\s*=`, r`\bonRequestSeed\s*\([^)]*\)\s*\{[^}]*\bseed\s*=\s*(?:0x[0-9A-Fa-f]+|\d+)`], fail: "Some requests reuse a seed: draw one unconditionally and never overwrite it with a constant." },
         { id: "enforced", label: "Too many failures lock the service", kind: "gate", action: { call: "unlockEcu" }, facts: [r`^(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+<=?(?:\d+|(?=\w*?(?:max|limit))\w+)$`, r`^(?:millis\(\)|now)>=?\w*(?:lock|until|backoff|next)\w*$`, r`^(?:millis\(\)|now)-\w+>=?\w+$`], fail: "Failures are counted, but nothing stops the next guess." },
       ],
@@ -342,9 +342,9 @@ void loop() {
 `,
       success: "Patched. Silence now means off, and a hung loop reboots.",
       rules: [
-        { id: "timeout", label: "Silence is noticed", kind: "require", roots: ["setup", "loop"], patterns: [r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*>=?\s*TIMEOUT_MS`], fail: "Nothing measures how long it has been since the last command." },
+        { id: "timeout", label: "Silence is noticed", kind: "require", roots: ["setup", "loop"], patterns: [r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS`], fail: "Nothing measures how long it has been since the last command." },
         { id: "stamp", label: "Each command restarts the clock", kind: "require", roots: ["setup", "loop"], patterns: [r`canRead\s*\(\s*command\s*\)\s*\)\s*\{[^}]*\b\w+\s*=\s*(?:millis\s*\(\s*\)|now\b)`], fail: "The time of the last command is never recorded." },
-        { id: "off", label: "A stale command turns the heater off", kind: "require", roots: ["setup", "loop"], patterns: [r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*>=?\s*TIMEOUT_MS\s*\)\s*\{?[^}]*digitalWrite\s*\(\s*HEATER_PIN\s*,\s*LOW\s*\)`], fail: "The timeout does not switch the heater off." },
+        { id: "off", label: "A stale command turns the heater off", kind: "require", roots: ["setup", "loop"], patterns: [r`(?:millis\s*\(\s*\)|\bnow)\s*-\s*\w+\s*\)?\s*>=?\s*TIMEOUT_MS\s*\)\s*\{?[^}]*digitalWrite\s*\(\s*HEATER_PIN\s*,\s*LOW\s*\)`], fail: "The timeout does not switch the heater off." },
         { id: "watchdog", label: "A hung controller restarts", kind: "require", roots: ["setup", "loop"], patterns: [r`wdt_enable\s*\([\s\S]*wdt_reset\s*\(|wdt_reset\s*\([\s\S]*wdt_enable\s*\(`], fail: "If the loop locks up, the relay stays where it was." },
         { id: "one-stamp", label: "Only a command restarts the clock", kind: "forbid", roots: ["loop"], patterns: [r`\b(\w+)\s*=\s*millis\s*\(\s*\)[\s\S]*?\b\1\s*=\s*millis\b`], fail: "The clock is also restarted without a new command, so silence is never noticed." },
         { id: "armed", label: "The watchdog stays on", kind: "forbid", patterns: [r`\bwdt_disable\s*\(`], fail: "wdt_disable() switches the watchdog off again." },
@@ -448,10 +448,10 @@ void handle(String token, bool on) {
           label: "Repeated failures are locked out",
           kind: "gate",
           action: { write: "RELAY_PIN" },
-          facts: [r`^(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+<=?(?:\d+|(?=\w*?(?:max|limit))\w+)$`],
+          facts: [r`^(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+<=?(?:\d+|(?=\w*?(?:max|limit))\w+)$`, r`^(?:millis\(\)|now)>=?\w*(?:lock|until|backoff|next)\w*$`],
           fail: "An attacker can guess forever: the relay still answers after many failures.",
         },
-        { id: "counted", label: "Failures are counted", kind: "require", flags: "i", patterns: [r`\b(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+\s*(?:\+\+|\+=)|\+\+\s*(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+`], fail: "Nothing adds up the failed attempts." },
+        { id: "counted", label: "Failures are counted", kind: "require", flags: "i", patterns: [r`\b(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+\s*(?:\+\+|\+=)|\+\+\s*(?=\w*?(?:fail|attempt|strike|tries|retry|retries|bad|wrong|miss|error))\w+`, r`\b((?=\w*?(?:fail|attempt|strike|tries|retry|bad|wrong|miss|error))\w+)\s*=\s*\1\s*\+`], fail: "Nothing adds up the failed attempts." },
         {
           id: "interval",
           label: "The relay cannot be switched rapidly",
