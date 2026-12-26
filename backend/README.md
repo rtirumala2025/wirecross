@@ -20,7 +20,7 @@ are computed by the server.
 
 | File | Purpose |
 | --- | --- |
-| `template.yaml` | SAM: user pool, app client, optional Google IdP, DSQL cluster, HTTP API, Lambda, IAM |
+| `template.yaml` | SAM: user pool, sign-in page branding, app client, optional Google IdP, DSQL cluster, HTTP API, Lambda, IAM |
 | `src/handler.py` | Lambda |
 | `src/curriculum.json` | Generated from `web/lib/curriculum` (`cd web && npm run export:curriculum`) |
 | `src/seed_curriculum.py` | Optional: load the curriculum into DSQL |
@@ -145,9 +145,9 @@ test account from `/account`.
 
 ## Known gaps
 
-- **Not run against live AWS.** The tests use fake storage. The DSQL connection, TLS settings,
-  upserts and the template itself are unproven until the first deploy. Check `GET /progress`
-  one `PUT` and account deletion before relying on them.
+- **Tests use fake storage.** The stack is deployed, and sign-in, progress save and load, and
+  account deletion were checked by hand against it. The automated tests do not reach DSQL, so
+  repeat those checks after changing SQL or the template.
 - **Completion is client-reported.** The server computes XP but does not re-run the patch
   checks, so a signed-in user can claim a lab they did not solve. Don't use XP for anything
   competitive without server-side verification.

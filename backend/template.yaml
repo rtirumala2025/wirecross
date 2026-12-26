@@ -55,6 +55,7 @@ Resources:
     Type: AWS::Cognito::UserPoolDomain
     Properties:
       Domain: !Ref CognitoDomainPrefix
+      ManagedLoginVersion: 2
       UserPoolId: !Ref UserPool
 
   GoogleProvider:
@@ -88,6 +89,253 @@ Resources:
         - COGNITO
         - !If [HasGoogle, !Ref GoogleProvider, !Ref "AWS::NoValue"]
       PreventUserExistenceErrors: ENABLED
+
+  # The sign-in pages, in the app's colours (web/app/globals.css) and icon (web/app/icon.svg).
+  SignInBranding:
+    Type: AWS::Cognito::ManagedLoginBranding
+    DependsOn: UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientId: !Ref UserPoolClient
+      Assets:
+        - Category: FORM_LOGO
+          ColorMode: DARK
+          Extension: SVG
+          Bytes: PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDMyIDMyIiBmaWxsPSJub25lIj4KICA8cmVjdCB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHJ4PSI3IiBmaWxsPSIjMTIxNTEyIi8+CiAgPGcgc3Ryb2tlPSIjRTg3QTNFIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+CiAgICA8cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHJ4PSIyIi8+CiAgICA8cGF0aCBkPSJNNCAxMmg1TTQgMTZoNU00IDIwaDVNMjMgMTJoNU0yMyAxNmg1TTIzIDIwaDVNMTIgNHY1TTE2IDR2NU0yMCA0djVNMTIgMjN2NU0xNiAyM3Y1TTIwIDIzdjUiLz4KICA8L2c+CiAgPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMi4yIiBmaWxsPSIjRTg3QTNFIi8+Cjwvc3ZnPgo=
+        - Category: FORM_LOGO
+          ColorMode: LIGHT
+          Extension: SVG
+          Bytes: PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDMyIDMyIiBmaWxsPSJub25lIj4KICA8cmVjdCB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHJ4PSI3IiBmaWxsPSIjMTIxNTEyIi8+CiAgPGcgc3Ryb2tlPSIjRTg3QTNFIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+CiAgICA8cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHJ4PSIyIi8+CiAgICA8cGF0aCBkPSJNNCAxMmg1TTQgMTZoNU00IDIwaDVNMjMgMTJoNU0yMyAxNmg1TTIzIDIwaDVNMTIgNHY1TTE2IDR2NU0yMCA0djVNMTIgMjN2NU0xNiAyM3Y1TTIwIDIzdjUiLz4KICA8L2c+CiAgPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMi4yIiBmaWxsPSIjRTg3QTNFIi8+Cjwvc3ZnPgo=
+        - Category: FAVICON_SVG
+          ColorMode: DYNAMIC
+          Extension: SVG
+          Bytes: PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDMyIDMyIiBmaWxsPSJub25lIj4KICA8cmVjdCB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHJ4PSI3IiBmaWxsPSIjMTIxNTEyIi8+CiAgPGcgc3Ryb2tlPSIjRTg3QTNFIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+CiAgICA8cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHJ4PSIyIi8+CiAgICA8cGF0aCBkPSJNNCAxMmg1TTQgMTZoNU00IDIwaDVNMjMgMTJoNU0yMyAxNmg1TTIzIDIwaDVNMTIgNHY1TTE2IDR2NU0yMCA0djVNMTIgMjN2NU0xNiAyM3Y1TTIwIDIzdjUiLz4KICA8L2c+CiAgPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMi4yIiBmaWxsPSIjRTg3QTNFIi8+Cjwvc3ZnPgo=
+      Settings:
+        categories:
+          form:
+            displayGraphics: false
+          global:
+            colorSchemeMode: DARK
+            pageHeader:
+              enabled: false
+            pageFooter:
+              enabled: false
+        componentClasses:
+          buttons:
+            borderRadius: 8
+          input:
+            borderRadius: 6
+            darkMode:
+              defaults:
+                backgroundColor: "0a0b0aff"
+                borderColor: "242b24ff"
+              placeholderColor: "6e7681ff"
+            lightMode:
+              defaults:
+                backgroundColor: "f5f5f3ff"
+                borderColor: "dadcd7ff"
+              placeholderColor: "626a62ff"
+          inputLabel:
+            darkMode:
+              textColor: "e6edf3ff"
+            lightMode:
+              textColor: "171a17ff"
+          inputDescription:
+            darkMode:
+              textColor: "8b949eff"
+            lightMode:
+              textColor: "4f564fff"
+          divider:
+            darkMode:
+              borderColor: "242b24ff"
+            lightMode:
+              borderColor: "dadcd7ff"
+          focusState:
+            darkMode:
+              borderColor: "e87a3eff"
+            lightMode:
+              borderColor: "a8480fff"
+          link:
+            darkMode:
+              defaults:
+                textColor: "e87a3eff"
+              hover:
+                textColor: "d37039ff"
+            lightMode:
+              defaults:
+                textColor: "a8480fff"
+              hover:
+                textColor: "b15a27ff"
+          optionControls:
+            darkMode:
+              defaults:
+                backgroundColor: "0a0b0aff"
+                borderColor: "354035ff"
+              selected:
+                backgroundColor: "e87a3eff"
+                foregroundColor: "0a0b0aff"
+            lightMode:
+              defaults:
+                backgroundColor: "f5f5f3ff"
+                borderColor: "b8bcb4ff"
+              selected:
+                backgroundColor: "a8480fff"
+                foregroundColor: "f5f5f3ff"
+          statusIndicator:
+            darkMode:
+              error:
+                backgroundColor: "181d18ff"
+                borderColor: "f59e0bff"
+                indicatorColor: "f59e0bff"
+              warning:
+                backgroundColor: "181d18ff"
+                borderColor: "f59e0bff"
+                indicatorColor: "f59e0bff"
+              success:
+                backgroundColor: "181d18ff"
+                borderColor: "8b949eff"
+                indicatorColor: "8b949eff"
+              pending:
+                indicatorColor: "8b949eff"
+            lightMode:
+              error:
+                backgroundColor: "ecedeaff"
+                borderColor: "855800ff"
+                indicatorColor: "855800ff"
+              warning:
+                backgroundColor: "ecedeaff"
+                borderColor: "855800ff"
+                indicatorColor: "855800ff"
+              success:
+                backgroundColor: "ecedeaff"
+                borderColor: "4f564fff"
+                indicatorColor: "4f564fff"
+              pending:
+                indicatorColor: "4f564fff"
+        components:
+          pageBackground:
+            image:
+              enabled: false
+            darkMode:
+              color: "0a0b0aff"
+            lightMode:
+              color: "f5f5f3ff"
+          form:
+            borderRadius: 8
+            backgroundImage:
+              enabled: false
+            logo:
+              enabled: true
+              formInclusion: IN
+              location: CENTER
+              position: TOP
+            darkMode:
+              backgroundColor: "121512ff"
+              borderColor: "242b24ff"
+            lightMode:
+              backgroundColor: "ffffffff"
+              borderColor: "dadcd7ff"
+          alert:
+            borderRadius: 8
+            darkMode:
+              error:
+                backgroundColor: "181d18ff"
+                borderColor: "f59e0bff"
+            lightMode:
+              error:
+                backgroundColor: "ecedeaff"
+                borderColor: "855800ff"
+          pageText:
+            darkMode:
+              headingColor: "e6edf3ff"
+              bodyColor: "8b949eff"
+              descriptionColor: "8b949eff"
+            lightMode:
+              headingColor: "171a17ff"
+              bodyColor: "4f564fff"
+              descriptionColor: "4f564fff"
+          primaryButton:
+            darkMode:
+              defaults:
+                backgroundColor: "e87a3eff"
+                textColor: "0a0b0aff"
+              hover:
+                backgroundColor: "d37039ff"
+                textColor: "0a0b0aff"
+              active:
+                backgroundColor: "d37039ff"
+                textColor: "0a0b0aff"
+              disabled:
+                backgroundColor: "181d18ff"
+                borderColor: "242b24ff"
+            lightMode:
+              defaults:
+                backgroundColor: "a8480fff"
+                textColor: "f5f5f3ff"
+              hover:
+                backgroundColor: "b15a27ff"
+                textColor: "f5f5f3ff"
+              active:
+                backgroundColor: "b15a27ff"
+                textColor: "f5f5f3ff"
+              disabled:
+                backgroundColor: "ecedeaff"
+                borderColor: "dadcd7ff"
+          secondaryButton:
+            darkMode:
+              defaults:
+                backgroundColor: "121512ff"
+                borderColor: "242b24ff"
+                textColor: "e87a3eff"
+              hover:
+                backgroundColor: "181d18ff"
+                borderColor: "354035ff"
+                textColor: "e87a3eff"
+              active:
+                backgroundColor: "181d18ff"
+                borderColor: "354035ff"
+                textColor: "e87a3eff"
+            lightMode:
+              defaults:
+                backgroundColor: "ffffffff"
+                borderColor: "dadcd7ff"
+                textColor: "a8480fff"
+              hover:
+                backgroundColor: "ecedeaff"
+                borderColor: "b8bcb4ff"
+                textColor: "a8480fff"
+              active:
+                backgroundColor: "ecedeaff"
+                borderColor: "b8bcb4ff"
+                textColor: "a8480fff"
+          idpButton:
+            standard:
+              darkMode:
+                defaults:
+                  backgroundColor: "181d18ff"
+                  borderColor: "242b24ff"
+                  textColor: "e6edf3ff"
+                hover:
+                  backgroundColor: "181d18ff"
+                  borderColor: "354035ff"
+                  textColor: "e6edf3ff"
+                active:
+                  backgroundColor: "181d18ff"
+                  borderColor: "354035ff"
+                  textColor: "e6edf3ff"
+              lightMode:
+                defaults:
+                  backgroundColor: "ecedeaff"
+                  borderColor: "dadcd7ff"
+                  textColor: "171a17ff"
+                hover:
+                  backgroundColor: "ecedeaff"
+                  borderColor: "b8bcb4ff"
+                  textColor: "171a17ff"
+                active:
+                  backgroundColor: "ecedeaff"
+                  borderColor: "b8bcb4ff"
+                  textColor: "171a17ff"
 
   DsqlCluster:
     Type: AWS::DSQL::Cluster
