@@ -37,7 +37,7 @@ export const labs: LabSpec[] = [
         traffic: ["publish", "desired"],
         lines: [
           ["TX", "PUB $aws/things/front-door/shadow/update"],
-          ["TX", "{\"desired\":{\"lock\":\"open\"}}"],
+          ["TX", "{\"state\":{\"desired\":{\"lock\":\"open\"}}}"],
           ["RX", "PUBACK", "warn"],
           ["RX", "front-door: unlocked  FLAG{every_shadow_was_writable}", "alert"],
         ],

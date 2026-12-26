@@ -392,6 +392,16 @@ class CompletionCheckTests(ApiTest):
         status, row = self.call("PUT", LAB, body={"status": "completed"})
         self.assertEqual((status, row["xpEarned"]), (200, 100))
 
+    def test_non_breaking_spaces_count_as_spaces(self):
+        patch = handler.bundled_lab("flash-dump-secrets")["spec"]["patch"]
+        handler.check_patch(patch, FIXES["flash-dump-secrets"][0].replace("=", "\xa0=\xa0"))
+
+    def test_unclosed_quotes_do_not_stall_the_check(self):
+        patch = handler.bundled_lab("uart-snooping")["spec"]["patch"]
+        started = datetime.now()
+        handler.check_patch(patch, ('"' + "\\a" * 20) * 700)
+        self.assertLess(datetime.now() - started, timedelta(seconds=1))
+
     def test_unclosed_comments_do_not_stall_the_check(self):
         for lab, word in (("uart-snooping", "/* a "), ("unsigned-ota-update", '"""a ')):
             patch = handler.bundled_lab(lab)["spec"]["patch"]

@@ -3562,7 +3562,7 @@
               ],
               [
                 "RX",
-                "DENIED after 1108 us",
+                "DENIED after 2108 us",
                 "warn"
               ],
               [
@@ -3576,7 +3576,7 @@
               ],
               [
                 "SYS",
-                "Each correct digit adds 1 ms. Recovered PIN 9062",
+                "Each correct digit adds 1 ms. Timing gives three, ten guesses give the last: PIN 9062",
                 "alert"
               ]
             ],
@@ -3838,11 +3838,11 @@
             "lines": [
               [
                 "RX",
-                "nonce=000000000000 ct=8a41f2..."
+                "nonce=000000000000000000000000 ct=8a41f2..."
               ],
               [
                 "RX",
-                "nonce=000000000000 ct=8a41f7...",
+                "nonce=000000000000000000000000 ct=8a41f7...",
                 "warn"
               ],
               [
@@ -3858,11 +3858,11 @@
             "patchedLines": [
               [
                 "RX",
-                "nonce=c41f09aa7be2 ct=19d0ab..."
+                "nonce=c41f09aa7be2503d8e16f4a9 ct=19d0ab..."
               ],
               [
                 "RX",
-                "nonce=02e7b19c44d8 ct=f37a5c...",
+                "nonce=02e7b19c44d8a6370bc5d19e ct=f37a5c...",
                 "secure"
               ],
               [
@@ -6053,9 +6053,7 @@
               "key": "io_capability",
               "allowed": [
                 "keyboardonly",
-                "keyboarddisplay",
-                "displayyesno",
-                "displayonly"
+                "keyboarddisplay"
               ],
               "fail": "Claiming no input or output forces the unauthenticated method."
             },
@@ -8519,7 +8517,7 @@
             "id": "switch",
             "kind": "service",
             "title": "Lid switch",
-            "role": "Rewired: closed when shut",
+            "role": "Grounds D2 when opened",
             "x": 0,
             "y": 0,
             "interfaces": [
@@ -9052,7 +9050,7 @@
               ],
               [
                 "TX",
-                "{\"desired\":{\"lock\":\"open\"}}"
+                "{\"state\":{\"desired\":{\"lock\":\"open\"}}}"
               ],
               [
                 "RX",

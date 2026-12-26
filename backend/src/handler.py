@@ -96,13 +96,13 @@ def bundled_lab(lab_id: str) -> Row | None:
 
 # Unclosed comments and strings run to the end, so a hostile file is still scanned once.
 _TOKENS = {
-    "c": re.compile(r"""//.*|/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""),
+    "c": re.compile(r"""//.*|/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?"""),
     "python": re.compile(
         r"#.*"
         r'|"""[\s\S]*?(?:"""|\Z)'
         r"|\'\'\'[\s\S]*?(?:\'\'\'|\Z)"
-        r'|"(?:\\.|[^"\\\n])*"'
-        r"|'(?:\\.|[^'\\\n])*'"
+        r'|"(?:\\.|[^"\\\n])*"?'
+        r"|'(?:\\.|[^'\\\n])*'?"
     ),
 }
 _CONF_COMMENT = re.compile(r"(^|\s)#.*")
@@ -122,7 +122,8 @@ def _directive_holds(text: str, rule: Row) -> bool:
     conditional = False
     found: list[tuple[str, bool]] = []
     for line in text.split("\n"):
-        match = _DIRECTIVE.match(line.strip())
+        # The browser treats a non-breaking space as a space; ASCII matching here would not.
+        match = _DIRECTIVE.match(line.replace("\xa0", " ").strip())
         if not match:
             continue
         key = match[1].lower()

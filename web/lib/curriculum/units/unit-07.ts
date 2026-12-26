@@ -228,7 +228,7 @@ CONFIG_SECURE_DISABLE_ROM_DL_MODE=n
       start: { nodeId: "kiosk", label: "Inspect the kiosk" },
     },
     nodes: [
-      { id: "switch", kind: "service", title: "Lid switch", role: "Rewired: closed when shut", x: 0, y: 0, interfaces: ["2 wires"], details: [{ label: "To", value: "Pin D2 and GND" }] },
+      { id: "switch", kind: "service", title: "Lid switch", role: "Grounds D2 when opened", x: 0, y: 0, interfaces: ["2 wires"], details: [{ label: "To", value: "Pin D2 and GND" }] },
       { id: "kiosk", kind: "arduino", title: "Kiosk controller", role: "Holds payment keys", x: 420, y: 0, status: "vulnerable", interfaces: ["D2 input"], details: [{ label: "Firmware", value: "kiosk.ino" }] },
     ],
     edges: [{ id: "loop", from: "switch", to: "kiosk", protocol: "GPIO with pull-up", label: "D2", status: "vulnerable", active: true }],
