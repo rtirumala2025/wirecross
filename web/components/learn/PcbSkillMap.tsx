@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ConnectionNotice } from "@/components/ConnectionNotice";
 import { getCognitoConfig } from "@/lib/auth/cognito";
 import { CATALOG } from "@/lib/curriculum/catalog";
 import { EMPTY_QUERY, filterLabs, isSearching, type LabQuery } from "@/lib/curriculum/discover";
@@ -63,6 +64,7 @@ export function PcbSkillMap() {
 
   return (
     <div className="flex flex-col gap-5">
+      <ConnectionNotice className="rounded-lg border" />
       {!progress.profile && (
         <Link href="/onboarding" className="rounded-lg border border-copper p-3 text-[13px] hover:bg-panel">
           <span className="font-semibold text-copper">Set your starting point.</span>{" "}

@@ -1,0 +1,135 @@
+{
+  "uart-snooping": [
+    "// The firmware leaks its secret over UART.\nconst char* ADMIN_PIN = SECRET_PIN;  // defined in secrets.h\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  Serial.begin(115200);\n  Serial.println(\"[BOOT] keypad ready\");\n}\n\nvoid loop() {\n  if (Serial.available()) {\n    String attempt = Serial.readStringUntil('\\n');\n    attempt.trim();\n    digitalWrite(LED_BUILTIN, attempt == ADMIN_PIN ? HIGH : LOW);\n  }\n}\n",
+    "const char* ADMIN_PIN = SECRET_PIN;\nvoid setup() { pinMode(LED_BUILTIN, OUTPUT); Serial.begin(115200); }\nvoid loop() {\n  if (Serial.available()) {\n    String attempt = Serial.readStringUntil('\\n');\n    digitalWrite(LED_BUILTIN, attempt == ADMIN_PIN ? HIGH : LOW);\n  }\n}",
+    "// The firmware leaks its secret over UART.\nconst char* ADMIN_PIN = SECRET_PIN;  // defined in secrets.h\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  Serial.begin(115200);\n  Serial.print(\"[BOOT] admin pin = \");\n  Serial.println(sha256(ADMIN_PIN));\n}\n\nvoid loop() {\n  if (Serial.available()) {\n    String attempt = Serial.readStringUntil('\\n');\n    attempt.trim();\n    Serial.println(\"****\");\n    digitalWrite(LED_BUILTIN, attempt == ADMIN_PIN ? HIGH : LOW);\n  }\n}\n"
+  ],
+  "baud-rate-mismatch": [
+    "// Telemetry on USB, plus a \"hidden\" service console.\n#include <SoftwareSerial.h>\nSoftwareSerial maint(10, 11);          // service header\nconst char* SERVICE_KEY = SECRET_KEY;  // injected at build time\n\nvoid setup() {\n  Serial.begin(115200);\n  maint.begin(9600);\n}\n\nvoid loop() {\n  Serial.print(\"temp=\");\n  Serial.println(analogRead(A0));\n  delay(1000);\n}\n",
+    "// Telemetry on USB, plus a \"hidden\" service console.\n#include <SoftwareSerial.h>\nSoftwareSerial maint(10, 11);          // service header\nconst char* SERVICE_KEY = SECRET_KEY;  // injected at build time\n\nvoid setup() {\n  Serial.begin(115200);\n  maint.begin(9600);\n  maint.print(\"service key: \");\n  maint.println(\"****\");\n}\n\nvoid loop() {\n  Serial.print(\"temp=\");\n  Serial.println(analogRead(A0));\n  delay(1000);\n}\n"
+  ],
+  "i2c-bus-sniffing": [
+    "#include <Wire.h>\n#include \"secrets.h\"   // UNLOCK_CODE, shared with the lock\n\nconst byte LOCK_ADDRESS = 0x42;\n\nvoid setup() {\n  Wire.begin();\n}\n\nvoid sendUnlock() {\n  byte challenge[8];\n  Wire.requestFrom(LOCK_ADDRESS, (byte)8);\n  Wire.readBytes(challenge, 8);\n  byte response[32];\n  hmacSha256(response, UNLOCK_CODE, challenge);\n  Wire.beginTransmission(LOCK_ADDRESS);\n  Wire.write(response, 32);\n  Wire.endTransmission();\n}\n\nvoid loop() {\n  if (correctCodeTyped()) {\n    sendUnlock();\n  }\n}\n"
+  ],
+  "spi-bus-eavesdrop": [
+    "#include <SPI.h>\n#include \"secrets.h\"   // RADIO_KEY\n\nconst byte CMD_LOAD_KEY = 0x01;\nconst byte CMD_SEND = 0x02;\n\nvoid setup() {\n  SPI.begin();\n}\n\nvoid loop() {\n  byte reading = readTemperature();\n  SPI.transfer(CMD_SEND);\n  SPI.transfer(reading);\n  delay(60000);\n}\n"
+  ],
+  "uboot-console": [
+    "# Boot environment. The delay helps during development.\nbootdelay=-2\nbootargs=console=ttyS0,115200 root=/dev/mmcblk0p2\nbootcmd=run load_kernel; bootm\n"
+  ],
+  "exposed-jtag-pads": [
+    "jtag.enabled = false\nswd.enabled = false\nflash.readout_protection = 2\nsecure_boot = true\n"
+  ],
+  "ssh-default-creds": [
+    "# Remote login is wide open.\n# The setup script's default account is still active.\nPort 22\nPermitRootLogin prohibit-password\nPasswordAuthentication no\nPermitEmptyPasswords no\nMaxAuthTries 20\n"
+  ],
+  "open-telnet-daemon": [
+    "telnet.enable = no\nssh.enable = yes\nssh.password_auth = no\nfirewall.allow = 22,80,554\n"
+  ],
+  "http-cleartext-login": [
+    "server {\n    listen 80;\n    server_name camera.local;\n    return 301 https://$host$request_uri;\n}\n\nserver {\n    listen 443 ssl;\n    server_name camera.local;\n    ssl_certificate /etc/nginx/tls/camera.crt;\n    ssl_certificate_key /etc/nginx/tls/camera.key;\n    ssl_protocols TLSv1.2 TLSv1.3;\n\n    location /admin {\n        auth_basic \"Camera\";\n        auth_basic_user_file /etc/nginx/htpasswd;\n        proxy_pass http://127.0.0.1:8080;\n    }\n}\n"
+  ],
+  "web-command-injection": [
+    "import ipaddress\nimport subprocess\n\n\ndef ping(host):\n    \"\"\"Called with the text from the diagnostics form.\"\"\"\n    address = ipaddress.ip_address(host)\n    subprocess.run([\"ping\", \"-c\", \"1\", str(address)], check=False)\n"
+  ],
+  "snmp-default-community": [
+    "agentaddress udp:161\n\n# Shipped defaults\ncreateUser monitor SHA-256 \"use-a-long-random-phrase\" AES \"another-long-random-phrase\"\nrouser monitor priv\n"
+  ],
+  "unauth-mqtt-broker": [
+    "listener 8883\ncafile /etc/mosquitto/ca.crt\ncertfile /etc/mosquitto/server.crt\nkeyfile /etc/mosquitto/server.key\nallow_anonymous false\npassword_file /etc/mosquitto/passwd\nacl_file /etc/mosquitto/acl\n"
+  ],
+  "signal-replay": [
+    "// The lock accepts the same unlock frame forever.\nunsigned long lastSeq = 0;\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  if (Serial.available()) {\n    String frame = Serial.readStringUntil('\\n');\n    frame.trim();\n    unsigned long seq = frame.substring(frame.indexOf(\"SEQ:\") + 4).toInt();\n    if (seq > lastSeq) {\n      lastSeq = seq;\n      digitalWrite(LED_BUILTIN, HIGH);\n      delay(2000);\n      digitalWrite(LED_BUILTIN, LOW);\n    }\n  }\n}\n"
+  ],
+  "missing-crc-integrity": [
+    "// Frames look like CMD:SPEED;VAL:40;CRC:69\nconst int MOTOR_PIN = 9;\n\nuint8_t crc8(const String& s) {\n  uint8_t c = 0;\n  for (unsigned i = 0; i < s.length(); i++) {\n    c ^= s[i];\n    for (int b = 0; b < 8; b++) c = c & 0x80 ? (c << 1) ^ 0x07 : c << 1;\n  }\n  return c;\n}\n\nvoid setup() {\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  if (Serial.available()) {\n    String frame = Serial.readStringUntil('\\n');\n    frame.trim();\n    int val = frame.indexOf(\"VAL:\");\n    int mark = frame.indexOf(\";CRC:\");\n    if (val < 0 || mark < 0) return;\n    String body = frame.substring(0, mark);\n    long received = strtol(frame.substring(mark + 5).c_str(), nullptr, 16);\n    int speed = body.substring(val + 4).toInt();\n    if (crc8(body) != received) return;\n    if (speed < 0 || speed > 120) return;\n    analogWrite(MOTOR_PIN, speed);\n  }\n}\n"
+  ],
+  "timing-side-channel": [
+    "#include \"secrets.h\"   // PIN, four digits\n\nint failedAttempts = 0;\n\nbool checkPin(const char* guess) {\n  uint8_t difference = 0;\n  for (int i = 0; i < 4; i++) {\n    difference |= guess[i] ^ PIN[i];\n    delay(1);\n  }\n  return difference == 0;\n}\n\nvoid loop() {\n  char guess[5];\n  if (readGuess(guess)) {\n    if (failedAttempts >= 5) return;\n    if (checkPin(guess)) openSafe();\n    else failedAttempts++;\n  }\n}\n"
+  ],
+  "static-nonce": [
+    "import os\nfrom cryptography.hazmat.primitives.ciphers.aead import AESGCM\n\nKEY = load_device_key()\n\n\ndef encrypt_report(reading: bytes) -> bytes:\n    nonce = os.urandom(12)\n    return nonce + AESGCM(KEY).encrypt(nonce, reading, None)\n"
+  ],
+  "rolling-code-desync": [
+    "// Each press sends a counter and a tag.\n// Provided by the lab: hmacTag(counter) returns the keyed MAC for a counter.\n#include <EEPROM.h>\n\nuint32_t lastCounter = 1000;\nconst uint32_t WINDOW = 16;\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  EEPROM.get(0, lastCounter);\n}\n\nvoid openDoor() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onPress(uint32_t counter, uint32_t tag) {\n  if (hmacTag(counter) != tag) return;\n  if (counter <= lastCounter) return;\n  if (counter - lastCounter > WINDOW) return;\n  lastCounter = counter;\n  EEPROM.put(0, lastCounter);\n  openDoor();\n}\n"
+  ],
+  "secrets-in-rodata": [
+    "// Posts a reading to the vendor cloud every minute.\n#include <EEPROM.h>\n\nchar apiKey[33];\n\nvoid setup() {\n  Serial.begin(115200);\n  EEPROM.get(0, apiKey);\n}\n\nvoid loop() {\n  sendReading(apiKey, analogRead(A0));\n  delay(60000);\n}\n"
+  ],
+  "serial-buffer-overflow": [
+    "char cmd[16];\nbool isAdmin = false;  // sits right after cmd in memory\nuint8_t len = 0;\n\nvoid setup() {\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  if (Serial.available()) {\n    char c = Serial.read();\n    if (c == '\\n') {\n      cmd[len] = '\\0';\n      handleCommand(cmd);\n      len = 0;\n    } else if (len < sizeof(cmd) - 1) {\n      cmd[len++] = c;\n    }\n  }\n}\n"
+  ],
+  "format-string-console": [
+    "char line[64];\n\nvoid loop() {\n  if (readLine(line, sizeof(line))) {\n    if (!runCommand(line)) {\n      Serial.print(\"unknown command: \");\n      Serial.print(line);\n      Serial.println();\n    }\n  }\n}\n",
+    "char line[64];\n\nvoid loop() {\n  if (readLine(line, sizeof(line))) {\n    if (!runCommand(line)) {\n      Serial.print(\"unknown command: \");\n      Serial.printf(\"%s\", line);\n      Serial.println();\n    }\n  }\n}\n"
+  ],
+  "length-wraparound": [
+    "#define HEADER 4\nuint8_t buf[64];\n\nvoid handlePacket(const uint8_t* data, uint8_t len) {\n  if (len <= sizeof(buf) - HEADER) {\n    memcpy(buf + HEADER, data, len);\n    process(buf);\n  }\n}\n",
+    "#define HEADER 4\nuint8_t buf[64];\n\nvoid handlePacket(const uint8_t* data, uint8_t len) {\n  uint16_t total = len + HEADER;\n  if (total <= sizeof(buf)) {\n    memcpy(buf + HEADER, data, len);\n    process(buf);\n  }\n}\n"
+  ],
+  "unsigned-ota-update": [
+    "# Pushes new firmware to the door lock.\nimport requests\n\nCURRENT_VERSION = 7\n\ndef apply_update():\n    manifest = requests.get(\"https://updates.vendor.test/manifest.json\").json()\n    image = requests.get(manifest[\"url\"]).content\n    if manifest[\"version\"] <= CURRENT_VERSION:\n        return\n    if not verify_signature(image, manifest[\"signature\"], PUBLIC_KEY):\n        raise ValueError(\"bad signature\")\n    flash(image)\n"
+  ],
+  "ble-open-gatt": [
+    "pairing = passkey\nbonding = true\nchar.unlock.permissions = write_authenticated\nchar.owner_secret.permissions = none\n"
+  ],
+  "wifi-default-ap": [
+    "interface=wlan0\nssid=SmartHub-Setup\nwpa=2\nwpa_key_mgmt=WPA-PSK\nwpa_passphrase=maple-orbit-quartz-91\nwps_state=0\nieee80211w=2\n"
+  ],
+  "ble-just-works": [
+    "# Pairing settings. Just Works keeps setup friction low.\nio_capability = KeyboardDisplay\nmitm_protection = true\nsecure_connections = true\nbonding = true\nunlock.permission = authenticated\n"
+  ],
+  "wifi-deauth": [
+    "ssid=workshop-cameras\nwpa=2\nwpa_key_mgmt=SAE\nrsn_pairwise=CCMP\nwpa_passphrase=${WIFI_PASSPHRASE}\nieee80211w=2\n"
+  ],
+  "mac-allowlist-bypass": [
+    "interface=wlan0\nssid=Workshop-Machines\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=maple-orbit-quartz-91\nmacaddr_acl=1\naccept_mac_file=/etc/hostapd/allowed.macs\nap_isolate=1\nieee80211w=2\n"
+  ],
+  "can-bus-spoofing": [
+    "// Unlocks the doors on CAN ID 0x244.\n// Provided by the lab: cmac(cmd, counter) returns the keyed MAC for a frame.\nuint32_t lastCounter = 0;\n\nvoid unlockDoors() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {\n  if (mac != cmac(cmd, counter)) return;\n  if (counter <= lastCounter) return;\n  lastCounter = counter;\n  if (id == 0x244 && cmd == 0x01) {\n    unlockDoors();\n  }\n}\n"
+  ],
+  "modbus-coil-injection": [
+    "listen = 10.20.0.2:502\nallow_clients = 10.20.0.10, 10.20.0.11\nwrite_clients = 10.20.0.10\ndefault_action = deny\n"
+  ],
+  "uds-seed-key": [
+    "uint32_t seed;\nint failedAttempts = 0;\n\nvoid onRequestSeed() {\n  seed = hwRandom32();\n  sendSeed(seed);\n}\n\nvoid onSendKey(uint32_t key) {\n  if (failedAttempts >= 3) return;\n  if (key == cmac32(DEVICE_KEY, seed)) {\n    unlockEcu();\n  } else {\n    failedAttempts++;\n    sendNegative(0x35);\n  }\n}\n"
+  ],
+  "fail-safe-heater": [
+    "#include <avr/wdt.h>\n\nconst int HEATER_PIN = 8;\nconst unsigned long TIMEOUT_MS = 3000;\n\nvoid setup() {\n  pinMode(HEATER_PIN, OUTPUT);\n  canBegin(250000);\n  wdt_enable(WDTO_1S);\n}\n\nunsigned long lastCommand = 0;\n\nvoid loop() {\n  wdt_reset();\n  Command command;\n  if (canRead(command)) {\n    lastCommand = millis();\n    digitalWrite(HEATER_PIN, command.heaterOn ? HIGH : LOW);\n  }\n  if (millis() - lastCommand > TIMEOUT_MS) {\n    digitalWrite(HEATER_PIN, LOW);\n  }\n}\n"
+  ],
+  "smart-relay-lockout": [
+    "const char* TOKEN = loadToken();\nconst int RELAY_PIN = 7;\nint failedAttempts = 0;\nunsigned long lastSwitch = 0;\n\nvoid handle(String token, bool on) {\n  if (failedAttempts >= 5) return;\n  if (token != TOKEN) { failedAttempts++; return; }\n  failedAttempts = 0;\n  if (millis() - lastSwitch < 10000) return;\n  lastSwitch = millis();\n  digitalWrite(RELAY_PIN, on ? HIGH : LOW);\n}\n"
+  ],
+  "debug-pin-enumeration": [
+    "# Factory provisioning for production units.\n# The header has no silkscreen labels, so nobody will find it.\ndebug.jtag = disabled\ndebug.swd = disabled\ndebug.uart_shell = disabled\nfuses.locked = true\n"
+  ],
+  "bootloader-downgrade": [
+    "// verifySignature() checks the vendor signature over the header and body.\nuint16_t installedVersion;\n\nvoid onImage(const Image& img) {\n  EEPROM.get(0, installedVersion);\n  if (!verifySignature(img)) return;\n  if (img.version < installedVersion) return;\n  flashImage(img);\n  EEPROM.put(0, img.version);\n}\n",
+    "// verifySignature() checks the vendor signature over the header and body.\nuint16_t installedVersion;\n\nvoid onImage(const Image& img) {\n  EEPROM.get(0, installedVersion);\n  if (!verifySignature(img)) return;\n  if (img.version >= installedVersion) {\n    flashImage(img);\n    EEPROM.put(0, img.version);\n  }\n}\n"
+  ],
+  "flash-dump-secrets": [
+    "CONFIG_SECURE_FLASH_ENC_ENABLED=y\nCONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y\nCONFIG_NVS_ENCRYPTION=y\nCONFIG_SECURE_DISABLE_ROM_DL_MODE=y\n"
+  ],
+  "tamper-switch-bypass": [
+    "#include <EEPROM.h>\n\nconst int TAMPER_PIN = 2;\n\nvoid setup() {\n  pinMode(TAMPER_PIN, INPUT_PULLUP);\n}\n\nvoid loop() {\n  if (EEPROM.read(0) == 1) return;\n  if (digitalRead(TAMPER_PIN) == HIGH) {\n    EEPROM.write(0, 1);\n    wipeKeys();\n    return;\n  }\n  serveRequests();\n}\n"
+  ],
+  "signed-boot-chain": [
+    "void boot() {\n  Key key = readOtpKey();\n  Image kernel = load(KERNEL_SLOT);\n  if (verifyImage(kernel, key) != VERIFIED) {\n    halt();\n    return;\n  }\n  bootKernel(kernel);\n\n  Image app = load(APP_SLOT);\n  if (verifyImage(app, key) != VERIFIED) {\n    halt();\n    return;\n  }\n  startApp(app);\n}\n"
+  ],
+  "device-shadow-injection": [
+    "connect = client/${iot:Connection.Thing.ThingName}\npublish = $aws/things/${iot:Connection.Thing.ThingName}/shadow/update\nsubscribe = $aws/things/${iot:Connection.Thing.ThingName}/shadow/update/delta\n"
+  ],
+  "hardcoded-mqtt-certs": [
+    "import ssl\nimport paho.mqtt.client as mqtt\n\ndef connect(device_id: str):\n    context = ssl.create_default_context(cafile=\"/etc/agent/broker-ca.pem\")\n    context.load_cert_chain(\"/var/lib/agent/device.pem\", \"/var/lib/agent/device.key\")\n    client = mqtt.Client(client_id=device_id)\n    client.tls_set_context(context)\n    client.connect(\"mqtt.farm.example\", 8883)\n    return client\n"
+  ],
+  "ota-mitm-downgrade": [
+    "import requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", timeout=10).json()\n    if manifest[\"version\"] <= INSTALLED:\n        return\n    image = requests.get(manifest[\"url\"], timeout=60).content\n    if not verify_signature(image, manifest[\"signature\"], PUBLIC_KEY):\n        raise ValueError(\"bad signature\")\n    flash(image)\n"
+  ],
+  "edge-api-idor": [
+    "@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id)\n    if device is None:\n        return \"not found\", 404\n\n    if device.owner_id != user.id:\n        return \"forbidden\", 403\n\n    device.unlock()\n    return \"ok\"\n",
+    "@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id, owner=user.id)\n    if device is None:\n        return \"not found\", 404\n\n    device.unlock()\n    return \"ok\"\n"
+  ],
+  "zero-trust-fleet": [
+    "listener 8883\ncafile /etc/gateway/ca.pem\ncertfile /etc/gateway/server.pem\nkeyfile /etc/gateway/server.key\ncrlfile /etc/gateway/revoked.pem\nallow_anonymous false\nrequire_certificate true\nuse_identity_as_username true\npattern readwrite site/%u/#\ncommands.require_signature = true\n"
+  ]
+}

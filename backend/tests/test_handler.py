@@ -24,6 +24,14 @@ OTHER = "00000000-0000-4000-8000-000000000000"
 NOW = datetime(2026, 3, 10, 12, 0, tzinfo=timezone.utc)
 LAB = "/progress/uart-snooping"  # worth 100 XP
 
+# One working fix per lab, written by `npm run export:curriculum`.
+FIXES = json.loads(Path(__file__).with_name("reference_patches.json").read_text(encoding="utf-8"))
+
+
+def finished(lab="uart-snooping", **extra):
+    """A completion request the API accepts."""
+    return {"status": "completed", "bestPatchCode": FIXES[lab][0], **extra}
+
 
 def event(method, path, sub=USER, body=None, b64=False):
     request = {"requestContext": {"http": {"method": method}}, "rawPath": path}
@@ -85,7 +93,7 @@ class DeleteAccountTests(ApiTest):
 
     def seed(self, sub):
         self.call("PUT", "/profile", sub=sub, body={"handle": "kit"})
-        self.call("PUT", LAB, sub=sub, body={"status": "completed"})
+        self.call("PUT", LAB, sub=sub, body=finished())
 
     def test_missing_sub_is_401_and_deletes_nothing(self):
         self.seed(USER)
@@ -186,7 +194,7 @@ class ProfileTests(ApiTest):
 
 class XpTests(ApiTest):
     def complete(self, path=LAB, tier=0, **extra):
-        return self.call("PUT", path, body={"status": "completed", "coachTierUsed": tier, "attempts": 1, **extra})[1]
+        return self.call("PUT", path, body=finished(path.rsplit("/", 1)[-1], coachTierUsed=tier, attempts=1) | extra)[1]
 
     def test_tier_penalties(self):
         self.assertEqual([handler.xp_for(100, t) for t in range(4)], [100, 100, 90, 75])
@@ -305,7 +313,7 @@ class FakeConn:
 class DsqlRepositoryTests(unittest.TestCase):
     def put(self, connections):
         repo = handler.DsqlRepository(connect=lambda: connections.pop(0))
-        request = event("PUT", LAB, body={"status": "completed"})
+        request = event("PUT", LAB, body=finished())
         return handler.lambda_handler(request, None, repo, NOW)
 
     def test_writes_are_parameterised_and_scoped_to_the_caller(self):
@@ -349,6 +357,47 @@ class DsqlRepositoryTests(unittest.TestCase):
         client.generate_db_connect_auth_token.assert_called_once()
         client.generate_db_connect_admin_auth_token.assert_not_called()
         self.assertEqual(psycopg.connect.call_args.kwargs["user"], "wirecross_api")
+
+
+class CompletionCheckTests(ApiTest):
+    def test_every_reference_fix_is_accepted_and_every_starter_refused(self):
+        for lab in handler.bundled_curriculum()["labs"]:
+            patch = lab["spec"]["patch"]
+            self.assertTrue(FIXES[lab["labId"]], lab["labId"])
+            for code in FIXES[lab["labId"]]:
+                with self.subTest(lab=lab["labId"]):
+                    handler.check_patch(patch, code)
+            for code in (None, "", "   ", patch["starter"], patch["starter"] + "\n\n"):
+                with self.subTest(lab=lab["labId"], code=code), self.assertRaises(handler.PatchRejected):
+                    handler.check_patch(patch, code)
+
+    def test_a_bare_completion_is_refused_and_writes_nothing(self):
+        status, body = self.call("PUT", LAB, body={"status": "completed"})
+        self.assertEqual((status, "patch" in body["error"]), (422, True))
+        self.assertEqual((self.repo.profiles, self.repo.progress), ({}, {}))
+
+    def test_adding_only_a_comment_is_refused(self):
+        starter = handler.bundled_lab("uart-snooping")["spec"]["patch"]["starter"]
+        body = {"status": "completed", "bestPatchCode": "// fixed\n" + starter + "/* done */"}
+        self.assertEqual(self.call("PUT", LAB, body=body)[0], 422)
+
+    def test_settings_files_must_set_safe_values(self):
+        lab = "flash-dump-secrets"
+        code = FIXES[lab][0].replace("CONFIG_NVS_ENCRYPTION=y", "CONFIG_NVS_ENCRYPTION=n # =y")
+        body = {"status": "completed", "bestPatchCode": code}
+        self.assertEqual(self.call("PUT", f"/progress/{lab}", body=body)[0], 422)
+
+    def test_the_stored_patch_counts_for_a_later_completion(self):
+        self.call("PUT", LAB, body={"status": "in_progress", "bestPatchCode": FIXES["uart-snooping"][0]})
+        status, row = self.call("PUT", LAB, body={"status": "completed"})
+        self.assertEqual((status, row["xpEarned"]), (200, 100))
+
+    def test_unclosed_comments_do_not_stall_the_check(self):
+        for lab, word in (("uart-snooping", "/* a "), ("unsigned-ota-update", '"""a ')):
+            patch = handler.bundled_lab(lab)["spec"]["patch"]
+            started = datetime.now()
+            handler.check_patch(patch, word * (handler.MAX_PATCH_CODE_CHARS // len(word)))
+            self.assertLess(datetime.now() - started, timedelta(seconds=1))
 
 
 if __name__ == "__main__":

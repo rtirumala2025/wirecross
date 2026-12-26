@@ -143,6 +143,13 @@ For local work, put the same four in `web/.env.local` with the redirect URI
 Sign up, finish a lab, check it appears after signing in on another browser, then delete that
 test account from `/account`.
 
+## Completion checks
+
+XP is priced by the server from the bundled curriculum. A lab is only recorded as completed when the
+request carries a patch that differs from the starter and, for settings files, sets every required
+value; otherwise the API answers 422. The full verifier runs in the browser and the answers are
+public, so this stops a bare request, not a determined cheat.
+
 ## Known gaps
 
 - **Tests use fake storage.** The stack is deployed, and sign-in, progress save and load, and

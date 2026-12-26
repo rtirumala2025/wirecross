@@ -236,8 +236,8 @@ function apiBase(): string | null {
   return value ? value.replace(/\/+$/, "") : null;
 }
 
-/** The API is older than the app and has not heard of this lab yet. */
-class UnknownLab extends Error {}
+/** The server turned down one lab's row. The rest can still be saved. */
+class Refused extends Error {}
 
 async function api(
   token: string,
@@ -261,7 +261,8 @@ async function api(
     else removeSession();
     throw new SessionEnded();
   }
-  if (response.status === 404 && path.startsWith("/progress/")) throw new UnknownLab();
+  // 404: the server does not know the lab yet. 422: it will not take this completion.
+  if ((response.status === 404 || response.status === 422) && path.startsWith("/progress/")) throw new Refused();
   if (!response.ok) throw new Error(`Sync request failed (${response.status}).`);
   const data: unknown = await response.json();
   if (!isRecord(data)) throw new Error("Unexpected sync response.");
@@ -364,9 +365,9 @@ async function syncAll(token: string, sub: string, handle: string): Promise<void
     );
   });
   for (const { slug } of stale) {
-    // One lab the server does not know yet must not stop the rest, or the profile, from saving.
+    // One refused lab must not stop the rest, or the profile, from saving.
     await pushLab(token, slug).catch((error: unknown) => {
-      if (!(error instanceof UnknownLab)) throw error;
+      if (!(error instanceof Refused)) throw error;
     });
   }
   if (snapshot.progress.profile) await pushProfile(token, handle);
@@ -411,7 +412,16 @@ export function useProgressSync() {
   const enabled = session !== null && apiBase() !== null;
 
   useEffect(() => {
-    if (session && apiBase()) ensureSynced(session.idToken, session.sub, session.handle).catch(() => {});
+    if (!session || !apiBase()) return;
+    const sync = () => void ensureSynced(session.idToken, session.sub, session.handle).catch(() => {});
+    // Anything saved while offline is sent once the connection returns.
+    const resync = () => {
+      syncing = null;
+      sync();
+    };
+    sync();
+    window.addEventListener("online", resync);
+    return () => window.removeEventListener("online", resync);
   }, [session]);
 
   const syncLab = useCallback(

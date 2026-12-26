@@ -115,9 +115,10 @@ test("coach penalties use the deepest tier only", () => {
 });
 
 test("the backend curriculum export is current", async () => {
-  const { curriculumJson, OUTPUT, catalogSource, CATALOG_OUTPUT } = await import("../scripts/export-curriculum.mjs");
+  const { curriculumJson, OUTPUT, catalogSource, CATALOG_OUTPUT, fixturesJson, FIXTURES_OUTPUT } = await import("../scripts/export-curriculum.mjs");
   assert.equal(readFileSync(OUTPUT, "utf8"), await curriculumJson(), "run `npm run export:curriculum`");
   assert.equal(readFileSync(CATALOG_OUTPUT, "utf8"), await catalogSource(), "run `npm run export:curriculum`");
+  assert.equal(readFileSync(FIXTURES_OUTPUT, "utf8"), await fixturesJson(), "run `npm run export:curriculum`");
 });
 
 test("each lab loads from its unit's module and carries tags and a CWE", async () => {

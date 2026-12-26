@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { ConnectionNotice } from "@/components/ConnectionNotice";
 import { StatusBar } from "@/components/StatusBar";
 import { TopBar } from "@/components/TopBar";
 import { TopologyCanvas } from "@/components/canvas/TopologyCanvas";
@@ -128,6 +129,7 @@ export function LabWorkspace() {
       <h1 className="sr-only">{lab.title} · WireCross lab</h1>
       <TopBar />
       <ViewTabs />
+      <ConnectionNotice className="border-b" />
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scroller}

@@ -23,6 +23,7 @@ import copy
 import json
 import logging
 import os
+import re
 import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
@@ -68,6 +69,10 @@ class BadRequest(Exception):
     """Client error whose message is safe to return."""
 
 
+class PatchRejected(Exception):
+    """A completion whose patch cannot be the fix it claims to be."""
+
+
 class AccountDeleted(Exception):
     """A write from a token that outlived its account."""
 
@@ -80,6 +85,66 @@ def bundled_curriculum() -> dict[str, list[Row]]:
 
 def bundled_lab(lab_id: str) -> Row | None:
     return next((lab for lab in bundled_curriculum()["labs"] if lab["labId"] == lab_id), None)
+
+
+# ---------- Completion checks ----------
+#
+# The full verifier is TypeScript and runs in the browser. These are the parts that can be
+# repeated here without ever refusing a genuine fix: a patch must exist and differ from the
+# starter, and settings files must satisfy their single-setting rules. They stop a bare
+# "completed" request, not someone determined to cheat: the rules and answers are public.
+
+# Unclosed comments and strings run to the end, so a hostile file is still scanned once.
+_TOKENS = {
+    "c": re.compile(r"""//.*|/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""),
+    "python": re.compile(
+        r"#.*"
+        r'|"""[\s\S]*?(?:"""|\Z)'
+        r"|\'\'\'[\s\S]*?(?:\'\'\'|\Z)"
+        r'|"(?:\\.|[^"\\\n])*"'
+        r"|'(?:\\.|[^'\\\n])*'"
+    ),
+}
+_CONF_COMMENT = re.compile(r"(^|\s)#.*")
+_DIRECTIVE = re.compile(r"^([\w.-]+)(?:\s*[=:]\s*|\s+|$)(.*)$", re.ASCII)
+
+
+def _without_comments(code: str, language: str) -> str:
+    code = code.replace("\r\n", "\n")
+    if language == "conf":
+        return _CONF_COMMENT.sub(r"\1", code)
+    return _TOKENS[language].sub(lambda m: " " if m[0].startswith(("//", "/*", "#")) else m[0], code)
+
+
+def _directive_holds(text: str, rule: Row) -> bool:
+    """Mirrors the `directive` rule in web/lib/engine/verifier.ts."""
+    block = (rule.get("blockKeyword") or "").lower()
+    conditional = False
+    found: list[tuple[str, bool]] = []
+    for line in text.split("\n"):
+        match = _DIRECTIVE.match(line.strip())
+        if not match:
+            continue
+        key = match[1].lower()
+        value = re.sub(r"[\"';]", "", match[2]).strip().lower()
+        if block and key == block:
+            conditional = value != "all"
+        elif key == rule["key"].lower():
+            found.append((value, conditional))
+    if any(value not in rule["allowed"] for value, _ in found):
+        return False
+    return any(not inside for _, inside in found) or (not found and bool(rule.get("absentOk")))
+
+
+def check_patch(patch: Row, code: str | None) -> None:
+    """Raises PatchRejected unless `code` could be a fix for this lab."""
+    if not code or not code.strip():
+        raise PatchRejected("A completed lab needs the patch that completed it.")
+    fixed = _without_comments(code, patch["language"])
+    if "".join(fixed.split()) == "".join(_without_comments(patch["starter"], patch["language"]).split()):
+        raise PatchRejected("That patch is the starter code.")
+    if any(rule["kind"] == "directive" and not _directive_holds(fixed, rule) for rule in patch["rules"]):
+        raise PatchRejected("That patch leaves a required setting unsafe.")
 
 
 # ---------- Repositories ----------
@@ -400,7 +465,8 @@ def put_profile(tx: Any, user_id: str, data: Row, now: datetime) -> Row:
     return _profile_json(row, now)
 
 
-def put_progress(tx: Any, user_id: str, lab_id: str, reward: int, data: Row, now: datetime) -> Row:
+def put_progress(tx: Any, user_id: str, lab: Row, data: Row, now: datetime) -> Row:
+    lab_id, reward = lab["labId"], lab["xpReward"]
     status = data.get("status")
     if status not in STATUSES:
         raise BadRequest("status must be in_progress or completed.")
@@ -415,6 +481,8 @@ def put_progress(tx: Any, user_id: str, lab_id: str, reward: int, data: Row, now
     old = tx.get_progress(user_id, lab_id)
     done = old is not None and old["status"] == "completed"
     completing = status == "completed" and not done
+    if completing:
+        check_patch(lab["spec"]["patch"], patch_code if patch_code is not None else (old and old["best_patch_code"]))
     tier = old["coach_tier_used"] if done else max(tier, old["coach_tier_used"] if old else 0)
     row = {
         # Completion is permanent, and its XP and tier are fixed at that moment.
@@ -529,11 +597,13 @@ def lambda_handler(
 
             def save_progress(tx: Any) -> Row:
                 _refuse_if_deleted(tx, user_id, moment)
-                return put_progress(tx, user_id, lab["labId"], lab["xpReward"], data, moment)
+                return put_progress(tx, user_id, lab, data, moment)
 
             return _json(200, repository.run(save_progress))
     except AccountDeleted:
         return _json(410, {"error": "account deleted"})
+    except PatchRejected as exc:
+        return _json(422, {"error": str(exc)})
     except BadRequest as exc:
         return _json(400, {"error": str(exc)})
     except Exception:

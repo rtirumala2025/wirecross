@@ -44,11 +44,21 @@ ${rows.map((row) => `  ${row},`).join("\n")}
 `;
 }
 
+/** One reference fix per lab, so the API's own checks are tested against real patches. */
+export async function fixturesJson() {
+  const { LABS } = await import("@/lib/curriculum/all-labs");
+  const { SOLUTIONS } = await import("../tests/lab-solutions.mjs");
+  const patches = Object.fromEntries(LABS.map((lab) => [lab.slug, SOLUTIONS[lab.slug].map((solve) => solve(lab.patch.starter))]));
+  return `${JSON.stringify(patches, null, 2)}\n`;
+}
+
+export const FIXTURES_OUTPUT = new URL("../../backend/tests/reference_patches.json", import.meta.url);
 export const OUTPUT = new URL("../../backend/src/curriculum.json", import.meta.url);
 export const CATALOG_OUTPUT = new URL("../lib/curriculum/catalog.generated.ts", import.meta.url);
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   writeFileSync(OUTPUT, await curriculumJson());
   writeFileSync(CATALOG_OUTPUT, await catalogSource());
+  writeFileSync(FIXTURES_OUTPUT, await fixturesJson());
   console.log(`Wrote ${OUTPUT.pathname} and ${CATALOG_OUTPUT.pathname}`);
 }
