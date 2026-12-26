@@ -17,7 +17,7 @@ export default function RouteError({ error, retry }: { error: Error; retry: () =
           Check your connection and try again. Progress and code saved in this browser are safe.
         </p>
         <div className="mt-6 flex flex-col gap-3">
-          <button type="button" onClick={() => retry()} className="h-10 rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:opacity-90">
+          <button type="button" onClick={() => retry()} className="h-10 rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:bg-copper-hover">
             Try again
           </button>
           <Link href="/learn" className="flex h-10 items-center justify-center rounded-lg border border-line-hover text-[13px] font-medium hover:border-muted">

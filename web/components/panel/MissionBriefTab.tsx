@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Circle, ExternalLink } from "lucide-react";
 import { useLab } from "@/context/LabContext";
+import { focusWhenShown } from "@/components/lab/focus";
 import { ShareCard } from "@/components/ShareCard";
 import { CATALOG } from "@/lib/curriculum/catalog";
 import { milestoneFor } from "@/lib/curriculum/discover";
@@ -32,7 +33,7 @@ function Debrief() {
 
   return (
     <section aria-labelledby="debrief-title" className="rounded-lg border border-hardened p-4">
-      <h3 id="debrief-title" className="flex items-center gap-2 text-[15px] font-semibold text-hardened">
+      <h3 id="debrief-title" tabIndex={-1} className="flex items-center gap-2 text-[15px] font-semibold text-hardened">
         <Check className="size-4" aria-hidden />
         <span className="tabular-nums">Debrief · {record?.xpEarned ?? 0} XP earned</span>
       </h3>
@@ -57,7 +58,7 @@ function Debrief() {
       )}
       <Link
         href={next ? `/lab/${next.slug}` : "/learn"}
-        className="mt-4 flex h-9 items-center justify-center gap-1.5 rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:opacity-90"
+        className="mt-4 flex h-9 items-center justify-center gap-1.5 rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:bg-copper-hover"
       >
         {next ? `Next: ${next.title}` : "Back to the skill map"}
         <ArrowRight className="size-4" aria-hidden />
@@ -84,9 +85,12 @@ export function MissionBriefTab() {
         </p>
         <button
           type="button"
-          onClick={() => dispatch({ type: "SELECT", element: { kind: "node", id: start.nodeId } })}
+          onClick={() => {
+            dispatch({ type: "SELECT", element: { kind: "node", id: start.nodeId } });
+            focusWhenShown("selection-title");
+          }}
           className={`h-9 w-full rounded-lg text-[13px] font-semibold ${
-            completed ? "border border-line-hover hover:border-muted" : "bg-copper text-canvas hover:opacity-90"
+            completed ? "border border-line-hover hover:border-muted" : "bg-copper text-canvas hover:bg-copper-hover"
           }`}
         >
           {start.label}

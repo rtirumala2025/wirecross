@@ -3,7 +3,7 @@ import { diffLines, type DiffLine } from "@/lib/diff";
 const MARK: Record<DiffLine["kind"], { sign: string; row: string; label: string }> = {
   same: { sign: " ", row: "border-transparent text-muted", label: "" },
   added: { sign: "+", row: "border-copper bg-elevated", label: "Added: " },
-  removed: { sign: "-", row: "border-line-hover text-subtle line-through", label: "Removed: " },
+  removed: { sign: "-", row: "border-line-hover text-muted line-through", label: "Removed: " },
 };
 
 export function PatchDiff({ starter, code }: { starter: string; code: string }) {

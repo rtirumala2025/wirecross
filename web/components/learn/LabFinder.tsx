@@ -11,7 +11,7 @@ import type { LabSummary } from "@/lib/engine/types";
 
 const TAGS = [...new Set(CATALOG.flatMap((lab) => lab.tags))].sort((a, b) => a.localeCompare(b));
 
-const SELECT = "h-9 min-w-0 rounded-md border border-line-hover bg-panel px-2 text-[13px]";
+const SELECT = "h-9 min-w-0 rounded-md border border-input bg-panel px-2 text-[13px]";
 
 /** Search and filters. `/` or Cmd/Ctrl+K jumps here, and Enter opens the first match. */
 export function LabFinder({
@@ -56,7 +56,7 @@ export function LabFinder({
           placeholder="Search labs or protocols  ( / )"
           autoComplete="off"
           spellCheck={false}
-          className="h-10 w-full rounded-lg border border-line-hover bg-panel pr-3 pl-9 text-[15px]"
+          className="h-10 w-full rounded-lg border border-input bg-panel pr-3 pl-9 text-[15px]"
         />
       </label>
       <div className="grid grid-cols-3 gap-2">
@@ -107,7 +107,7 @@ export function LabResults({
         <p role="status" className="text-[13px] text-muted tabular-nums">
           {labs.length === 1 ? "1 lab" : `${labs.length} labs`}
         </p>
-        <button type="button" onClick={onClear} className="min-h-8 rounded-md px-2 text-[13px] text-muted underline hover:text-fg">
+        <button type="button" onClick={onClear} className="min-h-8 rounded-md px-2 text-[13px] text-muted underline max-sm:min-h-11 hover:text-fg">
           Clear search
         </button>
       </div>

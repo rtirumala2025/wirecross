@@ -30,7 +30,7 @@ export default function LabNotFound() {
         </ul>
         <Link
           href="/learn"
-          className="mt-6 flex h-10 items-center justify-center rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:opacity-90"
+          className="mt-6 flex h-10 items-center justify-center rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:bg-copper-hover"
         >
           Open the Skill Map
         </Link>

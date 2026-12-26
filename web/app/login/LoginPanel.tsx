@@ -111,7 +111,7 @@ export function LoginPanel() {
             type="button"
             onClick={() => start()}
             disabled={locked}
-            className="flex h-10 items-center justify-center gap-2 rounded-lg bg-copper text-[13px] font-medium text-canvas enabled:hover:opacity-90 disabled:bg-elevated disabled:text-muted"
+            className="flex h-10 items-center justify-center gap-2 rounded-lg bg-copper text-[13px] font-medium text-canvas enabled:hover:bg-copper-hover disabled:bg-elevated disabled:text-muted"
           >
             <Mail className="size-4" aria-hidden />
             Sign in or sign up with email

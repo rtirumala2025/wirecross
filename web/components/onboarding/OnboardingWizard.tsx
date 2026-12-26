@@ -76,7 +76,16 @@ function Steps({ initial }: { initial: Partial<Profile> }) {
       </div>
 
       <fieldset key={step.key} className="panel-enter mt-5">
-        <legend className="text-[18px] font-semibold">{step.title}</legend>
+        <legend
+          // Each new step takes focus; the first leaves it where the page put it.
+          ref={(node) => {
+            if (index > 0) node?.focus();
+          }}
+          tabIndex={-1}
+          className="text-[18px] font-semibold"
+        >
+          {step.title}
+        </legend>
         <div className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line">
           {step.options.map((option) => (
             <label
@@ -111,7 +120,7 @@ function Steps({ initial }: { initial: Partial<Profile> }) {
         <button
           type="submit"
           disabled={!answers[step.key]}
-          className="h-10 rounded-lg bg-copper px-5 text-[13px] font-semibold text-canvas enabled:hover:opacity-90 disabled:bg-elevated disabled:text-muted"
+          className="h-10 rounded-lg bg-copper px-5 text-[13px] font-semibold text-canvas enabled:hover:bg-copper-hover disabled:bg-elevated disabled:text-muted"
         >
           {last ? "Open my map" : "Continue"}
         </button>

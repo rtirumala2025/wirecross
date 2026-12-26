@@ -2,7 +2,7 @@
 
 import { Lock, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { focusCoachOpener } from "./focus";
+import { focusCoachOpener, focusWhenShown } from "./focus";
 import { useLab } from "@/context/LabContext";
 import { COACH_TIERS, xpFor } from "@/lib/engine/coach";
 
@@ -57,14 +57,19 @@ export function CoachDrawer() {
                 <span className="text-xs whitespace-nowrap text-muted tabular-nums">{cost}</span>
               </div>
               {revealed ? (
-                <p className="mt-2 text-[15px] leading-[22px]">{lab.coach[index]}</p>
+                <p id={`coach-tier-${tier}`} tabIndex={-1} className="mt-2 text-[15px] leading-[22px]">
+                  {lab.coach[index]}
+                </p>
               ) : (
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <p className="text-[13px] text-muted">{summary}</p>
                   <button
                     type="button"
                     disabled={!available}
-                    onClick={() => revealTier(tier)}
+                    onClick={() => {
+                      revealTier(tier);
+                      focusWhenShown(`coach-tier-${tier}`);
+                    }}
                     className="flex h-8 items-center gap-1.5 rounded-md border border-line-hover px-3 text-[13px] font-medium enabled:hover:border-muted disabled:opacity-50"
                   >
                     {!available && <Lock className="size-3.5" aria-hidden />}

@@ -16,6 +16,7 @@ import { Maximize, Minus, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { ConfirmPopover } from "@/components/ConfirmPopover";
 import { useLab } from "@/context/LabContext";
+import { focusWhenShown } from "@/components/lab/focus";
 import type { ElementRef, HardwareNodeType, SignalEdgeType } from "@/lib/types";
 import { HardwareNode } from "./HardwareNode";
 import { SignalEdge } from "./SignalEdge";
@@ -138,14 +139,20 @@ function Flow() {
       })),
     [layout.nodes, selectedElement],
   );
+  const titleOf = useCallback(
+    (id: string) => layout.nodes.find((node) => node.id === id)?.data.title ?? id,
+    [layout.nodes],
+  );
   const edges = useMemo(
     () =>
       layout.edges.map((edge) => ({
         ...edge,
         data: edge.data && { ...edge.data, active: edge.data.active && !isOffline },
+        // Screen readers get device names, not ids. The label button is the control.
+        ariaLabel: `Wire between ${titleOf(edge.source)} and ${titleOf(edge.target)}`,
         selected: selectedElement?.kind === "edge" && selectedElement.id === edge.id,
       })),
-    [layout.edges, selectedElement, isOffline],
+    [layout.edges, selectedElement, isOffline, titleOf],
   );
 
   const select = useCallback(
@@ -189,6 +196,13 @@ function Flow() {
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onNodeClick={(_, node) => select("node", node.id)}
+      // Enter opens the inspector even when the device is already selected.
+      onKeyDown={(event) => {
+        const id = event.key === "Enter" && (event.target as HTMLElement).closest(".react-flow__node")?.getAttribute("data-id");
+        if (!id) return;
+        select("node", id);
+        focusWhenShown("selection-title");
+      }}
       onEdgeClick={(_, edge) => select("edge", edge.id)}
       onPaneClick={() => dispatch({ type: "SELECT", element: null })}
       nodesConnectable={false}

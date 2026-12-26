@@ -12,7 +12,7 @@ import { DeleteAccount } from "./DeleteAccount";
 const accountsAvailable = getCognitoConfig() !== null;
 
 const PRIMARY =
-  "flex h-10 items-center justify-center rounded-lg bg-copper px-4 text-[13px] font-semibold text-canvas hover:opacity-90";
+  "flex h-10 items-center justify-center rounded-lg bg-copper px-4 text-[13px] font-semibold text-canvas hover:bg-copper-hover";
 
 function Card({ children }: { children: ReactNode }) {
   return <div className="rounded-lg border border-line bg-panel p-4">{children}</div>;

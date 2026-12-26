@@ -62,9 +62,14 @@ function ConnectionPill() {
             defaultValue={state.wsUrl}
             spellCheck={false}
             aria-invalid={error !== null}
-            className="rounded-md border border-line bg-terminal px-2 py-1.5 font-mono text-xs"
+            aria-describedby={error ? "bridge-url-error" : undefined}
+            className="rounded-md border border-input bg-terminal px-2 py-1.5 font-mono text-xs"
           />
-          {error && <p className="text-[13px] text-warning">{error}</p>}
+          {error && (
+            <p id="bridge-url-error" role="alert" className="text-[13px] text-warning">
+              {error}
+            </p>
+          )}
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted">Live connection is not wired yet.</p>
             <button
@@ -103,7 +108,7 @@ function UnitTabs() {
             key={item.slug}
             href={`/lab/${item.slug}`}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-2 border-b-2 px-2.5 text-[13px] whitespace-nowrap ${
+            className={`flex items-center gap-2 border-b-2 px-2.5 focus-visible:-outline-offset-2 text-[13px] whitespace-nowrap ${
               active ? "border-copper text-fg" : "border-transparent text-muted hover:text-fg"
             }`}
           >
@@ -144,7 +149,7 @@ export function TopBar() {
               type="button"
               aria-pressed={state.mode === mode.id}
               onClick={() => dispatch({ type: "SET_MODE", mode: mode.id })}
-              className="rounded px-2.5 text-[13px] font-medium whitespace-nowrap text-muted hover:text-fg aria-pressed:bg-elevated aria-pressed:text-fg"
+              className="rounded border border-transparent px-2.5 text-[13px] font-medium whitespace-nowrap text-muted hover:text-fg aria-pressed:border-input aria-pressed:bg-elevated aria-pressed:text-fg"
             >
               {mode.label}
             </button>

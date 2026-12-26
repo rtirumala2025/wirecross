@@ -18,6 +18,9 @@
   --color-muted: #8b949e;
   --color-subtle: #6e7681;
   --color-copper: #e87a3e;
+  --color-copper-hover: #f08f5a;
+  /* Boundaries of text fields and selects: at least 3:1 against panels. */
+  --color-input: #636b63;
   --color-gold: #d4af37;
   --color-vulnerable: #ef4444;
   --color-hardened: #22c55e;
@@ -49,6 +52,8 @@
     --color-muted: #46433a;
     --color-subtle: #59544a;
     --color-copper: #933c08;
+    --color-copper-hover: #7a3106;
+    --color-input: #857a5e;
     --color-gold: #665200;
     --color-vulnerable: #a51b14;
     --color-hardened: #115c2e;
@@ -92,6 +97,12 @@
 
   .font-mono {
     font-variant-ligatures: none;
+  }
+}
+
+@layer base {
+  ::placeholder {
+    color: var(--color-muted);
   }
 }
 
@@ -163,6 +174,7 @@
   /* Phones: controls are at least 44px in both directions, and a drag over the canvas scrolls the page. */
   @media (max-width: 639px) {
     button,
+    select,
     input:not([type="radio"], [type="checkbox"]),
     header a,
     nav a,

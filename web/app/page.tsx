@@ -51,7 +51,7 @@ function SkipLink() {
 function Nav() {
   return (
     <header className="z-10 border-b border-line bg-canvas md:sticky md:top-0">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 max-[359px]:gap-2 max-[359px]:px-3">
         <Link href="/" className="flex items-center gap-2 rounded-md">
           <Cpu className="size-5 text-copper" aria-hidden />
           <span className="text-[15px] font-semibold tracking-tight">WireCross</span>
@@ -69,7 +69,7 @@ function Nav() {
           <ThemeToggle />
           <Link
             href="/learn"
-            className="flex h-9 items-center gap-1.5 rounded-lg bg-copper px-3 text-[13px] font-semibold whitespace-nowrap text-canvas hover:opacity-90"
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-copper px-3 max-[359px]:px-2 text-[13px] font-semibold whitespace-nowrap text-canvas hover:bg-copper-hover"
           >
             Start Learning
             <ArrowRight className="size-4" aria-hidden />
@@ -135,7 +135,7 @@ function Hero() {
         </p>
         <Link
           href="/learn"
-          className="mt-8 inline-flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:opacity-90"
+          className="mt-8 inline-flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:bg-copper-hover"
         >
           Open the Skill Map
           <ArrowRight className="size-4" aria-hidden />

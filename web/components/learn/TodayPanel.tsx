@@ -59,7 +59,7 @@ export function TodayPanel({ progress, pads }: { progress: UserProgress; pads: M
               type="button"
               aria-pressed={days === range}
               onClick={() => setDays(range)}
-              className="min-h-7 rounded px-2 text-xs font-medium text-muted tabular-nums aria-pressed:bg-segment aria-pressed:text-fg"
+              className="min-h-7 max-sm:min-h-11 rounded px-2 text-xs font-medium text-muted tabular-nums aria-pressed:bg-segment aria-pressed:text-fg"
             >
               {range}d
             </button>

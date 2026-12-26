@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, useSyncExternalStore } from "react";
 import { ConnectionNotice } from "@/components/ConnectionNotice";
 import { StatusBar } from "@/components/StatusBar";
-import { focusCoachOpener } from "./focus";
+import { focusCoachOpener, focusWhenShown } from "./focus";
 import { TopBar } from "@/components/TopBar";
 import { TopologyCanvas } from "@/components/canvas/TopologyCanvas";
 import { stackHeight } from "@/components/canvas/stacked";
@@ -31,6 +31,7 @@ function useLabShortcuts() {
         dispatch({ type: "SET_TAB", tab: "patch" });
         dispatch({ type: "COACH", open: false });
         deployPatch();
+        focusWhenShown("patch-diagnostics");
       } else if (event.key === "Escape" && state.coachOpen) {
         dispatch({ type: "COACH", open: false });
         focusCoachOpener(state.activeTab);
@@ -39,6 +40,15 @@ function useLabShortcuts() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [state.coachOpen, state.activeTab, dispatch, deployPatch]);
+}
+
+/** Below Tailwind's `lg`, where the coach covers the whole workspace. */
+const NARROW = "(max-width: 1023px)";
+
+function watchNarrow(onChange: () => void) {
+  const query = matchMedia(NARROW);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
 
 /** Phone and tablet navigation: one view at a time. */
@@ -118,6 +128,8 @@ export function LabWorkspace() {
   const saved = Number(useSetting(WIDTH_KEY));
   const width = saved ? clampWidth(saved) : null;
   const topology = state.activeTab === "brief";
+  const narrow = useSyncExternalStore(watchNarrow, () => matchMedia(NARROW).matches, () => false);
+  const coachCovers = narrow && state.coachOpen;
 
   // On narrow screens the topology view scrolls as one page, and keeps its place.
   const scroller = useRef<HTMLDivElement>(null);
@@ -135,6 +147,7 @@ export function LabWorkspace() {
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scroller}
+          inert={coachCovers}
           onScroll={(event) => {
             if (topology) position.current = event.currentTarget.scrollTop;
           }}

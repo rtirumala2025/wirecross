@@ -2,21 +2,21 @@
 
 import { Check, X } from "lucide-react";
 import Link from "next/link";
+import { focusWhenShown } from "./focus";
 import { useLab } from "@/context/LabContext";
 import { nextOpenLab } from "@/lib/curriculum/progression";
 import { useProgress } from "@/lib/storage/progress-store";
 
 /** Deploy results, one security property at a time. */
 export function PatchDiagnostics() {
-  const { lab, state, dispatch } = useLab();
+  const { lab, state, record, dispatch } = useLab();
   const { verification, notice } = state;
   const { progress } = useProgress();
   const next = verification?.passed ? nextOpenLab(progress, lab.slug) : undefined;
 
   function showDebrief() {
     dispatch({ type: "SET_TAB", tab: "brief" });
-    // Wait for the brief to be shown before moving to it.
-    requestAnimationFrame(() => document.getElementById("debrief-title")?.scrollIntoView({ block: "start" }));
+    focusWhenShown("debrief-title");
   }
 
   return (
@@ -26,10 +26,13 @@ export function PatchDiagnostics() {
       )}
       {verification && (
         <section
+          id="patch-diagnostics"
+          tabIndex={-1}
           aria-label="Patch diagnostics"
           className={`mx-3 my-2 rounded-md border px-3 py-2 ${verification.passed ? "border-hardened" : "border-vulnerable"}`}
         >
-          <p className={`text-[13px] font-semibold ${verification.passed ? "text-hardened" : "text-vulnerable"}`}>
+          {/* Keyed so a repeat of the same result is announced again. */}
+          <p key={record?.attempts} className={`text-[13px] font-semibold ${verification.passed ? "text-hardened" : "text-vulnerable"}`}>
             {verification.message}
           </p>
           <ul className="mt-2 flex flex-col gap-1.5">
@@ -52,7 +55,7 @@ export function PatchDiagnostics() {
           </ul>
           {verification.passed && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={showDebrief} className="min-h-9 flex-1 rounded-lg bg-copper px-3 text-[13px] font-semibold text-canvas hover:opacity-90">
+              <button type="button" onClick={showDebrief} className="min-h-9 flex-1 rounded-lg bg-copper px-3 text-[13px] font-semibold text-canvas hover:bg-copper-hover">
                 View debrief
               </button>
               <Link

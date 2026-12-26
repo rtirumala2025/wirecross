@@ -79,7 +79,7 @@ export function PatchEditorTab() {
       </div>
       {showDiff && <PatchDiff starter={starter} code={state.patchCode} />}
       {/* Left scroll padding keeps the caret clear of the sticky line numbers (w-10). */}
-      <div hidden={showDiff} className="min-h-40 flex-1 scroll-pl-10 overflow-auto bg-terminal">
+      <div hidden={showDiff} className="peer min-h-40 flex-1 scroll-pl-10 overflow-auto bg-terminal focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-copper">
         <div className="flex min-h-full w-max min-w-full">
           <div
             aria-hidden
@@ -118,7 +118,7 @@ export function PatchEditorTab() {
           </div>
         </div>
       </div>
-      <p id="editor-help" className="sr-only">
+      <p id="editor-help" className="sr-only peer-focus-within:not-sr-only peer-focus-within:px-3 peer-focus-within:py-1 peer-focus-within:text-xs peer-focus-within:text-muted">
         Tab indents. Press Escape, then Tab, to move focus out of the editor.
       </p>
       <PatchDiagnostics />
@@ -145,7 +145,7 @@ export function PatchEditorTab() {
           onClick={deployPatch}
           aria-keyshortcuts="Control+Enter Meta+Enter"
           title="Ctrl or ⌘ + Enter"
-          className="rounded-lg bg-copper px-3 py-2 whitespace-nowrap text-[13px] font-semibold text-canvas hover:opacity-90"
+          className="rounded-lg bg-copper px-3 py-2 whitespace-nowrap text-[13px] font-semibold text-canvas hover:bg-copper-hover"
         >
           Deploy Patch &amp; Verify
         </button>

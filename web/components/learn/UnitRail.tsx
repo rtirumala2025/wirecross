@@ -89,7 +89,7 @@ export function UnitRail({
               type="button"
               aria-expanded={sharing}
               onClick={() => setSharing(!sharing)}
-              className="min-h-8 rounded-md border border-line-hover px-3 text-[13px] font-medium text-fg hover:border-muted"
+              className="min-h-8 max-sm:min-h-11 rounded-md border border-line-hover px-3 text-[13px] font-medium text-fg hover:border-muted"
             >
               Share
             </button>
@@ -101,7 +101,7 @@ export function UnitRail({
           </div>
         )}
 
-      <div className="relative mx-auto mt-4 w-[320px]" style={{ height }}>
+      <div className="relative left-1/2 mt-4 w-[320px] -translate-x-1/2" style={{ height }}>
         <svg viewBox={`0 0 320 ${height}`} className="pointer-events-none absolute inset-0 size-full" fill="none" aria-hidden>
           {traces.map((trace, index) => (
             <path

@@ -1,7 +1,7 @@
 "use client";
 
 import { Cable, MousePointerClick } from "lucide-react";
-import { useEffect, useRef, type ComponentType, type FormEvent } from "react";
+import { useEffect, useRef, type ComponentType, type FormEvent, useState } from "react";
 import { DEVICE_ICONS } from "@/components/canvas/HardwareNode";
 import { StatusBadge } from "@/components/canvas/StatusBadge";
 import type { HardwareIconProps } from "@/components/icons/HardwareIcons";
@@ -77,7 +77,9 @@ function SelectionSummary() {
       <div className="flex items-start gap-3">
         <Icon className="mt-0.5 size-5 shrink-0 text-muted" aria-hidden />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
+          <h2 id="selection-title" tabIndex={-1} className="text-[15px] font-semibold">
+            {title}
+          </h2>
           <p className="text-[13px] text-muted">{subtitle}</p>
         </div>
         <StatusBadge status={status} />
@@ -100,9 +102,11 @@ function ChallengeForm() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setTries((count) => count + 1);
     submitAnswer(String(new FormData(event.currentTarget).get("answer")));
   }
 
+  const [tries, setTries] = useState(0);
   const feedback = state.answer;
   const tone =
     feedback?.status === "correct" ? "text-hardened" : feedback?.status === "incorrect" ? "text-vulnerable" : "text-warning";
@@ -120,7 +124,7 @@ function ChallengeForm() {
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          className="h-9 min-w-0 flex-1 rounded-md border border-line-hover bg-terminal px-2 font-mono text-[13px]"
+          className="h-9 min-w-0 flex-1 rounded-md border border-input bg-terminal px-2 font-mono text-[13px]"
         />
         <button
           type="submit"
@@ -130,7 +134,7 @@ function ChallengeForm() {
         </button>
       </div>
       <p aria-live="polite" className={`mt-1 min-h-5 text-[13px] ${tone}`}>
-        {feedback?.message}
+        <span key={tries}>{feedback?.message}</span>
       </p>
     </form>
   );
@@ -156,8 +160,8 @@ export function InspectorTab() {
             type="button"
             disabled={state.mode === "hardware"}
             onClick={() => runScenarioAction(id)}
-            className={`min-h-9 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:border-transparent disabled:bg-elevated disabled:text-muted ${
-              index === 0 ? "grow-[3] bg-copper text-canvas enabled:hover:opacity-90" : "grow border border-line-hover enabled:hover:border-muted"
+            className={`min-h-9 max-sm:min-h-11 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:border-transparent disabled:bg-elevated disabled:text-muted ${
+              index === 0 ? "grow-[3] bg-copper text-canvas enabled:hover:bg-copper-hover" : "grow border border-line-hover enabled:hover:border-muted"
             }`}
           >
             {label}
