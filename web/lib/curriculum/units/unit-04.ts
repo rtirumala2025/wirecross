@@ -409,7 +409,7 @@ void handlePacket(const uint8_t* data, uint8_t len) {
       { id: "lock", kind: "arduino", title: "Door lock", role: "Receives firmware", x: 420, y: 300, interfaces: ["USB · bootloader"], details: [{ label: "Boot check", value: "None" }] },
     ],
     edges: [
-      { id: "ota-link", from: "server", to: "hub", protocol: "HTTP download", label: "HTTP", status: "vulnerable", active: true },
+      { id: "ota-link", from: "server", to: "hub", protocol: "HTTP download", patchedProtocol: "HTTPS download", label: "HTTP", status: "vulnerable", active: true },
       { id: "flash-link", from: "hub", to: "lock", protocol: "Serial bootloader", label: "FLASH", status: "vulnerable", active: false },
     ],
     hardening: { nodeIds: ["hub", "lock"], edgeIds: ["ota-link", "flash-link"] },

@@ -42,7 +42,7 @@ export const labs: LabSpec[] = [
         status: "vulnerable",
         interfaces: ["ETH0 · Port 22"],
         details: [
-          { label: "Login", value: "Password enabled" },
+          { label: "Login", value: "Password enabled", patched: "Keys only" },
           { label: "Config", value: "/etc/ssh/sshd_config" },
         ],
       },
@@ -198,7 +198,7 @@ MaxAuthTries 20
         id: "lan-link",
         from: "router",
         to: "camera",
-        protocol: "Telnet / TCP 23",
+        protocol: "Telnet / TCP 23", patchedProtocol: "Telnet disabled",
         label: "TELNET",
         status: "vulnerable",
         active: true,
@@ -303,7 +303,7 @@ firewall.allow = 23,80,554
       { id: "sniffer", kind: "host", title: "Your laptop", role: "Passive capture", x: 420, y: 300, interfaces: ["Monitor mode"], details: [{ label: "Tool", value: "tcpdump" }] },
     ],
     edges: [
-      { id: "http", from: "admin", to: "camera", protocol: "HTTP · TCP 80", label: "HTTP", status: "vulnerable", active: true },
+      { id: "http", from: "admin", to: "camera", protocol: "HTTP · TCP 80", patchedProtocol: "HTTPS · TCP 443", label: "HTTP", status: "vulnerable", active: true },
       { id: "tap", from: "camera", to: "sniffer", protocol: "Same broadcast domain", label: "Capture" },
     ],
     hardening: { nodeIds: ["camera"], edgeIds: ["http"] },
@@ -554,7 +554,7 @@ rwcommunity private
       },
     ],
     edges: [
-      { id: "lan-link", from: "router", to: "broker", protocol: "MQTT / TCP 1883", label: "MQTT", status: "vulnerable", active: true },
+      { id: "lan-link", from: "router", to: "broker", protocol: "MQTT / TCP 1883", patchedProtocol: "MQTT over TLS / TCP 8883", label: "MQTT", status: "vulnerable", active: true },
       { id: "door-link", from: "broker", to: "door", protocol: "MQTT subscription", label: "SUB", status: "vulnerable", active: false },
     ],
     hardening: { nodeIds: ["broker"], edgeIds: ["lan-link", "door-link"] },

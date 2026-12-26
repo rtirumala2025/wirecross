@@ -180,7 +180,7 @@ def connect(device_id: str):
       { id: "mitm", kind: "host", title: "Your access point", role: "Rogue gateway", x: 0, y: 0, interfaces: ["TCP 443"], details: [{ label: "Certificate", value: "Self-signed" }] },
       { id: "thermostat", kind: "raspberry-pi", title: "Thermostat", role: "Self-updating", x: 420, y: 0, status: "vulnerable", interfaces: ["WLAN0"], details: [{ label: "Code", value: "update.py" }, { label: "Installed", value: "version 12" }] },
     ],
-    edges: [{ id: "https", from: "mitm", to: "thermostat", protocol: "HTTPS, unverified", label: "OTA", status: "vulnerable", active: true }],
+    edges: [{ id: "https", from: "mitm", to: "thermostat", protocol: "HTTPS, unverified", patchedProtocol: "HTTPS, verified", label: "OTA", status: "vulnerable", active: true }],
     hardening: { nodeIds: ["thermostat"], edgeIds: ["https"] },
     actions: [
       {
@@ -344,7 +344,7 @@ def unlock(device_id):
       { id: "hvac", kind: "arduino", title: "HVAC controller", role: "Takes commands", x: 420, y: 300, interfaces: ["MQTT"], details: [{ label: "Commands", value: "Unsigned" }] },
     ],
     edges: [
-      { id: "lan", from: "intruder", to: "gateway", protocol: "MQTT · TCP 1883", label: "LAN", status: "vulnerable", active: true },
+      { id: "lan", from: "intruder", to: "gateway", protocol: "MQTT · TCP 1883", patchedProtocol: "MQTT over TLS", label: "LAN", status: "vulnerable", active: true },
       { id: "cmd", from: "gateway", to: "hvac", protocol: "Command topic", label: "CMD", status: "vulnerable" },
     ],
     hardening: { nodeIds: ["gateway"], edgeIds: ["lan", "cmd"] },

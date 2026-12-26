@@ -86,7 +86,7 @@ function SelectionSummary() {
         {details.map((row) => (
           <div key={row.label} className="contents">
             <dt className="text-muted">{row.label}</dt>
-            <dd className="font-mono text-xs leading-5 break-words tabular-nums">{row.value}</dd>
+            <dd className="font-mono text-xs leading-5 break-words tabular-nums">{(status === "hardened" && row.patched) || row.value}</dd>
           </div>
         ))}
       </dl>

@@ -9,6 +9,8 @@ export type DeviceKind = "arduino" | "raspberry-pi" | "router" | "logic-probe" |
 export interface DetailRow {
   label: string;
   value: string;
+  /** Shown instead of `value` once the part is hardened. */
+  patched?: string;
 }
 
 export type HardwareNodeData = {

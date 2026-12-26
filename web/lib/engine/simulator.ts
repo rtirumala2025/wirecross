@@ -40,7 +40,7 @@ export function buildEdges(lab: LabSpec, patched: boolean): SignalEdgeType[] {
         shortLabel: edge.label,
         status,
         active: !hardened && (edge.active ?? false),
-        details: edge.details ?? [{ label: "Protocol", value: edge.protocol }],
+        details: edge.details ?? [{ label: "Protocol", value: edge.protocol, patched: edge.patchedProtocol }],
       },
     };
   });

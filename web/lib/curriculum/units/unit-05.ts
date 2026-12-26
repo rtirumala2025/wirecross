@@ -275,7 +275,7 @@ unlock.permission = encrypted
       { id: "attacker", kind: "host", title: "Your adapter", role: "Frame injection", x: 0, y: 300, interfaces: ["Monitor mode"], details: [{ label: "Access", value: "No password" }] },
     ],
     edges: [
-      { id: "wlan", from: "ap", to: "cam", protocol: "802.11 · WPA2-PSK", label: "Wi-Fi", status: "vulnerable", active: true },
+      { id: "wlan", from: "ap", to: "cam", protocol: "802.11 · WPA2-PSK", patchedProtocol: "802.11 · WPA3-SAE", label: "Wi-Fi", status: "vulnerable", active: true },
       { id: "inject", from: "ap", to: "attacker", protocol: "Injected frames", label: "Deauth" },
     ],
     hardening: { nodeIds: ["ap"], edgeIds: ["wlan"] },
@@ -349,7 +349,7 @@ ieee80211w=0
       { id: "attacker", kind: "host", title: "Your laptop", role: "Monitor mode", x: 420, y: 300, interfaces: ["wlan0"], details: [{ label: "Tools", value: "airodump-ng, ip" }] },
     ],
     edges: [
-      { id: "client-link", from: "cnc", to: "ap", protocol: "Open Wi-Fi", label: "OPEN", status: "vulnerable", active: true },
+      { id: "client-link", from: "cnc", to: "ap", protocol: "Open Wi-Fi", patchedProtocol: "Authenticated Wi-Fi", label: "OPEN", status: "vulnerable", active: true },
       { id: "intruder-link", from: "ap", to: "attacker", protocol: "Spoofed association", label: "SPOOF", active: false },
     ],
     hardening: { nodeIds: ["ap"], edgeIds: ["client-link"] },

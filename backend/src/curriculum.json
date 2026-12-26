@@ -1493,7 +1493,8 @@
             "details": [
               {
                 "label": "Login",
-                "value": "Password enabled"
+                "value": "Password enabled",
+                "patched": "Keys only"
               },
               {
                 "label": "Config",
@@ -1789,6 +1790,7 @@
             "from": "router",
             "to": "camera",
             "protocol": "Telnet / TCP 23",
+            "patchedProtocol": "Telnet disabled",
             "label": "TELNET",
             "status": "vulnerable",
             "active": true
@@ -2062,6 +2064,7 @@
             "from": "admin",
             "to": "camera",
             "protocol": "HTTP · TCP 80",
+            "patchedProtocol": "HTTPS · TCP 443",
             "label": "HTTP",
             "status": "vulnerable",
             "active": true
@@ -2744,6 +2747,7 @@
             "from": "router",
             "to": "broker",
             "protocol": "MQTT / TCP 1883",
+            "patchedProtocol": "MQTT over TLS / TCP 8883",
             "label": "MQTT",
             "status": "vulnerable",
             "active": true
@@ -5347,6 +5351,7 @@
             "from": "server",
             "to": "hub",
             "protocol": "HTTP download",
+            "patchedProtocol": "HTTPS download",
             "label": "HTTP",
             "status": "vulnerable",
             "active": true
@@ -6311,6 +6316,7 @@
             "from": "ap",
             "to": "cam",
             "protocol": "802.11 · WPA2-PSK",
+            "patchedProtocol": "802.11 · WPA3-SAE",
             "label": "Wi-Fi",
             "status": "vulnerable",
             "active": true
@@ -6551,6 +6557,7 @@
             "from": "cnc",
             "to": "ap",
             "protocol": "Open Wi-Fi",
+            "patchedProtocol": "Authenticated Wi-Fi",
             "label": "OPEN",
             "status": "vulnerable",
             "active": true
@@ -9586,6 +9593,7 @@
             "from": "mitm",
             "to": "thermostat",
             "protocol": "HTTPS, unverified",
+            "patchedProtocol": "HTTPS, verified",
             "label": "OTA",
             "status": "vulnerable",
             "active": true
@@ -10027,6 +10035,7 @@
             "from": "intruder",
             "to": "gateway",
             "protocol": "MQTT · TCP 1883",
+            "patchedProtocol": "MQTT over TLS",
             "label": "LAN",
             "status": "vulnerable",
             "active": true

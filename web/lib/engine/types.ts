@@ -35,6 +35,8 @@ export interface LabEdgeSpec {
   from: string;
   to: string;
   protocol: string;
+  /** Replaces `protocol` in the inspector once the wire is hardened. */
+  patchedProtocol?: string;
   /** Shown on the wire. */
   label: string;
   status?: SecurityStatus;
