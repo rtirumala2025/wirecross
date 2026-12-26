@@ -300,7 +300,7 @@ void loop() {
       success: "Patched. Percent signs are just characters again.",
       rules: [
         { id: "literal-format", label: "Every format string is fixed", kind: "forbid", patterns: [r`\b(?:Serial\s*\.\s*)?printf\s*\(\s*(?!(?:F|PSTR)\s*\()[A-Za-z_]`, r`\bs?n?printf\s*\(\s*(?!(?:F|PSTR)\s*\()[A-Za-z_]\w*\s*,\s*[A-Za-z_(]\w*(?:\([^)]*\))?\s*\)`, r`\bsnprintf\s*\([^,;]*,[^,;]*,\s*[A-Za-z_]\w*\s*[,)]`], fail: "A variable is still used as a format string." },
-        { id: "echo", label: "The console still echoes the command", kind: "require", patterns: [r`Serial\s*\.\s*(?:print|println|write)\s*\(\s*line\s*\)`, r`\bprintf\s*\(\s*§\d+§\s*,[^;]*\bline\b`, r`Serial\s*\.\s*print(?:ln)?\s*\([^;]*\+\s*line\s*\)`, r`Serial\s*\.\s*print(?:ln)?\s*\([^;]*\+\s*(?:String\s*\(\s*)?line\b`, r`\bsnprintf\s*\(\s*(\w+)\s*,[^;]*§\d+§\s*,[^;]*\bline\b[\s\S]*?\bprint(?:ln)?\s*\(\s*\1\b`, r`\bprintf\s*\(\s*F\s*\(\s*§\d+§\s*\)\s*,[^;]*\bline\b`], fail: "Technicians no longer see what was rejected." },
+        { id: "echo", label: "The console still echoes the command", kind: "require", patterns: [r`Serial\s*\.\s*(?:print|println|write)\s*\(\s*line\s*\)`, r`\bprintf\s*\(\s*§\d+§\s*,[^;]*\bline\b`, r`Serial\s*\.\s*print(?:ln)?\s*\([^;]*\+\s*line\s*\)`, r`Serial\s*\.\s*print(?:ln)?\s*\([^;]*\+\s*(?:String\s*\(\s*)?line\b`, r`\bsnprintf\s*\(\s*(\w+)\s*,[^;]*§\d+§\s*,[^;]*\bline\b[\s\S]*?\bprint(?:ln)?\s*\(\s*\1\b`, r`\bprintf\s*\(\s*F\s*\(\s*§\d+§\s*\)\s*,[^;]*\bline\b`, r`Serial\s*\.\s*(?:print|write)\s*\(\s*line\s*\[`, r`\bvoid\s+(\w+)\s*\(\s*(?:const\s+)?char\s*\*\s*(\w+)\s*\)\s*\{[^}]*Serial\s*\.\s*print(?:ln)?\s*\(\s*\2\s*\)`], fail: "Technicians no longer see what was rejected." },
         { id: "runs", label: "Commands still run", kind: "require", patterns: [r`runCommand\s*\(\s*line\s*\)`], fail: "The console no longer runs commands." },
         { id: "literal-only", label: "The format string is fixed text", kind: "forbid", patterns: [r`\b(?:Serial\s*\.\s*)?printf(?:_P)?\s*\(\s*(?!§|(?:F|PSTR)\s*\(\s*§)[^\s)]`], fail: "A format string comes from a variable." },
       ],
@@ -480,8 +480,8 @@ def apply_update():
           kind: "require",
           scope: "text",
           patterns: [
-            r`if[^\n]*(?:version\w*["'\])]*\s*<=\s*CURRENT_VERSION|CURRENT_VERSION\s*>=\s*[\w\[\]"'.()]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b`,
-            r`if[^\n]*(?:version\w*["'\])]*\s*>\s*CURRENT_VERSION|CURRENT_VERSION\s*<\s*[\w\[\]"'.()]*version)[^\n]*:(?:\n[ \t][^\n]*){0,6}?\bflash\s*\(`,
+            r`if[^\n]*(?:version\w*["'\])]*(?:\s*,\s*\d+\s*\))?\s*<=\s*CURRENT_VERSION|CURRENT_VERSION\s*>=\s*[\w\[\]"'.()]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b`,
+            r`if[^\n]*(?:version\w*["'\])]*(?:\s*,\s*\d+\s*\))?\s*>\s*CURRENT_VERSION|CURRENT_VERSION\s*<\s*[\w\[\]"'.()]*version)[^\n]*:(?:\n[ \t][^\n]*){0,6}?\bflash\s*\(`,
           ],
           fail: "An old, vulnerable release could be reinstalled.",
         },

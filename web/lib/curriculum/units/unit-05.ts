@@ -233,7 +233,7 @@ unlock.permission = encrypted
         { id: "io", label: "The lock declares its real input", kind: "directive", key: "io_capability", allowed: ["keyboardonly", "keyboarddisplay"], fail: "Claiming no input or output forces the unauthenticated method." },
         { id: "mitm", label: "Man-in-the-middle protection is required", kind: "directive", key: "mitm_protection", allowed: ["true", "yes", "required", "1", "enabled", "on"], fail: "Pairing still accepts an unauthenticated key." },
         { id: "lesc", label: "LE Secure Connections is used", kind: "directive", key: "secure_connections", allowed: ["true", "yes", "only", "required", "1", "enabled", "on"], fail: "Legacy pairing keys can be cracked from a capture." },
-        { id: "perm", label: "Unlocking needs an authenticated link", kind: "directive", key: "unlock.permission", allowed: ["authenticated", "encrypted-authenticated", "lesc-authenticated"], fail: "Any encrypted link, even an unauthenticated one, may still unlock." },
+        { id: "perm", label: "Unlocking needs an authenticated link", kind: "directive", key: "unlock.permission", allowed: ["authenticated", "encrypted-authenticated", "lesc-authenticated", "encrypted_authenticated", "lesc_authenticated"], fail: "Any encrypted link, even an unauthenticated one, may still unlock." },
       ],
     },
     coach: [

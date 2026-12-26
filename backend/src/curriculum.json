@@ -714,8 +714,8 @@
               "label": "The answer uses the lock's challenge",
               "kind": "require",
               "patterns": [
-                "Wire\\s*\\.\\s*readBytes\\s*\\(\\s*(?:\\([^()]*\\)\\s*)?&?\\s*(\\w+)[\\s\\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\\w*\\s*\\([^;]*\\b\\1\\b",
-                "\\b(\\w+)\\s*\\[[^\\]]*\\]\\s*=\\s*Wire\\s*\\.\\s*read\\s*\\([\\s\\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\\w*\\s*\\([^;]*\\b\\1\\b"
+                "Wire\\s*\\.\\s*readBytes\\s*\\(\\s*(?:\\([^()]*\\)\\s*)?&?\\s*(\\w+)[^;]*;[\\s\\S]*?(?:[,(^]\\s*\\1\\b|\\b\\1\\s*\\[)",
+                "\\b(\\w+)\\s*\\[[^\\]]*\\]\\s*=\\s*Wire\\s*\\.\\s*read\\s*\\([^;]*;[\\s\\S]*?(?:[,(^]\\s*\\1\\b|=\\s*\\1\\s*\\[)"
               ],
               "fail": "The value that is signed was not read from the lock."
             }
@@ -934,7 +934,8 @@
               "label": "Readings are still sent",
               "kind": "require",
               "patterns": [
-                "SPI\\s*\\.\\s*transfer\\s*\\(\\s*CMD_SEND"
+                "SPI\\s*\\.\\s*transfer\\s*\\(\\s*CMD_SEND",
+                "\\{\\s*CMD_SEND\\b[\\s\\S]*?SPI\\s*\\.\\s*transfer"
               ],
               "fail": "The sensor stopped reporting."
             }
@@ -1132,7 +1133,7 @@
                   "scope": "text",
                   "flags": "m",
                   "patterns": [
-                    "^bootstopkeysha256=[0-9a-f]{64}\\s*$"
+                    "^bootstopkeysha256=[0-9a-fA-F]{64}\\s*$"
                   ],
                   "fail": "No secret stop sequence."
                 }
@@ -1669,7 +1670,8 @@
               "allowed": [
                 "no",
                 "prohibit-password",
-                "without-password"
+                "without-password",
+                "forced-commands-only"
               ],
               "blockKeyword": "Match",
               "absentOk": true,
@@ -2373,8 +2375,9 @@
               "kind": "require",
               "scope": "text",
               "patterns": [
-                "\\b(?:run|call|check_call|check_output|Popen)\\s*\\(\\s*\\[\\s*[\\\"'](?:/(?:usr/)?s?bin/)?ping[\\\"']",
-                "\\b(\\w+)\\s*=\\s*\\[\\s*[\\\"'](?:/(?:usr/)?s?bin/)?ping[\\\"'][\\s\\S]*?\\b(?:run|call|check_call|check_output|Popen)\\s*\\(\\s*\\1\\b"
+                "\\b(?:run|call|check_call|check_output|Popen)\\s*\\(\\s*(?:args\\s*=\\s*)?\\[\\s*[\\\"'](?:/(?:usr/)?s?bin/)?ping[\\\"']",
+                "\\b(\\w+)\\s*=\\s*\\[\\s*[\\\"'](?:/(?:usr/)?s?bin/)?ping[\\\"'][\\s\\S]*?\\b(?:run|call|check_call|check_output|Popen)\\s*\\(\\s*\\1\\b",
+                "\\b(\\w+)\\s*=\\s*\\[\\s*[A-Z_]*PING[A-Z_]*\\b[\\s\\S]*?\\b(?:run|call|check_call|check_output|Popen)\\s*\\(\\s*\\1\\b"
               ],
               "fail": "The command is not passed as a list of separate arguments."
             },
@@ -2578,7 +2581,7 @@
               "scope": "text",
               "flags": "im",
               "patterns": [
-                "^[ \\t]*createUser[ \\t]+\\S+[ \\t]+SHA(?:-?(?:224|256|384|512))?[ \\t]+(?:\\\"[^\\\"\\n]+\\\"|\\S+)[ \\t]+AES(?:-?(?:128|192|256))?\\b"
+                "^[ \\t]*createUser[ \\t]+(?:-e[ \\t]+\\S+[ \\t]+)?\\S+[ \\t]+SHA(?:-?(?:224|256|384|512))?[ \\t]+(?:\\\"[^\\\"\\n]+\\\"|\\S+)[ \\t]+AES(?:-?(?:128|192|256))?\\b"
               ],
               "fail": "There is no SNMPv3 user with both an authentication and a privacy key."
             },
@@ -3415,7 +3418,8 @@
                   "flags": "i",
                   "patterns": [
                     "(?:\\bspeed\\s*=\\s*|analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*)constrain\\s*\\(\\s*(?:speed|[^;]*toInt\\s*\\(\\s*\\))\\s*,\\s*0\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:max|limit)\\w*)\\s*\\)",
-                    "\\bif\\s*\\(\\s*speed\\s*>=?\\s*(?:12[01]|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)\\s*(?:\\{\\s*)?speed\\s*=\\s*(?:120|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\b"
+                    "\\bif\\s*\\(\\s*speed\\s*>=?\\s*(?:12[01]|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)\\s*(?:\\{\\s*)?speed\\s*=\\s*(?:120|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\b",
+                    "\\bspeed\\s*=\\s*min\\s*\\(\\s*(?:max\\s*\\(\\s*speed\\s*,\\s*0\\s*\\)|speed)\\s*,\\s*(?:120|1[01]\\d|\\d{1,2}|\\w*(?:MAX|max|limit|LIMIT)\\w*)\\s*\\)"
                   ],
                   "fail": "The clamped value is not the one used."
                 }
@@ -3454,7 +3458,8 @@
                   "kind": "require",
                   "patterns": [
                     "(?:\\bspeed\\s*=\\s*|analogWrite\\s*\\(\\s*MOTOR_PIN\\s*,\\s*)constrain\\s*\\([^;]*,\\s*0\\s*,",
-                    "\\bif\\s*\\(\\s*speed\\s*<\\s*0\\s*\\)\\s*(?:\\{\\s*)?speed\\s*=\\s*0\\b"
+                    "\\bif\\s*\\(\\s*speed\\s*<\\s*0\\s*\\)\\s*(?:\\{\\s*)?speed\\s*=\\s*0\\b",
+                    "\\bspeed\\s*=\\s*(?:min\\s*\\(\\s*)?max\\s*\\(\\s*(?:speed|0)\\s*,"
                   ],
                   "fail": "The value used is not clamped at zero."
                 }
@@ -3935,7 +3940,8 @@
                   "label": "Random nonce",
                   "kind": "require",
                   "patterns": [
-                    "def\\s+encrypt_report[\\s\\S]*\\b(?:os\\s*\\.\\s*urandom|secrets\\s*\\.\\s*token_bytes)\\s*\\(\\s*(?:12|NONCE_(?:SIZE|LEN|LENGTH|BYTES))\\s*\\)"
+                    "def\\s+encrypt_report[\\s\\S]*\\b(?:(?:os\\s*\\.\\s*)?\\burandom|secrets\\s*\\.\\s*token_bytes)\\s*\\(\\s*(?:12|NONCE_(?:SIZE|LEN|LENGTH|BYTES))\\s*\\)",
+                    "def\\s+(\\w+)\\s*\\(\\s*\\)[^:\\n]*:\\s*return\\s+(?:os\\s*\\.\\s*urandom|secrets\\s*\\.\\s*token_bytes)\\s*\\(\\s*12\\s*\\)[\\s\\S]*?def\\s+encrypt_report[\\s\\S]*?=\\s*\\1\\s*\\("
                   ],
                   "fail": "No random nonce."
                 },
@@ -3955,10 +3961,11 @@
               "label": "The receiver learns the nonce",
               "kind": "require",
               "patterns": [
-                "return\\s+[^\\n]*\\bnonce\\b[^\\n]*\\+",
-                "\\b(\\w+)\\s*\\+?=\\s*nonce\\s*\\+[\\s\\S]*?\\breturn\\s+\\1\\b",
-                "return\\s+§\\d+§\\s*\\.\\s*join\\s*\\(\\s*[\\[(]\\s*nonce\\b",
-                "return\\s*\\(\\s*nonce\\s*\\+"
+                "return\\s+[^\\n]*\\b(?:\\w*nonce\\w*|iv)\\b[^\\n]*\\+",
+                "\\b(\\w+)\\s*\\+?=\\s*(?:\\w*nonce\\w*|iv)\\s*\\+[\\s\\S]*?\\breturn\\s+\\1\\b",
+                "return\\s+b?§\\d+§\\s*\\.\\s*join\\s*\\(\\s*[\\[(]\\s*(?:\\w*nonce\\w*|iv)\\b",
+                "return\\s*\\(\\s*(?:\\w*nonce\\w*|iv)\\s*\\+",
+                "\\b(\\w+)\\s*=\\s*(?:\\w*nonce\\w*|iv)[ \\t]*\\n[\\s\\S]*?\\b\\1\\s*\\+=[\\s\\S]*?\\breturn\\s+\\1\\b"
               ],
               "fail": "The gateway cannot decrypt without the nonce that was used."
             },
@@ -3982,6 +3989,15 @@
                 "^[ \\t]+nonce\\s*(?::[^=\\n]*)?=(?!=)[\\s\\S]*?^[ \\t]+nonce\\s*(?::[^=\\n]*)?=(?!=)"
               ],
               "fail": "The nonce is fixed when the function is defined, or replaced afterwards."
+            },
+            {
+              "id": "used",
+              "label": "The fresh nonce is the one used",
+              "kind": "require",
+              "patterns": [
+                "\\b(\\w+)\\s*=\\s*(?:(?:os\\s*\\.\\s*)?urandom\\s*\\(|secrets\\s*\\.\\s*token_bytes\\s*\\(|\\w*nonce\\w*\\s*\\(|[\\w()]*counter[\\w()]*\\s*\\.\\s*to_bytes\\s*\\()[\\s\\S]*?\\.encrypt\\s*\\(\\s*\\1\\b"
+              ],
+              "fail": "The value passed to encrypt() is not the one generated for this message."
             }
           ]
         },
@@ -4961,7 +4977,9 @@
                 "Serial\\s*\\.\\s*print(?:ln)?\\s*\\([^;]*\\+\\s*line\\s*\\)",
                 "Serial\\s*\\.\\s*print(?:ln)?\\s*\\([^;]*\\+\\s*(?:String\\s*\\(\\s*)?line\\b",
                 "\\bsnprintf\\s*\\(\\s*(\\w+)\\s*,[^;]*§\\d+§\\s*,[^;]*\\bline\\b[\\s\\S]*?\\bprint(?:ln)?\\s*\\(\\s*\\1\\b",
-                "\\bprintf\\s*\\(\\s*F\\s*\\(\\s*§\\d+§\\s*\\)\\s*,[^;]*\\bline\\b"
+                "\\bprintf\\s*\\(\\s*F\\s*\\(\\s*§\\d+§\\s*\\)\\s*,[^;]*\\bline\\b",
+                "Serial\\s*\\.\\s*(?:print|write)\\s*\\(\\s*line\\s*\\[",
+                "\\bvoid\\s+(\\w+)\\s*\\(\\s*(?:const\\s+)?char\\s*\\*\\s*(\\w+)\\s*\\)\\s*\\{[^}]*Serial\\s*\\.\\s*print(?:ln)?\\s*\\(\\s*\\2\\s*\\)"
               ],
               "fail": "Technicians no longer see what was rejected."
             },
@@ -5445,8 +5463,8 @@
               "kind": "require",
               "scope": "text",
               "patterns": [
-                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*CURRENT_VERSION|CURRENT_VERSION\\s*>=\\s*[\\w\\[\\]\"'.()]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b",
-                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*>\\s*CURRENT_VERSION|CURRENT_VERSION\\s*<\\s*[\\w\\[\\]\"'.()]*version)[^\\n]*:(?:\\n[ \\t][^\\n]*){0,6}?\\bflash\\s*\\("
+                "if[^\\n]*(?:version\\w*[\"'\\])]*(?:\\s*,\\s*\\d+\\s*\\))?\\s*<=\\s*CURRENT_VERSION|CURRENT_VERSION\\s*>=\\s*[\\w\\[\\]\"'.()]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b",
+                "if[^\\n]*(?:version\\w*[\"'\\])]*(?:\\s*,\\s*\\d+\\s*\\))?\\s*>\\s*CURRENT_VERSION|CURRENT_VERSION\\s*<\\s*[\\w\\[\\]\"'.()]*version)[^\\n]*:(?:\\n[ \\t][^\\n]*){0,6}?\\bflash\\s*\\("
               ],
               "fail": "An old, vulnerable release could be reinstalled."
             }
@@ -6129,7 +6147,9 @@
               "allowed": [
                 "authenticated",
                 "encrypted-authenticated",
-                "lesc-authenticated"
+                "lesc-authenticated",
+                "encrypted_authenticated",
+                "lesc_authenticated"
               ],
               "fail": "Any encrypted link, even an unauthenticated one, may still unlock."
             }
@@ -7305,7 +7325,8 @@
               "label": "Every request gets a new seed",
               "kind": "require",
               "patterns": [
-                "\\bonRequestSeed\\s*\\([^)]*\\)\\s*\\{[^}]*\\bseed\\s*=\\s*(?:trng|hwRandom|secureRandom|randomFromHardware|esp_random)\\w*\\s*\\("
+                "\\bonRequestSeed\\s*\\([^)]*\\)\\s*\\{[^}]*\\bseed\\s*=\\s*(?:trng|hwRandom|secureRandom|randomFromHardware|esp_random)\\w*\\s*\\(",
+                "\\bonRequestSeed\\s*\\([^)]*\\)\\s*\\{[^}]*\\b(\\w+)\\s*=\\s*(?:trng|hwRandom|secureRandom|randomFromHardware|esp_random)\\w*\\s*\\([^}]*\\bseed\\s*=\\s*\\1\\b"
               ],
               "fail": "The seed is not drawn from a hardware random source when it is requested."
             },
@@ -7552,7 +7573,9 @@
                 "loop"
               ],
               "patterns": [
-                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS\\s*\\)\\s*\\{?[^}]*digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\s*\\)"
+                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS\\s*\\)\\s*\\{?[^}]*digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\s*\\)",
+                "(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS\\s*\\)\\s*(?:\\{\\s*)?(\\w+)\\s*=\\s*false\\b[\\s\\S]*?digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*\\1\\b",
+                "\\b(\\w+)\\s*=\\s*\\(?\\s*(?:millis\\s*\\(\\s*\\)|\\bnow)\\s*-\\s*\\w+\\s*\\)?\\s*>=?\\s*TIMEOUT_MS[\\s\\S]*?\\bif\\s*\\(\\s*\\1\\s*\\)\\s*(?:\\{\\s*)?digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\b"
               ],
               "fail": "The timeout does not switch the heater off."
             },

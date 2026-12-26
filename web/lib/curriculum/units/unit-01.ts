@@ -372,7 +372,7 @@ void loop() {
         { id: "challenge", label: "The lock can ask for a fresh value", kind: "require", patterns: [r`Wire\s*\.\s*requestFrom\s*\(`], fail: "Nothing is read from the lock, so every transmission looks the same and can be replayed." },
         
         { id: "replies", label: "The keypad still answers the lock", kind: "require", patterns: [r`Wire\s*\.\s*(?:write|print)\s*\(`], fail: "The keypad no longer sends anything." },
-        { id: "from-lock", label: "The answer uses the lock's challenge", kind: "require", patterns: [r`Wire\s*\.\s*readBytes\s*\(\s*(?:\([^()]*\)\s*)?&?\s*(\w+)[\s\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\w*\s*\([^;]*\b\1\b`, r`\b(\w+)\s*\[[^\]]*\]\s*=\s*Wire\s*\.\s*read\s*\([\s\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\w*\s*\([^;]*\b\1\b`], fail: "The value that is signed was not read from the lock." },
+        { id: "from-lock", label: "The answer uses the lock's challenge", kind: "require", patterns: [r`Wire\s*\.\s*readBytes\s*\(\s*(?:\([^()]*\)\s*)?&?\s*(\w+)[^;]*;[\s\S]*?(?:[,(^]\s*\1\b|\b\1\s*\[)`, r`\b(\w+)\s*\[[^\]]*\]\s*=\s*Wire\s*\.\s*read\s*\([^;]*;[\s\S]*?(?:[,(^]\s*\1\b|=\s*\1\s*\[)`], fail: "The value that is signed was not read from the lock." },
       ],
     },
     coach: [
@@ -457,7 +457,7 @@ void loop() {
       rules: [
         { id: "no-leak", label: "The key never crosses the board", kind: "no-leak", secrets: ["RADIO_KEY"], ports: ["SPI"], fail: "The key is still clocked out over SPI." },
         { id: "no-load", label: "Runtime code cannot load keys", kind: "forbid", patterns: [r`transfer\s*\(\s*CMD_LOAD_KEY`], fail: "The firmware still issues the key-load command at boot." },
-        { id: "sends", label: "Readings are still sent", kind: "require", patterns: [r`SPI\s*\.\s*transfer\s*\(\s*CMD_SEND`], fail: "The sensor stopped reporting." },
+        { id: "sends", label: "Readings are still sent", kind: "require", patterns: [r`SPI\s*\.\s*transfer\s*\(\s*CMD_SEND`, r`\{\s*CMD_SEND\b[\s\S]*?SPI\s*\.\s*transfer`], fail: "The sensor stopped reporting." },
       ],
     },
     coach: [
@@ -532,7 +532,7 @@ recovery=setenv bootargs \${bootargs} init=/bin/sh; boot
           fail: "Anyone on the serial pads can still reach the bootloader prompt.",
           rules: [
             { id: "disabled", label: "Autoboot abort disabled", kind: "directive", key: "bootdelay", allowed: ["-2"], fail: "The countdown can be interrupted." },
-            { id: "keyed", label: "Stop sequence is secret", kind: "require", scope: "text", flags: "m", patterns: [r`^bootstopkeysha256=[0-9a-f]{64}\s*$`], fail: "No secret stop sequence." },
+            { id: "keyed", label: "Stop sequence is secret", kind: "require", scope: "text", flags: "m", patterns: [r`^bootstopkeysha256=[0-9a-fA-F]{64}\s*$`], fail: "No secret stop sequence." },
           ],
         },
         { id: "no-shell", label: "No script hands out a shell", kind: "forbid", scope: "text", patterns: [r`\b(?:rd)?init=\S*(?:sh|busybox)\b`], fail: "An environment script still boots straight into a root shell." },

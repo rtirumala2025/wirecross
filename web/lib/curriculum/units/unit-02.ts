@@ -121,7 +121,7 @@ MaxAuthTries 20
       success: "Patched. Password guessing and root password logins are blocked.",
       rules: [
         { id: "no-passwords", label: "Password logins are refused", kind: "directive", key: "PasswordAuthentication", allowed: ["no"], blockKeyword: "Match", fail: "Anyone can still guess a password." },
-        { id: "no-root", label: "Root cannot log in with a password", kind: "directive", key: "PermitRootLogin", allowed: ["no", "prohibit-password", "without-password"], blockKeyword: "Match", absentOk: true, fail: "Root password logins are still possible." },
+        { id: "no-root", label: "Root cannot log in with a password", kind: "directive", key: "PermitRootLogin", allowed: ["no", "prohibit-password", "without-password", "forced-commands-only"], blockKeyword: "Match", absentOk: true, fail: "Root password logins are still possible." },
         {
           id: "no-side-door",
           label: "No other password prompt is left open",
@@ -414,7 +414,7 @@ def ping(host):
       success: "Patched. Input is validated and handed to ping as a single argument.",
       rules: [
         { id: "no-shell", label: "No shell reads the input", kind: "forbid", patterns: [r`os\s*\.\s*(?:system|popen)\s*\(`, r`shell\s*=\s*True`, r`subprocess\s*\.\s*get(?:status)?output`, r`\bfrom\s+os\s+import\b[^\n]*\b(?:system|popen)\b`], fail: "A shell still parses the text, so its special characters still work." },
-        { id: "argv", label: "Ping receives an argument list", kind: "require", scope: "text", patterns: [r`\b(?:run|call|check_call|check_output|Popen)\s*\(\s*\[\s*[\"'](?:/(?:usr/)?s?bin/)?ping[\"']`, r`\b(\w+)\s*=\s*\[\s*[\"'](?:/(?:usr/)?s?bin/)?ping[\"'][\s\S]*?\b(?:run|call|check_call|check_output|Popen)\s*\(\s*\1\b`], fail: "The command is not passed as a list of separate arguments." },
+        { id: "argv", label: "Ping receives an argument list", kind: "require", scope: "text", patterns: [r`\b(?:run|call|check_call|check_output|Popen)\s*\(\s*(?:args\s*=\s*)?\[\s*[\"'](?:/(?:usr/)?s?bin/)?ping[\"']`, r`\b(\w+)\s*=\s*\[\s*[\"'](?:/(?:usr/)?s?bin/)?ping[\"'][\s\S]*?\b(?:run|call|check_call|check_output|Popen)\s*\(\s*\1\b`, r`\b(\w+)\s*=\s*\[\s*[A-Z_]*PING[A-Z_]*\b[\s\S]*?\b(?:run|call|check_call|check_output|Popen)\s*\(\s*\1\b`], fail: "The command is not passed as a list of separate arguments." },
         { id: "validated", label: "Only an IP address is accepted", kind: "require", patterns: [r`(?:ipaddress\s*\.\s*)?\b(?:ip_address|IPv[46]Address)\s*\(\s*host`], fail: "Nothing checks that the value is an address before using it." },
         { id: "no-shell-flag", label: "The shell stays off", kind: "forbid", patterns: [r`\bshell\s*=(?!\s*False\b)`], fail: "shell= hands the text to a shell." },
         { id: "no-swallow", label: "Failures are not swallowed", kind: "forbid", patterns: [r`except[^\n]*:[ \t]*\n(?:[ \t]*(?:pass|(?:print|log[\w.]*)\([^\n]*\))[ \t]*(?:\n|$))+(?![ \t]*(?:raise|return|sys\.exit|pass|print|log))`], fail: "An exception handler lets a failed check carry on to the flash." },
@@ -482,7 +482,7 @@ rwcommunity private
       success: "Patched. Only an authenticated, encrypted SNMPv3 user gets answers.",
       rules: [
         { id: "no-community", label: "Community strings are gone", kind: "forbid", scope: "text", flags: "im", patterns: [r`^[ \t]*(?:ro|rw)community6?\b`, r`^[ \t]*com2sec\w*`, r`^[ \t]*auth(?:community|user|group|access)\b`], fail: "A community string still grants access, and it travels in the clear." },
-        { id: "user", label: "A user with strong keys exists", kind: "require", scope: "text", flags: "im", patterns: [r`^[ \t]*createUser[ \t]+\S+[ \t]+SHA(?:-?(?:224|256|384|512))?[ \t]+(?:\"[^\"\n]+\"|\S+)[ \t]+AES(?:-?(?:128|192|256))?\b`], fail: "There is no SNMPv3 user with both an authentication and a privacy key." },
+        { id: "user", label: "A user with strong keys exists", kind: "require", scope: "text", flags: "im", patterns: [r`^[ \t]*createUser[ \t]+(?:-e[ \t]+\S+[ \t]+)?\S+[ \t]+SHA(?:-?(?:224|256|384|512))?[ \t]+(?:\"[^\"\n]+\"|\S+)[ \t]+AES(?:-?(?:128|192|256))?\b`], fail: "There is no SNMPv3 user with both an authentication and a privacy key." },
         { id: "priv", label: "Access requires encryption", kind: "require", scope: "text", flags: "im", patterns: [r`^[ \t]*(?:rouser|rwuser)[ \t]+(?:-s[ \t]+usm[ \t]+)?\S+[ \t]+(?:priv|authpriv)\b`], fail: "No user is restricted to encrypted requests." },
         { id: "no-open", label: "No user may skip authentication", kind: "forbid", scope: "text", flags: "im", patterns: [r`^[ \t]*(?:rouser|rwuser)[ \t]+(?:-s[ \t]+usm[ \t]+)?\S+[ \t]+(?:noauth|auth)\b`], fail: "A user can still connect without encryption." },
         { id: "every-user", label: "Every account requires encryption", kind: "forbid", scope: "text", flags: "im", patterns: [r`^[ \t]*(?:rouser|rwuser)[ \t]+(?![^\n]*\b(?:priv|authpriv)\b)`], fail: "An account without priv accepts unencrypted requests." },
