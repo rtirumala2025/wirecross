@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { ArrowRight, Check, Circle, ExternalLink } from "lucide-react";
 import { useLab } from "@/context/LabContext";
+import { ShareCard } from "@/components/ShareCard";
 import { CATALOG } from "@/lib/curriculum/catalog";
+import { milestoneFor } from "@/lib/curriculum/discover";
+import { rankFor } from "@/lib/curriculum/progression";
+import { UNITS } from "@/lib/curriculum/units";
+import { useProgress } from "@/lib/storage/progress-store";
 
 const DIFFICULTY = { intro: "Intro", core: "Core", boss: "Boss" };
 
@@ -20,7 +25,9 @@ function Objective({ done, label }: { done: boolean; label: string }) {
 
 function Debrief() {
   const { lab, record } = useLab();
+  const { progress, totalXp } = useProgress();
   const { summary, realWorld, cwe } = lab.debrief;
+  const milestone = milestoneFor(CATALOG, UNITS, progress, lab.slug);
   const next = CATALOG[CATALOG.findIndex((item) => item.slug === lab.slug) + 1];
 
   return (
@@ -43,6 +50,11 @@ function Debrief() {
         <ExternalLink className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span className="sr-only">(opens in a new tab)</span>
       </a>
+      {milestone && (
+        <div className="mt-4">
+          <ShareCard {...milestone} footer={`${rankFor(totalXp).current.name} · ${totalXp} XP`} />
+        </div>
+      )}
       <Link
         href={next ? `/lab/${next.slug}` : "/learn"}
         className="mt-4 flex h-9 items-center justify-center gap-1.5 rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:opacity-90"

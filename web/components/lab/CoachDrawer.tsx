@@ -27,8 +27,7 @@ export function CoachDrawer() {
     <aside
       id="coach-drawer"
       aria-labelledby="coach-title"
-      onKeyDown={(event) => event.key === "Escape" && close()}
-      className="panel-enter fixed inset-x-0 bottom-0 z-30 flex max-h-[46dvh] lg:max-h-[75dvh] flex-col rounded-t-lg border border-line-hover bg-elevated lg:inset-x-auto lg:bottom-10 lg:left-4 lg:w-[380px] lg:rounded-lg"
+      className="panel-enter z-30 flex flex-col border-line-hover bg-elevated max-lg:absolute max-lg:inset-0 lg:fixed lg:bottom-10 lg:left-4 lg:max-h-[75dvh] lg:w-[380px] lg:rounded-lg lg:border"
     >
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-hover p-4">
         <div>

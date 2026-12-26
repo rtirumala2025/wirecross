@@ -1,9 +1,10 @@
 "use client";
 
 import { FileCode } from "lucide-react";
-import { Fragment, useRef, type KeyboardEvent } from "react";
+import { Fragment, useRef, useState, type KeyboardEvent } from "react";
 import { ConfirmPopover } from "@/components/ConfirmPopover";
 import { PatchDiagnostics } from "@/components/lab/PatchDiagnostics";
+import { PatchDiff } from "@/components/lab/PatchDiff";
 import { useLab } from "@/context/LabContext";
 import { MAX_CODE_CHARS } from "@/lib/engine/verifier";
 import { highlightLine, type Token } from "@/lib/highlight";
@@ -44,6 +45,7 @@ export function PatchEditorTab() {
   const { file, starter } = lab.patch;
   // Escape arms a normal Tab so keyboard users can leave the editor.
   const releaseTab = useRef(false);
+  const [showDiff, setShowDiff] = useState(false);
 
   const lines = state.patchCode.split("\n");
 
@@ -66,9 +68,18 @@ export function PatchEditorTab() {
       <div className="flex shrink-0 items-center gap-2 border-y border-line px-3 py-2 font-mono text-xs">
         <FileCode className="size-3.5 text-muted" aria-hidden />
         <span className="truncate">{file}</span>
+        <button
+          type="button"
+          aria-pressed={showDiff}
+          onClick={() => setShowDiff(!showDiff)}
+          className="ml-auto shrink-0 rounded-md border border-line px-2 py-1 font-sans text-xs font-medium text-muted hover:text-fg aria-pressed:border-copper aria-pressed:text-copper"
+        >
+          What changed
+        </button>
       </div>
+      {showDiff && <PatchDiff starter={starter} code={state.patchCode} />}
       {/* Left scroll padding keeps the caret clear of the sticky line numbers (w-10). */}
-      <div className="min-h-40 flex-1 scroll-pl-10 overflow-auto bg-terminal">
+      <div hidden={showDiff} className="min-h-40 flex-1 scroll-pl-10 overflow-auto bg-terminal">
         <div className="flex min-h-full w-max min-w-full">
           <div
             aria-hidden
@@ -132,6 +143,8 @@ export function PatchEditorTab() {
         <button
           type="button"
           onClick={deployPatch}
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          title="Ctrl or ⌘ + Enter"
           className="rounded-lg bg-copper px-3 py-2 whitespace-nowrap text-[13px] font-semibold text-canvas hover:opacity-90"
         >
           Deploy Patch &amp; Verify

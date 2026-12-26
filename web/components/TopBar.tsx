@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AccountControl } from "@/components/AccountControl";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useLab } from "@/context/LabContext";
@@ -84,9 +84,17 @@ function ConnectionPill() {
 function UnitTabs() {
   const { lab } = useLab();
   const { progress } = useProgress();
+  const nav = useRef<HTMLElement>(null);
+
+  // A unit can hold more labs than fit across a phone: keep the open one in sight.
+  useEffect(() => {
+    const row = nav.current;
+    const active = row?.querySelector<HTMLElement>("[aria-current]");
+    if (row && active) row.scrollLeft = active.offsetLeft - row.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+  }, [lab.slug]);
 
   return (
-    <nav aria-label="Labs in this unit" className="order-last flex h-11 w-full min-w-0 items-stretch justify-center-safe gap-1 overflow-x-auto lg:order-none lg:h-full lg:w-auto">
+    <nav ref={nav} aria-label="Labs in this unit" className="[scrollbar-width:none] order-last flex h-11 w-full min-w-0 items-stretch justify-center-safe gap-1 overflow-x-auto lg:order-none lg:h-full lg:w-auto">
       {labsInUnit(lab.unitId).map((item) => {
         const active = item.slug === lab.slug;
         const done = progress.labs[item.slug]?.status === "completed";

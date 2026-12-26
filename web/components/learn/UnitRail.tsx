@@ -1,3 +1,6 @@
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { ShareCard } from "@/components/ShareCard";
 import type { PadInfo } from "@/lib/curriculum/progression";
 import { labsInUnit } from "@/lib/curriculum/catalog";
 import { TRACKS } from "@/lib/curriculum/units";
@@ -30,14 +33,23 @@ export function UnitRail({
   unit,
   pads,
   progress,
+  open,
+  onToggle,
+  footer,
 }: {
   unit: UnitDef;
   pads: Map<string, PadInfo>;
   progress: UserProgress;
+  open: boolean;
+  onToggle: () => void;
+  /** Rank and XP line for the share card. */
+  footer: string;
 }) {
+  const [sharing, setSharing] = useState(false);
   const labs = labsInUnit(unit.id);
   const focused = progress.profile?.focusTrack === unit.track;
   const completed = labs.map((lab) => pads.get(lab.slug)!.state === "completed");
+  const done = completed.filter(Boolean).length;
   const points = labs.map(centre);
   const traces = points.slice(1).map((point, index) => route(points[index], point));
   const height = (points.at(-1)?.y ?? FIRST_Y) + 128;
@@ -46,23 +58,50 @@ export function UnitRail({
   );
 
   return (
-    <section aria-labelledby={`unit-${unit.id}`} className="flex flex-col items-center gap-4">
-      <div className="w-full max-w-md rounded-lg border border-line bg-panel p-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span className="font-mono tabular-nums">UNIT {String(unit.order).padStart(2, "0")}</span>
-          <span className="rounded border border-line-hover px-1.5 py-px">{TRACKS.find((t) => t.id === unit.track)?.label}</span>
-          {focused && <span className="rounded border border-copper px-1.5 py-px text-copper">Your focus</span>}
-          <span className="ml-auto tabular-nums">
-            {completed.filter(Boolean).length} of {labs.length}
+    <section aria-labelledby={`unit-${unit.id}`} className="border-t border-line-hover">
+      <h2 id={`unit-${unit.id}`}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`unit-body-${unit.id}`}
+          onClick={onToggle}
+          className="flex w-full items-center gap-3 py-3 text-left hover:bg-panel"
+        >
+          <span className="font-mono text-xs text-muted tabular-nums">{String(unit.order).padStart(2, "0")}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] leading-5 font-semibold">{unit.title}</span>
+            <span className="block text-xs text-muted">
+              {TRACKS.find((t) => t.id === unit.track)?.label}
+              {focused && <span className="text-copper"> · Your focus</span>}
+            </span>
           </span>
+          <span className={`shrink-0 text-xs tabular-nums ${done === labs.length ? "text-hardened" : "text-muted"}`}>
+            {done} of {labs.length}
+          </span>
+          <ChevronDown className={`size-4 shrink-0 text-muted ${open ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+      </h2>
+      <div id={`unit-body-${unit.id}`} hidden={!open} className="pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
+          <p>{unit.description}</p>
+          {done === labs.length && (
+            <button
+              type="button"
+              aria-expanded={sharing}
+              onClick={() => setSharing(!sharing)}
+              className="min-h-8 rounded-md border border-line-hover px-3 text-[13px] font-medium text-fg hover:border-muted"
+            >
+              Share
+            </button>
+          )}
         </div>
-        <h2 id={`unit-${unit.id}`} className="mt-2 text-[18px] font-semibold">
-          {unit.title}
-        </h2>
-        <p className="text-[13px] text-muted">{unit.description}</p>
-      </div>
+        {sharing && (
+          <div className="mt-3">
+            <ShareCard title={`Unit ${unit.order} cleared`} detail={`${unit.title} · ${done} of ${labs.length} labs`} footer={footer} />
+          </div>
+        )}
 
-      <div className="relative w-[320px]" style={{ height }}>
+      <div className="relative mx-auto mt-4 w-[320px]" style={{ height }}>
         <svg viewBox={`0 0 320 ${height}`} className="pointer-events-none absolute inset-0 size-full" fill="none" aria-hidden>
           {traces.map((trace, index) => (
             <path
@@ -94,6 +133,7 @@ export function UnitRail({
             );
           })}
         </ol>
+      </div>
       </div>
     </section>
   );

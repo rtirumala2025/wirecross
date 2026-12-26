@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageCircleQuestion } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { useLab } from "@/context/LabContext";
 import type { PanelTab } from "@/lib/types";
 import { InspectorTab } from "./InspectorTab";
@@ -19,6 +19,14 @@ export function SidePanel() {
   const { state, dispatch } = useLab();
   const activeIndex = TABS.findIndex((tab) => tab.id === state.activeTab);
 
+  // Each tab keeps its own scroll position until the lab is reset.
+  const body = useRef<HTMLDivElement>(null);
+  const positions = useRef(new Map<string, number>());
+  const view = `${state.revision}-${state.activeTab}`;
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = positions.current.get(view) ?? 0;
+  }, [view]);
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -30,12 +38,14 @@ export function SidePanel() {
 
   return (
     <aside
-      className={`flex h-[40rem] w-full shrink-0 flex-col border-t border-line bg-panel lg:h-auto lg:w-[400px] lg:border-t-0 lg:border-l ${
+      className={`flex w-full flex-col border-line bg-panel max-lg:border-t lg:w-(--panel-width,400px) lg:max-w-[60vw] lg:shrink-0 ${
+        state.activeTab === "brief" ? "max-lg:shrink-0" : "min-h-0 flex-1 lg:flex-none"
+      } ${
         // Code needs more room than prose.
-        state.activeTab === "patch" ? "xl:w-[480px]" : "xl:w-[440px]"
+        state.activeTab === "patch" ? "xl:w-(--panel-width,480px)" : "xl:w-(--panel-width,440px)"
       }`}
     >
-      <div className="flex shrink-0 items-center gap-2 p-3">
+      <div className="flex shrink-0 items-center gap-2 p-3 max-lg:hidden">
         <div
           role="tablist"
           aria-label="Lab panels"
@@ -79,12 +89,12 @@ export function SidePanel() {
         </button>
       </div>
       <div
+        ref={body}
         id="lab-panel"
         role="tabpanel"
         aria-labelledby={`tab-${state.activeTab}`}
-        // Keyed so scroll position resets with the lab.
-        key={`${state.revision}-${state.activeTab}`}
-        className="panel-enter min-h-0 flex-1 overflow-y-auto"
+        onScroll={(event) => positions.current.set(view, event.currentTarget.scrollTop)}
+        className="min-h-0 flex-1 overflow-y-auto max-lg:pt-2"
       >
         {state.activeTab === "brief" && <MissionBriefTab />}
         {state.activeTab === "inspector" && <InspectorTab />}

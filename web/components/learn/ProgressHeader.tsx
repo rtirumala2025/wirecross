@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Flame, Zap } from "lucide-react";
 import { MAX_XP, rankFor } from "@/lib/curriculum/progression";
 import { TRACKS } from "@/lib/curriculum/units";
@@ -24,19 +23,19 @@ export function ProgressHeader({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-lg border border-line bg-panel p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="rounded-md border border-copper px-2 py-1 text-[13px] font-semibold text-copper">{current.name}</span>
-          <div className="flex items-center gap-4 text-[13px] tabular-nums">
+      <div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] tabular-nums">
+          <span className="font-semibold text-copper">{current.name}</span>
+          <span className="flex items-center gap-4 text-muted">
             <span className="flex items-center gap-1.5">
-              <Zap className="size-4 text-gold" aria-hidden />
+              <Zap className="size-3.5 text-gold" aria-hidden />
               {totalXp} XP
             </span>
             <span className="flex items-center gap-1.5">
-              <Flame className="size-4 text-copper" aria-hidden />
+              <Flame className="size-3.5 text-copper" aria-hidden />
               {streak} day streak
             </span>
-          </div>
+          </span>
         </div>
         <div
           role="progressbar"
@@ -44,32 +43,27 @@ export function ProgressHeader({
           aria-valuemin={floor}
           aria-valuemax={ceiling}
           aria-valuenow={Math.min(totalXp, ceiling)}
-          className="mt-3 h-1.5 overflow-hidden rounded-full bg-elevated"
+          className="mt-1.5 h-1 overflow-hidden rounded-full bg-elevated"
         >
           <div className="h-full bg-copper" style={{ width: `${percent}%` }} />
         </div>
-        <p className="mt-1.5 text-xs text-muted tabular-nums">
+        <p className="mt-1 text-xs text-muted tabular-nums">
           {next ? `${next.xp - totalXp} XP to ${next.name}` : "Top rank reached"}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label="Filter by track" className="flex flex-wrap gap-1.5">
-          {FILTERS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={filter === item.id}
-              onClick={() => onFilter(item.id)}
-              className="rounded-full border border-line-hover px-3 py-1 text-[13px] text-muted hover:text-fg aria-pressed:border-copper aria-pressed:text-copper"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <Link href="/onboarding" className="py-1 text-[13px] text-muted underline hover:text-fg">
-          Redo onboarding
-        </Link>
+      <div role="group" aria-label="Filter by track" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none]">
+        {FILTERS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={filter === item.id}
+            onClick={() => onFilter(item.id)}
+            className="shrink-0 rounded-md border border-line px-3 py-1 text-[13px] whitespace-nowrap text-muted hover:text-fg aria-pressed:border-copper aria-pressed:text-copper"
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
     </div>
   );

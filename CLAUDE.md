@@ -85,7 +85,7 @@ A precision oscilloscope/PCB workstation: matte dark surfaces, hairline 1px bord
 
 **Components**
 
-- Side panel tabs are a segmented control ordered Brief, Inspect, Patch.
+- Side panel tabs are a segmented control ordered Brief, Inspect, Patch. Below `lg` they become four views instead: Topology (canvas and brief), Telemetry, Patch, Coach. A hidden canvas keeps its size, or React Flow draws `NaN`.
 - Status always pairs color with an icon shape (`components/canvas/status.ts`) and a word; wire pills carry the word for screen readers.
 - Motion: hover 120ms, selection 200ms, panel entry 180ms, canvas fit 300ms, `ease-standard`; press scales to 0.98. Honour `prefers-reduced-motion`.
 

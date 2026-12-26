@@ -12,6 +12,7 @@ const { checkAnswer, xpFor } = await import("@/lib/engine/coach");
 const { actionLines } = await import("@/lib/engine/simulator");
 const { CATALOG } = await import("@/lib/curriculum/catalog");
 const { loadLab } = await import("@/lib/curriculum/load-lab");
+const { EMPTY_QUERY, activity, filterLabs, labOfTheDay, milestoneFor } = await import("@/lib/curriculum/discover");
 
 const failures = (result) => result.checks.filter((c) => !c.passed).map((c) => `${c.id}: ${c.detail}`);
 
@@ -168,4 +169,49 @@ test("frame checksums shown in telemetry are real", () => {
   const [good] = lab.actions[0].lines[0][1].split("\n");
   const [, body, sent] = /^(.*);CRC:(\w+)$/.exec(good);
   assert.equal(sent, crc8(body));
+});
+
+const saved = (completedAt, xpEarned) => ({ status: "completed", completedAt, xpEarned });
+const progressOf = (labs) => ({ version: 2, ownerSub: null, profile: null, labs, streakDays: 0, lastActiveOn: null });
+
+test("search matches titles, tags and unit names, and respects each filter", () => {
+  const progress = progressOf({ "uart-snooping": saved("2026-01-02T10:00:00.000Z", 100) });
+  const find = (query) => filterLabs(CATALOG, UNITS, { ...EMPTY_QUERY, ...query }, progress).map((lab) => lab.slug);
+  assert.equal(find({}).length, CATALOG.length);
+  assert.ok(find({ text: "i2c" }).includes("i2c-bus-sniffing"));
+  assert.ok(find({ tag: "MQTT" }).every((slug) => CATALOG.find((l) => l.slug === slug).tags.includes("MQTT")));
+  assert.deepEqual(find({ status: "completed" }), ["uart-snooping"]);
+  assert.equal(find({ text: "uart snoop", status: "todo" }).length, 0);
+  assert.equal(find({ difficulty: "boss" }).length, UNITS.length);
+});
+
+test("the lab of the day is stable for a day and only picks open labs", () => {
+  const pick = (day, open = () => true) => labOfTheDay(CATALOG, day, open)?.slug;
+  assert.equal(pick("2026-03-04"), pick("2026-03-04"));
+  assert.equal(pick("2026-03-04", (slug) => slug === "ble-open-gatt"), "ble-open-gatt");
+  assert.equal(pick("2026-03-04", () => false), undefined);
+  assert.ok(new Set(Array.from({ length: 30 }, (_, i) => pick(`2026-04-${i + 1}`))).size > 10);
+});
+
+test("activity counts completions per local day", () => {
+  const now = new Date(2026, 4, 10, 12);
+  const at = (day) => new Date(2026, 4, day, 9).toISOString();
+  const strip = activity(progressOf({ a: saved(at(10), 1), b: saved(at(10), 1), c: saved(at(4), 1), d: saved(at(1), 1) }), 7, now);
+  assert.equal(strip.length, 7);
+  assert.deepEqual(strip.map((entry) => entry.count), [1, 0, 0, 0, 0, 0, 2]);
+});
+
+test("milestones mark bosses and new ranks only", () => {
+  const boss = CATALOG.find((lab) => lab.unitId === "u1" && lab.difficulty === "boss");
+  const progress = progressOf({
+    "uart-snooping": saved("2026-01-01T00:00:00.000Z", 100),
+    "baud-rate-mismatch": saved("2026-01-02T00:00:00.000Z", 450),
+    "i2c-bus-sniffing": saved("2026-01-03T00:00:00.000Z", 10),
+    [boss.slug]: saved("2026-01-04T00:00:00.000Z", 250),
+  });
+  const milestone = (slug) => milestoneFor(CATALOG, UNITS, progress, slug);
+  assert.equal(milestone("uart-snooping"), null);
+  assert.match(milestone("baud-rate-mismatch").title, /New rank: Signal Analyst/);
+  assert.equal(milestone("i2c-bus-sniffing"), null);
+  assert.match(milestone(boss.slug).title, /Unit 1 boss beaten/);
 });
