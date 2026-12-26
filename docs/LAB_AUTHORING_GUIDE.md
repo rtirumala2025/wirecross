@@ -58,10 +58,11 @@ Patch checks read the text of the code. Nothing is compiled or run. Comments are
 
 | `kind` | Passes when |
 | --- | --- |
-| `require` / `forbid` | every pattern matches / none does. `scope: "code"` blanks string literals. |
+| `require` / `forbid` | any pattern matches / none does. `scope: "code"` blanks string literals. `roots` ignores functions that nothing reachable from those names mentions. |
 | `no-leak` | no secret reaches `ports`, directly or through copies. Hashing, masking and XOR count as protection; `strict` also refuses other raw variables. |
 | `directive` | every active `key value` line has an allowed value and at least one is unconditional. |
 | `fresh-value` | a counter or nonce matching `names` is stored and compared (`allowMac` also accepts a MAC). |
+| `gate` | every place the `action` happens is guarded by one of `facts` (a comparison, or `call(x):true`) or by a `fresh` value. State kept in a non-`static` local does not count. |
 | `any` | at least one child rule passes. |
 
 Write rules for the security property, not for your solution:
@@ -70,7 +71,9 @@ Write rules for the security property, not for your solution:
 - Reject fixes that only look safe: commenting the line out elsewhere, renaming, a static token.
 - `label` reads as good news; `fail` says what is wrong without giving the line to type.
 
-Add both kinds of attempt to `tests/labs.test.mjs` when you write a new rule shape.
+Add both kinds of attempt to `tests/audit.test.mjs` when you write a new rule shape.
+
+Keep patterns linear: the verifier runs on every deploy, and nested or overlapping repeats such as `[ \t]+[^\n]*` inside a `*` can freeze the tab. `npm run test:labs` times every rule on awkward input.
 
 ## Coach tiers
 
