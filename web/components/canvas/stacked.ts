@@ -2,7 +2,7 @@
 import type { HardwareNodeType, SignalEdgeType } from "@/lib/types";
 
 /** Vertical distance between device cards. */
-export const STACK_ROW = 210;
+export const STACK_ROW = 236;
 
 /** Canvas height that shows `count` stacked devices at full size, clear of the controls. */
 export const stackHeight = (count: number) => (count - 1) * STACK_ROW + 260;

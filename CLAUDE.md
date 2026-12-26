@@ -67,7 +67,7 @@ A precision oscilloscope/PCB workstation: matte dark surfaces, hairline 1px bord
 
 **Light theme** (toggled with `data-theme="light"` on `<html>`, saved in `localStorage`; dark is the default). Override the same token names in `web/app/globals.css`; never add theme-specific classes to components.
 
-`canvas #F5F5F3`, `panel #FFFFFF`, `elevated #ECEDEA`, `terminal #FAFAF8`, `line #DADCD7`, `line-hover #B8BCB4`, `fg #171A17`, `muted #4F564F`, `subtle #626A62`, `copper #A8480F`, `gold #756300`, `vulnerable #B91C1C`, `hardened #136C33`, `warning #855800`.
+`canvas #EBE5D6`, `panel #F8F4E9`, `elevated #E2DBC9`, `segment #FFFCF4`, `terminal #FDF9EE`, `line #BCB095`, `line-hover #938568`, `fg #1B1A14`, `muted #46433A`, `subtle #59544A`, `copper #933C08`, `gold #665200`, `vulnerable #A51B14`, `hardened #115C2E`, `warning #7A4600`.
 
 **Color usage contract**
 

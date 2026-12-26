@@ -73,7 +73,9 @@ export function MissionBriefTab() {
         <button
           type="button"
           onClick={() => dispatch({ type: "SELECT", element: { kind: "node", id: start.nodeId } })}
-          className="h-9 w-full rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:opacity-90"
+          className={`h-9 w-full rounded-lg text-[13px] font-semibold ${
+            completed ? "border border-line-hover hover:border-muted" : "bg-copper text-canvas hover:opacity-90"
+          }`}
         >
           {start.label}
         </button>

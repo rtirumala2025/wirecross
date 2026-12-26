@@ -15,11 +15,11 @@ const accountsAvailable = getCognitoConfig() !== null;
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="rounded-lg border border-line bg-panel p-5">
+    <section aria-labelledby={id} className="py-6">
       <h2 id={id} className="text-[18px] font-semibold">
         {title}
       </h2>
-      <div className="mt-2 flex flex-col gap-3 text-[15px] leading-[22px] text-muted [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1 [&_ul]:pl-5">
+      <div className="mt-2 flex flex-col gap-3 text-[15px] leading-[22px] [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1 [&_ul]:pl-5">
         {children}
       </div>
     </section>
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
           {!accountsAvailable && " Accounts are not turned on yet; the account sections describe what happens once they are."}
         </p>
 
-        <div className="mt-6 flex flex-col gap-4">
+        <div className="mt-6 divide-y divide-line border-t border-line">
           <Section id="guests" title="If you use it as a guest">
             <p>
               Your lab progress, code, onboarding answers, streak and light or dark theme are saved in your

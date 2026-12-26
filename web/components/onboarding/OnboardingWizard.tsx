@@ -77,11 +77,11 @@ function Steps({ initial }: { initial: Partial<Profile> }) {
 
       <fieldset key={step.key} className="panel-enter mt-5">
         <legend className="text-[18px] font-semibold">{step.title}</legend>
-        <div className="mt-3 flex flex-col gap-2">
+        <div className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line">
           {step.options.map((option) => (
             <label
               key={option.value}
-              className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 hover:border-line-hover has-checked:border-copper"
+              className="flex cursor-pointer items-start gap-3 border-l-2 border-l-transparent p-3 hover:bg-elevated has-checked:border-l-copper has-checked:bg-elevated"
             >
               <input
                 type="radio"
@@ -111,7 +111,7 @@ function Steps({ initial }: { initial: Partial<Profile> }) {
         <button
           type="submit"
           disabled={!answers[step.key]}
-          className="h-10 rounded-lg bg-copper px-5 text-[13px] font-semibold text-canvas hover:opacity-90 disabled:opacity-50"
+          className="h-10 rounded-lg bg-copper px-5 text-[13px] font-semibold text-canvas enabled:hover:opacity-90 disabled:bg-elevated disabled:text-muted"
         >
           {last ? "Open my map" : "Continue"}
         </button>

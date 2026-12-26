@@ -11,6 +11,15 @@ export function getTheme(): Theme {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
+/** Re-applies the saved theme where the <head> script did not run, as on a client-rendered 404. */
+export function restoreTheme(): void {
+  try {
+    if (window.localStorage.getItem(THEME_KEY) === "light" && getTheme() !== "light") setTheme("light");
+  } catch {
+    // Storage blocked: stay dark.
+  }
+}
+
 export function setTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
   try {

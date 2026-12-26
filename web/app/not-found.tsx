@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
+import { RestoreTheme } from "@/components/RestoreTheme";
 
 export const metadata: Metadata = { title: "Page not found · WireCross" };
 
 export default function NotFound() {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-fg">
+      <RestoreTheme />
       <SiteHeader />
       <main id="main" className="grid flex-1 place-items-center p-4">
         <div className="w-full max-w-sm rounded-lg border border-line bg-panel p-6">

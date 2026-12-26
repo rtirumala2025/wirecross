@@ -129,7 +129,7 @@ export function TopBar() {
       <div className="flex min-w-0 items-center gap-2">
         {state.mode === "hardware" && <ConnectionPill />}
         <AccountControl />
-        <div role="group" aria-label="Engine mode" className="hidden h-9 rounded-md border border-line-hover bg-canvas p-0.5 sm:flex">
+        <div role="group" aria-label="Engine mode" className="hidden h-9 rounded-md border border-line bg-canvas p-0.5 xl:flex">
           {MODES.map((mode) => (
             <button
               key={mode.id}

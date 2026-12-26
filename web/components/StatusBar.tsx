@@ -11,7 +11,7 @@ export function StatusBar() {
 
   return (
     <footer className="flex h-7 shrink-0 items-center justify-between gap-4 border-t border-line bg-panel px-4 text-xs text-muted tabular-nums">
-      <span>{state.mode === "hardware" ? "Hardware-in-the-loop" : "Simulation engine"}</span>
+      <span>{state.mode === "hardware" ? "Hardware-in-the-loop" : "Browser simulation"}</span>
       <span>
         {done} of {LABS.length} labs completed
       </span>

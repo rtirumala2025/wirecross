@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Cpu, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { beginSignIn, completeSignIn, getCognitoConfig } from "@/lib/auth/cognito";
 import { useAuth } from "@/lib/auth/useAuth";
@@ -73,12 +73,7 @@ export function LoginPanel() {
 
   return (
     <section aria-labelledby="login-title" className="w-full max-w-sm rounded-lg border border-line bg-panel p-6">
-      <div className="flex items-center gap-2">
-        <Cpu className="size-5 shrink-0 text-copper" aria-hidden />
-        <span className="text-[15px] font-semibold tracking-tight">WireCross</span>
-      </div>
-
-      <h1 id="login-title" className="mt-6 text-[22px] font-semibold tracking-tight">
+      <h1 id="login-title" className="text-[22px] font-semibold tracking-tight">
         {title}
       </h1>
       <p className="mt-2 text-[15px] leading-[22px] text-muted">{intro}</p>
@@ -116,7 +111,7 @@ export function LoginPanel() {
             type="button"
             onClick={() => start()}
             disabled={locked}
-            className="flex h-10 items-center justify-center gap-2 rounded-lg bg-copper text-[13px] font-medium text-canvas hover:opacity-90 disabled:opacity-50"
+            className="flex h-10 items-center justify-center gap-2 rounded-lg bg-copper text-[13px] font-medium text-canvas enabled:hover:opacity-90 disabled:bg-elevated disabled:text-muted"
           >
             <Mail className="size-4" aria-hidden />
             Sign in or sign up with email

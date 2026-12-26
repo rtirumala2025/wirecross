@@ -16,10 +16,8 @@ const SEVERITY: Record<FrameSeverity, { text: string; tag?: string }> = {
   secure: { text: "text-hardened", tag: "SECURE" },
 };
 
-/** Narrow screens put the hex bytes on a second line under the text. */
-const LOG_GRID =
-  "grid grid-cols-[5.75rem_2rem_minmax(0,1fr)] gap-x-2 px-3 sm:grid-cols-[5.75rem_2rem_minmax(0,1fr)_minmax(0,1fr)]";
-const HEX_CELL = "col-start-3 row-start-2 break-words sm:col-auto sm:row-auto";
+/** The decoded text gets the full width; its bytes sit underneath. */
+const LOG_GRID = "grid grid-cols-[5.75rem_2rem_minmax(0,1fr)] gap-x-2 px-3";
 
 interface Selection {
   icon: ComponentType<HardwareIconProps>;
@@ -64,10 +62,10 @@ function SelectionSummary() {
 
   if (!selection) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-lg bg-elevated px-4 py-6 text-center">
-        <MousePointerClick className="size-5 text-muted" aria-hidden />
-        <p className="text-[13px] text-muted">Click a device or wire to inspect it.</p>
-      </div>
+      <p className="flex items-center gap-2 border-y border-line py-2 text-[13px] text-muted">
+        <MousePointerClick className="size-4 shrink-0" aria-hidden />
+        Click a device or wire to inspect it.
+      </p>
     );
   }
 
@@ -149,15 +147,15 @@ export function InspectorTab() {
 
   return (
     <div className="flex min-h-full flex-col gap-3 px-3 pb-3">
-      <div className="flex shrink-0 flex-col gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2">
         {lab.actions.map(({ id, label }, index) => (
           <button
             key={id}
             type="button"
             disabled={state.mode === "hardware"}
             onClick={() => runScenarioAction(id)}
-            className={`h-9 w-full rounded-lg text-[13px] font-semibold disabled:border-transparent disabled:bg-elevated disabled:text-muted ${
-              index === 0 ? "bg-copper text-canvas enabled:hover:opacity-90" : "border border-line-hover enabled:hover:border-muted"
+            className={`min-h-9 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:border-transparent disabled:bg-elevated disabled:text-muted ${
+              index === 0 ? "grow-[3] bg-copper text-canvas enabled:hover:opacity-90" : "grow border border-line-hover enabled:hover:border-muted"
             }`}
           >
             {label}
@@ -196,18 +194,17 @@ export function InspectorTab() {
               <div aria-hidden className={`${LOG_GRID} py-1 text-muted`}>
                 <span>TIME</span>
                 <span>DIR</span>
-                <span className="hidden sm:inline">HEX</span>
-                <span>ASCII</span>
+                <span>ASCII / HEX</span>
               </div>
               {logs.map((entry) => (
-                <div key={entry.id} className={`${LOG_GRID} py-0.5 ${SEVERITY[entry.severity].text}`}>
+                <div key={entry.id} className={`${LOG_GRID} border-t border-line py-1 first-of-type:border-t-0 ${SEVERITY[entry.severity].text}`}>
                   <span>{entry.timestamp.slice(11, 23)}</span>
                   <span>{entry.direction}</span>
-                  <span className={HEX_CELL}>{entry.hex}</span>
                   <span className="break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {SEVERITY[entry.severity].tag && `[${SEVERITY[entry.severity].tag}] `}
                     {entry.ascii}
                   </span>
+                  <span className="col-start-3 break-words text-subtle">{entry.hex}</span>
                 </div>
               ))}
             </div>

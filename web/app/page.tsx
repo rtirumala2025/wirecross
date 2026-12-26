@@ -1,33 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Cpu, ExternalLink } from "lucide-react";
+import { ArrowRight, Cpu } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ArduinoIcon, RaspberryPiIcon } from "@/components/icons/HardwareIcons";
 import { AccountLink } from "@/components/account/AccountLink";
 import { DeletedNotice } from "@/components/account/DeletedNotice";
-import { labsInUnit } from "@/lib/curriculum/seed-labs";
+import { LABS, labsInUnit } from "@/lib/curriculum/seed-labs";
 import { UNITS } from "@/lib/curriculum/units";
 
+const LAB_COUNT = LABS.length;
 const REPO = "https://github.com/rtirumala2025/wirecross";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const STEPS = [
-  {
-    index: "01",
-    title: "Inspect",
-    body: "Map the topology and see what every wire carries.",
-  },
-  {
-    index: "02",
-    title: "Exploit",
-    body: "Sniff, scan and replay against the board, then recover the flag.",
-  },
-  {
-    index: "03",
-    title: "Patch",
-    body: "Rewrite the firmware or config and deploy. The lab checks each security property and keeps the fix across reloads.",
-  },
+  { title: "Inspect", body: "Map the topology and see what every wire carries." },
+  { title: "Exploit", body: "Sniff, scan or replay against the board and recover the flag." },
+  { title: "Patch", body: "Rewrite the firmware or config. Each security property is checked on its own." },
 ];
 
 const PARTS = [
@@ -61,7 +50,7 @@ function SkipLink() {
 
 function Nav() {
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-canvas/95">
+    <header className="z-10 border-b border-line bg-canvas md:sticky md:top-0">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5">
         <Link href="/" className="flex items-center gap-2 rounded-md">
           <Cpu className="size-5 text-copper" aria-hidden />
@@ -100,78 +89,66 @@ function Nav() {
   );
 }
 
-function Hero() {
+function Board() {
+  const device = "flex items-center gap-3 rounded-lg border border-line-hover bg-panel px-3 py-2.5";
   return (
-    <section className="mx-auto grid max-w-6xl gap-12 px-5 py-16 md:py-24 lg:grid-cols-[1fr_1.05fr] lg:items-center">
-      <div className="flex flex-col gap-6">
-        <p className="w-fit rounded-full border border-line-hover px-3 py-1 text-[13px] text-muted">
-          Hardware &amp; IoT Security Lab
-        </p>
-        <h1 className="text-[44px] leading-[1.05] font-semibold tracking-[-0.03em] md:text-[60px]">
-          TryHackMe for Hardware.
-        </h1>
-        <p className="max-w-xl text-[17px] leading-7 text-muted">
-          Intercept UART signals, exploit weak SSH configs, replay serial frames, and patch simulated
-          firmware—right in your browser. No hardware needed.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/learn"
-            className="flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:opacity-90"
-          >
-            Open the Skill Map
-            <ArrowRight className="size-4" aria-hidden />
-          </Link>
-          <Link
-            href="/onboarding"
-            className="flex h-11 items-center rounded-lg border border-line-hover px-5 text-[15px] font-semibold hover:border-muted"
-          >
-            Find your level
-          </Link>
-          <a
-            href={REPO}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-11 items-center gap-2 rounded-lg border border-line-hover px-5 text-[15px] font-semibold hover:border-muted"
-          >
-            View Source
-            <ExternalLink className="size-4" aria-hidden />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
+    <figure aria-label="Example: a logic probe reads a debug PIN from the serial link between an Arduino and a Raspberry Pi" className="m-0 overflow-hidden rounded-lg border border-line-hover bg-terminal">
+      <div className="flex items-stretch p-4">
+        <div className={`${device} min-w-0`}>
+          <ArduinoIcon status="vulnerable" className="size-9 shrink-0 text-muted" />
+          <p className="min-w-0 text-[13px] leading-4 font-semibold">
+            Arduino Uno<span className="block pt-1 font-mono text-xs font-normal text-muted">TX</span>
+          </p>
+        </div>
+        <div aria-hidden className="relative flex min-w-12 flex-1 items-center">
+          <span className="h-px w-full bg-copper" />
+          <span className="absolute left-1/2 -translate-x-1/2 rounded-md border border-copper bg-terminal px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-copper">
+            115200
+          </span>
+        </div>
+        <div className={`${device} min-w-0`}>
+          <RaspberryPiIcon className="size-9 shrink-0 text-muted" />
+          <p className="min-w-0 text-[13px] leading-4 font-semibold">
+            Raspberry Pi<span className="block pt-1 font-mono text-xs font-normal text-muted">RX</span>
+          </p>
         </div>
       </div>
+      <pre className="border-t border-line px-4 py-3 font-mono text-xs leading-5 whitespace-pre-wrap text-muted">
+        <span className="block">RX  1234</span>
+        <span className="block text-fg">TX  [DEBUG] comparing 1234 with ****</span>
+        <span className="block">Your job: read the PIN, then stop the leak.</span>
+      </pre>
+    </figure>
+  );
+}
 
-      <figure
-        aria-label="Example topology: Arduino Uno connected to Raspberry Pi 3B+ over UART"
-        className="m-0 rounded-xl border border-line bg-panel p-6"
-      >
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-4 rounded-lg border border-line bg-canvas p-4">
-            <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-lg bg-elevated">
-              <RaspberryPiIcon className="size-11 text-muted" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[15px] font-semibold">Raspberry Pi 3B+</p>
-              <p className="text-[13px] text-muted">Serial monitor host</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 pl-7">
-            <span className="h-10 w-px bg-copper" aria-hidden />
-            <span className="rounded-md border border-copper px-2 py-0.5 font-mono text-xs text-copper tabular-nums">
-              UART · 115200
-            </span>
-          </div>
-          <div className="flex items-center gap-4 rounded-lg border border-line bg-canvas p-4">
-            <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-lg bg-elevated">
-              <ArduinoIcon status="vulnerable" className="size-11 text-muted" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[15px] font-semibold">Arduino Uno</p>
-              <p className="text-[13px] text-vulnerable">Vulnerable · debug output on</p>
-            </div>
-          </div>
-        </div>
-      </figure>
+function Hero() {
+  return (
+    <section className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:py-20 lg:grid-cols-[1fr_1.05fr] lg:items-center">
+      <div>
+        <h1 className="text-[40px] leading-[1.02] font-semibold tracking-[-0.035em] md:text-[56px]">
+          TryHackMe for Hardware.
+        </h1>
+        <p className="mt-5 max-w-lg text-[17px] leading-7 text-muted">
+          Intercept UART signals, exploit weak SSH configs and replay serial frames against simulated devices.
+          Then patch the firmware and watch the fix hold.
+        </p>
+        <Link
+          href="/learn"
+          className="mt-8 inline-flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:opacity-90"
+        >
+          Open the Skill Map
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
+        <p className="mt-4 flex flex-wrap gap-x-5 text-[13px] text-muted">
+          <Link href="/onboarding" className="py-2 underline hover:text-fg">Find your level</Link>
+          <a href={REPO} target="_blank" rel="noopener noreferrer" className="py-2 underline hover:text-fg">
+            View source<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          <span className="py-2">Runs in your browser. No hardware needed.</span>
+        </p>
+      </div>
+      <Board />
     </section>
   );
 }
@@ -179,34 +156,26 @@ function Hero() {
 function Curriculum() {
   return (
     <section id="curriculum" aria-labelledby="curriculum-title" className="border-t border-line">
-      <div className="mx-auto max-w-6xl px-5 py-16">
+      <div className="mx-auto max-w-6xl px-5 py-14">
         <h2 id="curriculum-title" className="text-[28px] font-semibold tracking-tight">
-          Six units, eighteen labs.
+          {UNITS.length} units, {LAB_COUNT} labs
         </h2>
-        <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted">
-          Each lab starts on a simulated device. Attack it, then patch it and watch the fix hold.
-        </p>
-        <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <ol className="mt-6 border-t border-line-hover">
           {UNITS.map((unit) => (
-            <li key={unit.id}>
-              <Link
-                href="/learn"
-                className="group flex h-full flex-col gap-3 rounded-xl border border-line bg-panel p-6 transition-colors duration-150 ease-standard hover:border-line-hover motion-reduce:transition-none"
-              >
-                <span className="font-mono text-xs text-muted tabular-nums">UNIT {String(unit.order).padStart(2, "0")}</span>
-                <h3 className="text-[18px] leading-6 font-semibold">{unit.title}</h3>
-                <p className="text-[15px] leading-6 text-muted">{unit.description}</p>
-                <ul className="mt-auto flex flex-wrap gap-1 pt-2">
-                  {labsInUnit(unit.id).map((lab) => (
-                    <li key={lab.slug} className="rounded border border-line px-1.5 py-0.5 text-xs text-muted">
-                      {lab.shortTitle}
-                    </li>
-                  ))}
-                </ul>
+            <li key={unit.id} className="border-b border-line">
+              <Link href="/learn" className="grid gap-x-6 gap-y-1 py-4 hover:bg-panel md:grid-cols-[3rem_18rem_1fr] md:items-baseline md:px-2">
+                <span className="font-mono text-xs text-muted tabular-nums">{String(unit.order).padStart(2, "0")}</span>
+                <span>
+                  <span className="block text-[15px] font-semibold">{unit.title}</span>
+                  <span className="block text-[13px] leading-5 text-muted">{unit.description}</span>
+                </span>
+                <span className="font-mono text-xs leading-5 text-muted">
+                  {labsInUnit(unit.id).map((lab) => lab.shortTitle).join(" · ")}
+                </span>
               </Link>
             </li>
           ))}
-        </ul>
+        </ol>
       </div>
     </section>
   );
@@ -215,20 +184,16 @@ function Curriculum() {
 function HowItWorks() {
   return (
     <section aria-labelledby="how-title" className="border-t border-line">
-      <div className="mx-auto max-w-6xl px-5 py-16">
+      <div className="mx-auto max-w-6xl px-5 py-14">
         <h2 id="how-title" className="text-[28px] font-semibold tracking-tight">
-          How it works
+          How a lab goes
         </h2>
-        <ol className="mt-10 grid gap-8 md:grid-cols-3">
-          {STEPS.map((step) => (
-            <li key={step.title} className="relative flex flex-col gap-3 border-t border-line pt-6">
-              <span
-                aria-hidden
-                className="absolute -top-[5px] left-0 size-[9px] rounded-full bg-copper"
-              />
-              <p className="font-mono text-xs text-muted tabular-nums">{step.index}</p>
-              <h3 className="text-[18px] font-semibold">{step.title}</h3>
-              <p className="text-[15px] leading-6 text-muted">{step.body}</p>
+        <ol className="mt-6 max-w-3xl divide-y divide-line">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="grid grid-cols-[3rem_6rem_1fr] items-baseline gap-x-3 py-3">
+              <span className="font-mono text-xs text-copper tabular-nums">{String(index + 1).padStart(2, "0")}</span>
+              <h3 className="text-[15px] font-semibold">{step.title}</h3>
+              <p className="text-[15px] leading-[22px] text-muted">{step.body}</p>
             </li>
           ))}
         </ol>
@@ -240,26 +205,19 @@ function HowItWorks() {
 function Architecture() {
   return (
     <section id="architecture" aria-labelledby="architecture-title" className="border-t border-line">
-      <div className="mx-auto max-w-6xl px-5 py-16">
+      <div className="mx-auto max-w-6xl px-5 py-14">
         <h2 id="architecture-title" className="text-[28px] font-semibold tracking-tight">
-          Architecture
+          What is real today
         </h2>
-        <p className="mt-2 max-w-2xl text-[15px] leading-6 text-muted">
-          Browser Sim runs every lab. The Live Hardware connection is not wired into the lab yet, so the lab
-          shows a disconnected notice instead of simulated traffic.
-        </p>
-        <ul className="mt-10 divide-y divide-line border-y border-line">
+        <dl className="mt-6 divide-y divide-line border-y border-line">
           {PARTS.map((part) => (
-            <li
-              key={part.name}
-              className="grid gap-2 py-5 md:grid-cols-[160px_220px_1fr] md:items-baseline md:gap-6"
-            >
-              <p className="text-[15px] font-semibold">{part.name}</p>
-              <p className="font-mono text-xs text-copper">{part.stack}</p>
-              <p className="text-[13px] leading-5 text-muted">{part.note}</p>
-            </li>
+            <div key={part.name} className="grid gap-x-6 gap-y-1 py-4 md:grid-cols-[10rem_15rem_1fr] md:items-baseline">
+              <dt className="text-[15px] font-semibold">{part.name}</dt>
+              <dd className="font-mono text-xs text-muted">{part.stack}</dd>
+              <dd className="text-[13px] leading-5 text-muted">{part.note}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </div>
     </section>
   );
@@ -272,15 +230,11 @@ function Footer() {
         <div className="flex items-center gap-2">
           <Cpu className="size-4 text-copper" aria-hidden />
           <span className="font-semibold text-fg">WireCross</span>
-          <span aria-hidden>·</span>
-          <span>wirecross.vercel.app</span>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1">
           <Link href="/learn" className="py-2 hover:text-fg">Skill map</Link>
           <AccountLink className="py-2 hover:text-fg" />
           <Link href="/privacy" className="py-2 hover:text-fg">Privacy</Link>
-          <a href="#curriculum" className="py-2 hover:text-fg">Curriculum</a>
-          <a href="#architecture" className="py-2 hover:text-fg">Architecture</a>
           <a href={REPO} className="py-2 hover:text-fg" target="_blank" rel="noopener noreferrer">
             GitHub
             <span className="sr-only"> (opens in a new tab)</span>

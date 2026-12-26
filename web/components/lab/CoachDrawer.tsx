@@ -28,7 +28,7 @@ export function CoachDrawer() {
       id="coach-drawer"
       aria-labelledby="coach-title"
       onKeyDown={(event) => event.key === "Escape" && close()}
-      className="panel-enter fixed inset-x-0 bottom-0 z-30 flex max-h-[75dvh] flex-col rounded-t-lg border border-line-hover bg-elevated lg:inset-x-auto lg:bottom-10 lg:left-4 lg:w-[380px] lg:rounded-lg"
+      className="panel-enter fixed inset-x-0 bottom-0 z-30 flex max-h-[46dvh] lg:max-h-[75dvh] flex-col rounded-t-lg border border-line-hover bg-elevated lg:inset-x-auto lg:bottom-10 lg:left-4 lg:w-[380px] lg:rounded-lg"
     >
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-hover p-4">
         <div>
@@ -43,13 +43,13 @@ export function CoachDrawer() {
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      <ol className="flex min-h-0 flex-col gap-2 overflow-y-auto p-3">
+      <ol className="min-h-0 divide-y divide-line overflow-y-auto bg-panel lg:rounded-b-lg">
         {COACH_TIERS.map(({ tier, title, summary, penalty }, index) => {
           const revealed = state.coachRevealed >= tier;
           const available = state.coachRevealed >= tier - 1;
           const cost = completed || penalty === 0 ? "Free" : `-${penalty * 100}% XP`;
           return (
-            <li key={tier} className="rounded-md border border-line bg-panel p-3">
+            <li key={tier} className="px-4 py-3">
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="text-[13px] font-semibold">
                   Tier {tier} · {title}

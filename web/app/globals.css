@@ -35,24 +35,24 @@
     color-scheme: dark;
   }
 
-  /* Light theme: same token names, so components need no theme-specific classes. */
+  /* Light theme, warm drafting paper: same token names, so components need no theme-specific classes. */
   :root[data-theme="light"] {
     color-scheme: light;
-    --color-canvas: #f5f5f3;
-    --color-panel: #ffffff;
-    --color-elevated: #ecedea;
-    --color-segment: #ffffff;
-    --color-terminal: #fafaf8;
-    --color-line: #dadcd7;
-    --color-line-hover: #b8bcb4;
-    --color-fg: #171a17;
-    --color-muted: #4f564f;
-    --color-subtle: #626a62;
-    --color-copper: #a8480f;
-    --color-gold: #756300;
-    --color-vulnerable: #b91c1c;
-    --color-hardened: #136c33;
-    --color-warning: #855800;
+    --color-canvas: #ebe5d6;
+    --color-panel: #f8f4e9;
+    --color-elevated: #e2dbc9;
+    --color-segment: #fffcf4;
+    --color-terminal: #fdf9ee;
+    --color-line: #bcb095;
+    --color-line-hover: #938568;
+    --color-fg: #1b1a14;
+    --color-muted: #46433a;
+    --color-subtle: #59544a;
+    --color-copper: #933c08;
+    --color-gold: #665200;
+    --color-vulnerable: #a51b14;
+    --color-hardened: #115c2e;
+    --color-warning: #7a4600;
   }
 
   body {
@@ -160,18 +160,18 @@
 }
 
 @layer components {
-  /* Phones: controls are at least 40px in both directions, and a drag over the canvas scrolls the page. */
+  /* Phones: controls are at least 44px in both directions, and a drag over the canvas scrolls the page. */
   @media (max-width: 639px) {
     button,
     input:not([type="radio"], [type="checkbox"]),
     header a,
     nav a,
     footer a {
-      min-height: 2.5rem;
+      min-height: 2.75rem;
     }
 
     button {
-      min-width: 2.5rem;
+      min-width: 2.75rem;
     }
 
     header a,
