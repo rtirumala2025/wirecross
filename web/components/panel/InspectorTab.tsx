@@ -206,7 +206,7 @@ export function InspectorTab() {
                     {SEVERITY[entry.severity].tag && `[${SEVERITY[entry.severity].tag}] `}
                     {entry.ascii}
                   </span>
-                  {entry.direction !== "SYS" && <span className="col-start-3 break-words text-muted">{entry.hex}</span>}
+                  {entry.hex !== "--" && <span className="col-start-3 break-words text-muted">{entry.hex}</span>}
                 </div>
               ))}
             </div>

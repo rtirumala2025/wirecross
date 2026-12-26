@@ -238,7 +238,7 @@
         "patch": {
           "file": "scenario1_serial.ino",
           "language": "c",
-          "starter": "// The firmware leaks its secret over UART.\nconst char* ADMIN_PIN = SECRET_PIN;  // defined in secrets.h\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  Serial.begin(115200);\n  Serial.print(\"[BOOT] admin pin = \");\n  Serial.println(ADMIN_PIN);\n}\n\nvoid loop() {\n  if (Serial.available()) {\n    String attempt = Serial.readStringUntil('\\n');\n    attempt.trim();\n    Serial.print(\"[DEBUG] comparing \" + attempt + \" with \");\n    Serial.println(ADMIN_PIN);\n    digitalWrite(LED_BUILTIN, attempt == ADMIN_PIN ? HIGH : LOW);\n  }\n}\n",
+          "starter": "// The firmware leaks its secret over UART.\n// defined in secrets.h\nconst char* ADMIN_PIN = SECRET_PIN;\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  Serial.begin(115200);\n  Serial.print(\"[BOOT] admin pin = \");\n  Serial.println(ADMIN_PIN);\n}\n\nvoid loop() {\n  if (Serial.available()) {\n    String attempt = Serial.readStringUntil('\\n');\n    attempt.trim();\n    Serial.print(\"[DEBUG] comparing \" + attempt + \" with \");\n    Serial.println(ADMIN_PIN);\n    digitalWrite(LED_BUILTIN, attempt == ADMIN_PIN ? HIGH : LOW);\n  }\n}\n",
           "success": "Patched. Only protected values leave the board.",
           "rules": [
             {
@@ -447,7 +447,7 @@
         "patch": {
           "file": "sensor_node.ino",
           "language": "c",
-          "starter": "// Telemetry on USB, plus a \"hidden\" service console.\n#include <SoftwareSerial.h>\nSoftwareSerial maint(10, 11);          // service header\nconst char* SERVICE_KEY = SECRET_KEY;  // injected at build time\n\nvoid setup() {\n  Serial.begin(115200);\n  maint.begin(9600);\n  maint.print(\"service key: \");\n  maint.println(SERVICE_KEY);\n}\n\nvoid loop() {\n  Serial.print(\"temp=\");\n  Serial.println(analogRead(A0));\n  delay(1000);\n}\n",
+          "starter": "// Telemetry on USB, plus a \"hidden\" service console.\n#include <SoftwareSerial.h>\nSoftwareSerial maint(10, 11);          // service header\n// injected at build time\nconst char* SERVICE_KEY = SECRET_KEY;\n\nvoid setup() {\n  Serial.begin(115200);\n  maint.begin(9600);\n  maint.print(\"service key: \");\n  maint.println(SERVICE_KEY);\n}\n\nvoid loop() {\n  Serial.print(\"temp=\");\n  Serial.println(analogRead(A0));\n  delay(1000);\n}\n",
           "success": "Patched. No speed setting reveals the key, because it is never sent.",
           "rules": [
             {
@@ -673,7 +673,7 @@
         "patch": {
           "file": "keypad.ino",
           "language": "c",
-          "starter": "#include <Wire.h>\n#include \"secrets.h\"   // UNLOCK_CODE, shared with the lock\n\nconst byte LOCK_ADDRESS = 0x42;\n\nvoid setup() {\n  Wire.begin();\n}\n\nvoid sendUnlock() {\n  Wire.beginTransmission(LOCK_ADDRESS);\n  Wire.write(UNLOCK_CODE);\n  Wire.endTransmission();\n}\n\nvoid loop() {\n  if (correctCodeTyped()) {\n    sendUnlock();\n  }\n}\n",
+          "starter": "// Provided by the lab: hmacSHA256(key, challenge,\n// reply) writes a keyed digest into reply.\n// The lock hands out a fresh 4-byte challenge: ask for\n// it with Wire.requestFrom, then read it before\n// answering.\n#include <Wire.h>\n// UNLOCK_CODE, shared with the lock\n#include \"secrets.h\"\n\nconst byte LOCK_ADDRESS = 0x42;\n\nvoid setup() {\n  Wire.begin();\n}\n\nvoid sendUnlock() {\n  Wire.beginTransmission(LOCK_ADDRESS);\n  Wire.write(UNLOCK_CODE);\n  Wire.endTransmission();\n}\n\nvoid loop() {\n  if (correctCodeTyped()) {\n    sendUnlock();\n  }\n}\n",
           "success": "Patched. The bus now carries a one-time response, not the code.",
           "rules": [
             {
@@ -715,7 +715,8 @@
               "kind": "require",
               "patterns": [
                 "Wire\\s*\\.\\s*readBytes\\s*\\(\\s*(?:\\([^()]*\\)\\s*)?&?\\s*(\\w+)[^;]*;[\\s\\S]*?(?:[,(^]\\s*\\1\\b|\\b\\1\\s*\\[)",
-                "\\b(\\w+)\\s*\\[[^\\]]*\\]\\s*=\\s*Wire\\s*\\.\\s*read\\s*\\([^;]*;[\\s\\S]*?(?:[,(^]\\s*\\1\\b|=\\s*\\1\\s*\\[)"
+                "\\b(\\w+)\\s*\\[[^\\]]*\\]\\s*=\\s*Wire\\s*\\.\\s*read\\s*\\([^;]*;[\\s\\S]*?(?:[,(^]\\s*\\1\\b|=\\s*\\1\\s*\\[)",
+                "\\b(\\w+)\\s*(?:=|\\|=)[^;]*Wire\\s*\\.\\s*read\\s*\\([^;]*;[\\s\\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\\w*\\s*\\([^;]*\\b\\1\\b"
               ],
               "fail": "The value that is signed was not read from the lock."
             }
@@ -728,7 +729,7 @@
         ],
         "debrief": {
           "summary": "I2C has no confidentiality or authentication: every byte is visible to anything wired to the two lines.",
-          "realWorld": "Attackers have read disk-encryption keys straight off the bus between laptop TPMs and processors with a cheap analyzer.",
+          "realWorld": "A cheap logic analyzer and two clips are enough to read I2C traffic, including keypad codes and EEPROM contents, without disturbing the bus. A four-digit code is also too short to key an HMAC: real devices use a long random key, separate from anything people type.",
           "cwe": {
             "id": "CWE-319",
             "name": "Cleartext Transmission of Sensitive Information"
@@ -756,7 +757,7 @@
         "difficulty": "core",
         "xp": 150,
         "brief": {
-          "context": "A sensor's microcontroller loads its radio key into the radio chip over SPI at every boot. The radio can encrypt by itself once it holds a key.",
+          "context": "A sensor's microcontroller keeps its radio key and loads it into the radio chip over SPI at every boot, because the radio forgets it without power. The radio can encrypt by itself once it holds a key.",
           "attack": "Probe the SPI traces during boot and recover what the firmware pushes across.",
           "defense": "Provision the key into the radio once, in the factory, and stop sending it at runtime. Readings must still go out.",
           "start": {
@@ -1107,7 +1108,7 @@
         "patch": {
           "file": "uboot.env",
           "language": "conf",
-          "starter": "# Boot environment. The delay helps during development.\nbootdelay=3\nbootargs=console=ttyS0,115200 root=/dev/mmcblk0p2\nbootcmd=run load_kernel; bootm\nrecovery=setenv bootargs ${bootargs} init=/bin/sh; boot\n",
+          "starter": "# bootdelay is how long U-Boot waits for a key. 0 can\n# still be interrupted; one negative value skips the\n# check.\n# Boot environment. The delay helps during development.\nbootdelay=3\nbootargs=console=ttyS0,115200 root=/dev/mmcblk0p2\nbootcmd=run load_kernel; bootm\nrecovery=setenv bootargs ${bootargs} init=/bin/sh; boot\n",
           "success": "Patched. The countdown can't be interrupted and no shortcut to a shell remains.",
           "rules": [
             {
@@ -1359,7 +1360,7 @@
         "patch": {
           "file": "board_fuses.cfg",
           "language": "conf",
-          "starter": "# Fuse map flashed at the factory. Still on development settings.\njtag.enabled = true\nswd.enabled = true\nflash.readout_protection = 0\nsecure_boot = false\n",
+          "starter": "# readout_protection: 0 = off, 1 = protected, 2 =\n# permanent.\n# Fuse map flashed at the factory. Still on development\n# settings.\njtag.enabled = true\nswd.enabled = true\nflash.readout_protection = 0\nsecure_boot = false\n",
           "success": "Patched. The pads are dead and the flash cannot be read back.",
           "rules": [
             {
@@ -1708,7 +1709,7 @@
         ],
         "debrief": {
           "summary": "A default account is public knowledge. Key-only authentication removes the thing that can be guessed.",
-          "realWorld": "The Mirai botnet (2016) took over hundreds of thousands of IoT devices by trying a short list of factory usernames and passwords.",
+          "realWorld": "The Mirai botnet (2016) took over hundreds of thousands of IoT devices by trying a short list of factory usernames and passwords, mostly over Telnet.",
           "cwe": {
             "id": "CWE-1392",
             "name": "Use of Default Credentials"
@@ -2577,7 +2578,7 @@
         "patch": {
           "file": "/etc/snmp/snmpd.conf",
           "language": "conf",
-          "starter": "agentaddress udp:161\n\n# Shipped defaults\nrocommunity public\nrwcommunity private\n",
+          "starter": "# SNMPv3 in net-snmp uses createUser (name,\n# authentication and privacy secrets)\n# and rouser or rwuser (name and minimum security level).\nagentaddress udp:161\n\n# Shipped defaults\nrocommunity public\nrwcommunity private\n",
           "success": "Patched. Only an authenticated, encrypted SNMPv3 user gets answers.",
           "rules": [
             {
@@ -2840,7 +2841,7 @@
         "patch": {
           "file": "mosquitto.conf",
           "language": "conf",
-          "starter": "# Broker for door locks and sensors.\nlistener 1883 0.0.0.0\nallow_anonymous true\n# Nobody is asked who they are, and every client may publish anywhere.\n",
+          "starter": "# mosquitto.conf options worth looking up:\n# password_file, acl_file, certfile, keyfile.\n# MQTT over TLS usually listens on port 8883.\n# Broker for door locks and sensors.\nlistener 1883 0.0.0.0\nallow_anonymous true\n# Nobody is asked who they are, and every client may\n# publish anywhere.\n",
           "success": "Patched. Clients must prove who they are, stay in their lane and use TLS.",
           "rules": [
             {
@@ -2904,7 +2905,7 @@
         },
         "coach": [
           "A broker is a noticeboard. Who should be allowed to pin a note that says 'unlock the door', and who should only read the temperature?",
-          "Look at what the wildcard subscription returned and what the publish achieved. Then read which lines of the broker config are active and which are only comments.",
+          "Look at what the wildcard subscription returned and what the publish achieved. Then ask what this config checks about a client before it lets either happen.",
           "Three separate questions: who are you (credentials), what may you touch (per-topic rules), and can anyone listen in (transport encryption). Answer all three, and make sure the old open listener is gone."
         ],
         "debrief": {
@@ -3205,7 +3206,7 @@
           "Each frame carries a value that only moves forward, the device remembers the last one accepted and refuses anything not newer, and a keyed code stops an attacker inventing the next value."
         ],
         "debrief": {
-          "summary": "You did not need to understand the message to reuse it. Freshness, checked on the device, is what defeats replay.",
+          "summary": "You did not need to understand the message to reuse it. Freshness, checked on the device, is what defeats replay. A counter alone does not stop forgery, so real devices also sign it with a shared key and keep it across reboots.",
           "realWorld": "Fixed-code garage and gate remotes can be cloned with a cheap radio that records and retransmits one button press.",
           "cwe": {
             "id": "CWE-294",
@@ -3624,7 +3625,16 @@
               ],
               [
                 "SYS",
-                "Each correct digit adds 1 ms. Timing gives three, ten guesses give the last: PIN 9062",
+                "Each correct digit adds 1 ms. Timing gives three digits; at most ten guesses give the last.",
+                "warn"
+              ],
+              [
+                "TX",
+                "TRY 9062"
+              ],
+              [
+                "RX",
+                "OPEN after 4116 us",
                 "alert"
               ]
             ],
@@ -4247,7 +4257,7 @@
         "patch": {
           "file": "receiver.ino",
           "language": "c",
-          "starter": "// Each press sends a counter and a tag.\n// Provided by the lab: hmacTag(counter) returns the keyed MAC for a counter.\n#include <EEPROM.h>\n\nuint32_t lastCounter = 1000;\nconst uint32_t WINDOW = 65535;\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  EEPROM.get(0, lastCounter);\n}\n\nvoid openDoor() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onPress(uint32_t counter, uint32_t tag) {\n  if (counter == lastCounter) return;  // ignores an immediate repeat\n  lastCounter = counter;\n  openDoor();\n}\n",
+          "starter": "// Each press sends a counter and a tag.\n// Provided by the lab: hmacTag(counter) returns the\n// keyed MAC for a counter.\n#include <EEPROM.h>\n\nuint32_t lastCounter = 1000;\nconst uint32_t WINDOW = 65535;\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n  EEPROM.get(0, lastCounter);\n}\n\nvoid openDoor() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onPress(uint32_t counter, uint32_t tag) {\n  // ignores an immediate repeat\n  if (counter == lastCounter) return;\n  lastCounter = counter;\n  openDoor();\n}\n",
           "success": "Patched. Old, far-future and forged codes are all refused.",
           "rules": [
             {
@@ -5443,7 +5453,7 @@
         "patch": {
           "file": "ota_update.py",
           "language": "python",
-          "starter": "# Pushes new firmware to the door lock.\nimport requests\n\nCURRENT_VERSION = 7\n\ndef apply_update():\n    manifest = requests.get(\"http://updates.vendor.test/manifest.json\").json()\n    image = requests.get(manifest[\"url\"]).content\n    flash(image)\n",
+          "starter": "# Provided by the lab: verify_signature(image,\n# signature, PUBLIC_KEY) is True only for an image\n# the vendor signed. The manifest carries \"version\" and\n# \"signature\".\n# Pushes new firmware to the door lock.\nimport requests\n\nCURRENT_VERSION = 7\n\ndef apply_update():\n    manifest = requests.get(\"http://updates.vendor.test/manifest.json\").json()\n    image = requests.get(manifest[\"url\"]).content\n    flash(image)\n",
           "success": "Patched. Only a newer image signed by the vendor gets flashed.",
           "rules": [
             {
@@ -5517,7 +5527,7 @@
         ],
         "debrief": {
           "summary": "An update channel without signatures is remote code execution by design.",
-          "realWorld": "Signed firmware with rollback protection is a baseline requirement in IoT security standards such as ETSI EN 303 645.",
+          "realWorld": "Standards such as ETSI EN 303 645 require devices to verify the authenticity and integrity of software updates.",
           "cwe": {
             "id": "CWE-494",
             "name": "Download of Code Without Integrity Check"
@@ -5689,7 +5699,7 @@
         "patch": {
           "file": "gatt.conf",
           "language": "conf",
-          "starter": "# Pairing and attribute permissions for the bike lock.\npairing = just_works\nbonding = false\nchar.unlock.permissions = write\nchar.owner_secret.permissions = read\n",
+          "starter": "# pairing: just_works, passkey, numeric_comparison\n# permissions: none, read, write, read_authenticated,\n# write_authenticated\n# Pairing and attribute permissions for the bike lock.\npairing = just_works\nbonding = false\nchar.unlock.permissions = write\nchar.owner_secret.permissions = read\n",
           "success": "Patched. Only a bonded, authenticated owner can read or unlock.",
           "rules": [
             {
@@ -6135,7 +6145,7 @@
         "patch": {
           "file": "ble.conf",
           "language": "conf",
-          "starter": "# Pairing settings. Just Works keeps setup friction low.\nio_capability = NoInputNoOutput\nmitm_protection = false\nsecure_connections = false\nbonding = true\nunlock.permission = encrypted\n",
+          "starter": "# Other io_capability values: DisplayOnly, DisplayYesNo,\n# KeyboardOnly, KeyboardDisplay.\n# unlock permission can also be: open, authenticated.\n# Pairing settings. Just Works keeps setup friction low.\nio_capability = NoInputNoOutput\nmitm_protection = false\nsecure_connections = false\nbonding = true\nunlock.permission = encrypted\n",
           "success": "Patched. A relay cannot complete pairing without the person at the lock.",
           "rules": [
             {
@@ -6846,6 +6856,11 @@
               ],
               [
                 "RX",
+                "can0  244  [1]  01",
+                "warn"
+              ],
+              [
+                "RX",
                 "can0  3E9  [2]  00 41"
               ]
             ],
@@ -6905,7 +6920,7 @@
         "patch": {
           "file": "body_ecu.ino",
           "language": "c",
-          "starter": "// Unlocks the doors on CAN ID 0x244.\n// Provided by the lab: cmac(cmd, counter) returns the keyed MAC for a frame.\nuint32_t lastCounter = 0;\n\nvoid unlockDoors() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {\n  if (id == 0x244 && cmd == 0x01) {\n    unlockDoors();\n  }\n}\n",
+          "starter": "// Unlocks the doors on CAN ID 0x244.\n// Provided by the lab: cmac(cmd, counter) returns the\n// keyed MAC for a frame.\nuint32_t lastCounter = 0;\n\nvoid unlockDoors() {\n  digitalWrite(LED_BUILTIN, HIGH);\n}\n\nvoid onFrame(uint32_t id, uint8_t cmd, uint32_t counter, uint32_t mac) {\n  if (id == 0x244 && cmd == 0x01) {\n    unlockDoors();\n  }\n}\n",
           "success": "Patched. Forged and repeated frames are dropped.",
           "rules": [
             {
@@ -7360,7 +7375,7 @@
         "patch": {
           "file": "ecu.c",
           "language": "c",
-          "starter": "uint32_t seed = 0x12345678;\n\nvoid onRequestSeed() {\n  sendSeed(seed);\n}\n\nvoid onSendKey(uint32_t key) {\n  if (key == (seed ^ 0x5A5A5A5A)) {\n    unlockEcu();\n  } else {\n    sendNegative(0x35);\n  }\n}\n",
+          "starter": "// Provided by the lab: hwRandom32() returns a hardware\n// random number,\n// and cmac32(DEVICE_KEY, value) returns a keyed MAC of\n// value.\nuint32_t seed = 0x12345678;\n\nvoid onRequestSeed() {\n  sendSeed(seed);\n}\n\nvoid onSendKey(uint32_t key) {\n  if (key == (seed ^ 0x5A5A5A5A)) {\n    unlockEcu();\n  } else {\n    sendNegative(0x35);\n  }\n}\n",
           "success": "Patched. Each seed is new and only a holder of the device key can answer it.",
           "rules": [
             {
@@ -8110,7 +8125,7 @@
         "patch": {
           "file": "provisioning.conf",
           "language": "conf",
-          "starter": "# Factory provisioning for production units.\n# The header has no silkscreen labels, so nobody will find it.\ndebug.jtag = enabled\ndebug.swd = enabled\ndebug.uart_shell = enabled\nfuses.locked = false\n",
+          "starter": "# Factory provisioning for production units.\n# The header has no silkscreen labels, so nobody will\n# find it.\ndebug.jtag = enabled\ndebug.swd = enabled\ndebug.uart_shell = enabled\nfuses.locked = false\n",
           "success": "Patched. The pads lead nowhere, and the fuses keep it that way.",
           "rules": [
             {
@@ -8324,7 +8339,7 @@
         "patch": {
           "file": "bootloader.c",
           "language": "c",
-          "starter": "// verifySignature() checks the vendor signature over the header and body.\nuint16_t installedVersion;\n\nvoid onImage(const Image& img) {\n  EEPROM.get(0, installedVersion);\n  if (!verifySignature(img)) return;\n  flashImage(img);\n  EEPROM.put(0, img.version);\n}\n",
+          "starter": "// verifySignature() checks the vendor signature over\n// the header and body.\nuint16_t installedVersion;\n\nvoid onImage(const Image& img) {\n  EEPROM.get(0, installedVersion);\n  if (!verifySignature(img)) return;\n  flashImage(img);\n  EEPROM.put(0, img.version);\n}\n",
           "success": "Patched. Genuine but outdated images are refused.",
           "rules": [
             {
@@ -8610,7 +8625,7 @@
         "brief": {
           "context": "A payment kiosk has a lid switch that connects the tamper pin to ground when the lid opens. Cut its wire and the pin reads 'all is well' forever.",
           "attack": "Cut the switch wire, open the case and use the unit while it believes it is closed.",
-          "defense": "Rewire in your head for a switch that is closed to ground while the lid is shut, treat an open circuit as tampering, and keep that verdict across reboots.",
+          "defense": "The switch has been rewired to hold D2 to ground while the lid is shut. Treat an open circuit as tampering, and keep that verdict across reboots.",
           "start": {
             "nodeId": "kiosk",
             "label": "Inspect the kiosk"
@@ -8949,7 +8964,7 @@
         "patch": {
           "file": "boot.c",
           "language": "c",
-          "starter": "// verifyImage(image, key) returns VERIFIED or FAILED.\nvoid boot() {\n  Key key = readFlashKey();\n  Image kernel = load(KERNEL_SLOT);\n  if (verifyImage(kernel, key) != VERIFIED) {\n    bootUnsigned(load(RECOVERY_SLOT));\n    return;\n  }\n  bootKernel(kernel);\n\n  Image app = load(APP_SLOT);\n  startApp(app);\n}\n",
+          "starter": "// readOtpKey() returns the key held in\n// one-time-programmable memory.\n// verifyImage(image, key) returns VERIFIED or FAILED.\nvoid boot() {\n  Key key = readFlashKey();\n  Image kernel = load(KERNEL_SLOT);\n  if (verifyImage(kernel, key) != VERIFIED) {\n    bootUnsigned(load(RECOVERY_SLOT));\n    return;\n  }\n  bootKernel(kernel);\n\n  Image app = load(APP_SLOT);\n  startApp(app);\n}\n",
           "success": "Patched. Every stage is checked against a key the attacker cannot replace.",
           "rules": [
             {
@@ -8981,7 +8996,7 @@
               "label": "The key cannot be rewritten",
               "kind": "require",
               "patterns": [
-                "^(?![\\s\\S]*\\breadFlashKey\\b)[\\s\\S]*\\breadOtpKey\\s*\\("
+                "^(?![\\s\\S]*\\breadFlashKey\\b)[\\s\\S]*\\breadO[Tt][Pp]Key\\s*\\("
               ],
               "fail": "The verification key still comes from memory an attacker can replace."
             },
@@ -8999,8 +9014,8 @@
               "label": "Only the fused key is trusted",
               "kind": "forbid",
               "patterns": [
-                "\\bKey\\s+\\w+\\s*=(?!\\s*readOtpKey\\b)",
-                "\\b(\\w+)\\s*=\\s*readOtpKey\\s*\\([\\s\\S]*?\\b\\1\\s*=(?!=)"
+                "\\bKey\\s+\\w+\\s*=(?!\\s*readO[Tt][Pp]Key\\b)",
+                "\\b(\\w+)\\s*=\\s*readO[Tt][Pp]Key\\s*\\([\\s\\S]*?\\b\\1\\s*=(?!=)"
               ],
               "fail": "A key from somewhere else can reach verification."
             },
@@ -9189,7 +9204,7 @@
         "patch": {
           "file": "device-policy",
           "language": "conf",
-          "starter": "# Attached to every device certificate.\nconnect = client/*\npublish = $aws/things/*/shadow/update\nsubscribe = $aws/things/*/shadow/update/delta\n",
+          "starter": "# AWS IoT replaces ${iot:Connection.Thing.ThingName}\n# with the connected device's thing name.\n# Attached to every device certificate.\nconnect = client/*\npublish = $aws/things/*/shadow/update\nsubscribe = $aws/things/*/shadow/update/delta\n",
           "success": "Patched. A certificate now speaks only for its own device.",
           "rules": [
             {
@@ -9637,7 +9652,7 @@
         "patch": {
           "file": "update.py",
           "language": "python",
-          "starter": "import requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", verify=False).json()\n    image = requests.get(manifest[\"url\"], verify=False).content\n    flash(image)\n",
+          "starter": "# Provided by the lab: verify_signature(image,\n# signature) is True only for an image\n# the vendor signed. The manifest carries \"version\" and\n# \"signature\".\nimport requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", verify=False).json()\n    image = requests.get(manifest[\"url\"], verify=False).content\n    flash(image)\n",
           "success": "Patched. Only a newer, vendor-signed image from the real server is flashed.",
           "rules": [
             {
@@ -9658,11 +9673,11 @@
               "label": "An unsigned image stops the update",
               "kind": "require",
               "patterns": [
-                "if\\s+not\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
+                "if\\s+not\\s+verify(?:_signature)?\\s*\\([^\\n]*\\bimage\\b[^\\n]*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
                 "\\b(?:public_key|PUBLIC_KEY)\\s*\\.\\s*verify\\s*\\([^\\n]*\\bimage\\b[\\s\\S]*\\bflash\\s*\\(",
-                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\(",
-                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s*:\\s*\\n[ \\t]+if\\s+verify_signature\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\(",
-                "\\bif\\s+verify_signature\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\("
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify(?:_signature)?\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\(",
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s*:\\s*\\n[ \\t]+if\\s+verify(?:_signature)?\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\(",
+                "\\bif\\s+verify(?:_signature)?\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\("
               ],
               "fail": "The image is flashed without a signature check that stops the update."
             },
@@ -9674,8 +9689,8 @@
               "patterns": [
                 "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*INSTALLED|INSTALLED\\s*>=[^\\n]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
                 "if[^\\n]*(?:version\\w*[\\\"'\\])]*\\s*>\\s*INSTALLED|INSTALLED\\s*<[^\\n=]*version)[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]+else\\s*:\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
-                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify_signature\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\(",
-                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s*:\\s*\\n[ \\t]+if\\s+verify_signature\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\("
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s+and\\s+verify(?:_signature)?\\s*\\([^\\n]*\\bimage\\b[^\\n]*:(?:\\n[ \\t]{8}[^\\n]*)*?\\n[ \\t]{8}flash\\s*\\(",
+                "if(?![^\\n]*\\bor\\b)[^\\n]*>\\s*INSTALLED\\s*:\\s*\\n[ \\t]+if\\s+verify(?:_signature)?\\s*\\([^()\\n]*\\bimage\\b[^()\\n]*\\)\\s*:\\s*\\n[ \\t]+flash\\s*\\("
               ],
               "fail": "An older release, or the same one, can still be installed."
             },

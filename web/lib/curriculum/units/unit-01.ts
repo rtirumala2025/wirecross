@@ -103,7 +103,8 @@ export const labs: LabSpec[] = [
       file: "scenario1_serial.ino",
       language: "c",
       starter: r`// The firmware leaks its secret over UART.
-const char* ADMIN_PIN = SECRET_PIN;  // defined in secrets.h
+// defined in secrets.h
+const char* ADMIN_PIN = SECRET_PIN;
 
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
@@ -247,7 +248,8 @@ void loop() {
       starter: r`// Telemetry on USB, plus a "hidden" service console.
 #include <SoftwareSerial.h>
 SoftwareSerial maint(10, 11);          // service header
-const char* SERVICE_KEY = SECRET_KEY;  // injected at build time
+// injected at build time
+const char* SERVICE_KEY = SECRET_KEY;
 
 void setup() {
   Serial.begin(115200);
@@ -345,8 +347,14 @@ void loop() {
     patch: {
       file: "keypad.ino",
       language: "c",
-      starter: r`#include <Wire.h>
-#include "secrets.h"   // UNLOCK_CODE, shared with the lock
+      starter: r`// Provided by the lab: hmacSHA256(key, challenge,
+// reply) writes a keyed digest into reply.
+// The lock hands out a fresh 4-byte challenge: ask for
+// it with Wire.requestFrom, then read it before
+// answering.
+#include <Wire.h>
+// UNLOCK_CODE, shared with the lock
+#include "secrets.h"
 
 const byte LOCK_ADDRESS = 0x42;
 
@@ -372,7 +380,7 @@ void loop() {
         { id: "challenge", label: "The lock can ask for a fresh value", kind: "require", patterns: [r`Wire\s*\.\s*requestFrom\s*\(`], fail: "Nothing is read from the lock, so every transmission looks the same and can be replayed." },
         
         { id: "replies", label: "The keypad still answers the lock", kind: "require", patterns: [r`Wire\s*\.\s*(?:write|print)\s*\(`], fail: "The keypad no longer sends anything." },
-        { id: "from-lock", label: "The answer uses the lock's challenge", kind: "require", patterns: [r`Wire\s*\.\s*readBytes\s*\(\s*(?:\([^()]*\)\s*)?&?\s*(\w+)[^;]*;[\s\S]*?(?:[,(^]\s*\1\b|\b\1\s*\[)`, r`\b(\w+)\s*\[[^\]]*\]\s*=\s*Wire\s*\.\s*read\s*\([^;]*;[\s\S]*?(?:[,(^]\s*\1\b|=\s*\1\s*\[)`], fail: "The value that is signed was not read from the lock." },
+        { id: "from-lock", label: "The answer uses the lock's challenge", kind: "require", patterns: [r`Wire\s*\.\s*readBytes\s*\(\s*(?:\([^()]*\)\s*)?&?\s*(\w+)[^;]*;[\s\S]*?(?:[,(^]\s*\1\b|\b\1\s*\[)`, r`\b(\w+)\s*\[[^\]]*\]\s*=\s*Wire\s*\.\s*read\s*\([^;]*;[\s\S]*?(?:[,(^]\s*\1\b|=\s*\1\s*\[)`, r`\b(\w+)\s*(?:=|\|=)[^;]*Wire\s*\.\s*read\s*\([^;]*;[\s\S]*?(?:[Hh]mac|[Cc]mac|HMAC|CMAC)\w*\s*\([^;]*\b\1\b`], fail: "The value that is signed was not read from the lock." },
       ],
     },
     coach: [
@@ -382,7 +390,7 @@ void loop() {
     ],
     debrief: {
       summary: "I2C has no confidentiality or authentication: every byte is visible to anything wired to the two lines.",
-      realWorld: "Attackers have read disk-encryption keys straight off the bus between laptop TPMs and processors with a cheap analyzer.",
+      realWorld: "A cheap logic analyzer and two clips are enough to read I2C traffic, including keypad codes and EEPROM contents, without disturbing the bus. A four-digit code is also too short to key an HMAC: real devices use a long random key, separate from anything people type.",
       cwe: { id: "CWE-319", name: "Cleartext Transmission of Sensitive Information" },
     },
   },
@@ -396,7 +404,7 @@ void loop() {
     difficulty: "core",
     xp: 150,
     brief: {
-      context: "A sensor's microcontroller loads its radio key into the radio chip over SPI at every boot. The radio can encrypt by itself once it holds a key.",
+      context: "A sensor's microcontroller keeps its radio key and loads it into the radio chip over SPI at every boot, because the radio forgets it without power. The radio can encrypt by itself once it holds a key.",
       attack: "Probe the SPI traces during boot and recover what the firmware pushes across.",
       defense: "Provision the key into the radio once, in the factory, and stop sending it at runtime. Readings must still go out.",
       start: { nodeId: "mcu", label: "Inspect the microcontroller" },
@@ -517,7 +525,10 @@ void loop() {
     patch: {
       file: "uboot.env",
       language: "conf",
-      starter: `# Boot environment. The delay helps during development.
+      starter: `# bootdelay is how long U-Boot waits for a key. 0 can
+# still be interrupted; one negative value skips the
+# check.
+# Boot environment. The delay helps during development.
 bootdelay=3
 bootargs=console=ttyS0,115200 root=/dev/mmcblk0p2
 bootcmd=run load_kernel; bootm
@@ -643,7 +654,10 @@ recovery=setenv bootargs \${bootargs} init=/bin/sh; boot
     patch: {
       file: "board_fuses.cfg",
       language: "conf",
-      starter: `# Fuse map flashed at the factory. Still on development settings.
+      starter: `# readout_protection: 0 = off, 1 = protected, 2 =
+# permanent.
+# Fuse map flashed at the factory. Still on development
+# settings.
 jtag.enabled = true
 swd.enabled = true
 flash.readout_protection = 0

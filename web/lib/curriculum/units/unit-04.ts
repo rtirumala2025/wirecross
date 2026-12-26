@@ -447,7 +447,11 @@ void handlePacket(const uint8_t* data, uint8_t len) {
     patch: {
       file: "ota_update.py",
       language: "python",
-      starter: `# Pushes new firmware to the door lock.
+      starter: `# Provided by the lab: verify_signature(image,
+# signature, PUBLIC_KEY) is True only for an image
+# the vendor signed. The manifest carries "version" and
+# "signature".
+# Pushes new firmware to the door lock.
 import requests
 
 CURRENT_VERSION = 7
@@ -495,7 +499,7 @@ def apply_update():
     ],
     debrief: {
       summary: "An update channel without signatures is remote code execution by design.",
-      realWorld: "Signed firmware with rollback protection is a baseline requirement in IoT security standards such as ETSI EN 303 645.",
+      realWorld: "Standards such as ETSI EN 303 645 require devices to verify the authenticity and integrity of software updates.",
       cwe: { id: "CWE-494", name: "Download of Code Without Integrity Check" },
     },
   },

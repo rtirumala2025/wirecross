@@ -150,7 +150,7 @@ MaxAuthTries 20
     debrief: {
       summary: "A default account is public knowledge. Key-only authentication removes the thing that can be guessed.",
       realWorld:
-        "The Mirai botnet (2016) took over hundreds of thousands of IoT devices by trying a short list of factory usernames and passwords.",
+        "The Mirai botnet (2016) took over hundreds of thousands of IoT devices by trying a short list of factory usernames and passwords, mostly over Telnet.",
       cwe: { id: "CWE-1392", name: "Use of Default Credentials" },
     },
   },
@@ -475,7 +475,10 @@ def ping(host):
     patch: {
       file: "/etc/snmp/snmpd.conf",
       language: "conf",
-      starter: `agentaddress udp:161
+      starter: `# SNMPv3 in net-snmp uses createUser (name,
+# authentication and privacy secrets)
+# and rouser or rwuser (name and minimum security level).
+agentaddress udp:161
 
 # Shipped defaults
 rocommunity public
@@ -593,10 +596,14 @@ rwcommunity private
     patch: {
       file: "mosquitto.conf",
       language: "conf",
-      starter: `# Broker for door locks and sensors.
+      starter: `# mosquitto.conf options worth looking up:
+# password_file, acl_file, certfile, keyfile.
+# MQTT over TLS usually listens on port 8883.
+# Broker for door locks and sensors.
 listener 1883 0.0.0.0
 allow_anonymous true
-# Nobody is asked who they are, and every client may publish anywhere.
+# Nobody is asked who they are, and every client may
+# publish anywhere.
 `,
       success: "Patched. Clients must prove who they are, stay in their lane and use TLS.",
       rules: [
@@ -622,7 +629,7 @@ allow_anonymous true
     },
     coach: [
       "A broker is a noticeboard. Who should be allowed to pin a note that says 'unlock the door', and who should only read the temperature?",
-      "Look at what the wildcard subscription returned and what the publish achieved. Then read which lines of the broker config are active and which are only comments.",
+      "Look at what the wildcard subscription returned and what the publish achieved. Then ask what this config checks about a client before it lets either happen.",
       "Three separate questions: who are you (credentials), what may you touch (per-topic rules), and can anyone listen in (transport encryption). Answer all three, and make sure the old open listener is gone.",
     ],
     debrief: {

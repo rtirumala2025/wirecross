@@ -135,7 +135,7 @@ void loop() {
       "Each frame carries a value that only moves forward, the device remembers the last one accepted and refuses anything not newer, and a keyed code stops an attacker inventing the next value.",
     ],
     debrief: {
-      summary: "You did not need to understand the message to reuse it. Freshness, checked on the device, is what defeats replay.",
+      summary: "You did not need to understand the message to reuse it. Freshness, checked on the device, is what defeats replay. A counter alone does not stop forgery, so real devices also sign it with a shared key and keep it across reboots.",
       realWorld: "Fixed-code garage and gate remotes can be cloned with a cheap radio that records and retransmits one button press.",
       cwe: { id: "CWE-294", name: "Authentication Bypass by Capture-replay" },
     },
@@ -304,7 +304,9 @@ void loop() {
           ["RX", "DENIED after 2108 us", "warn"],
           ["TX", "TRY 9060"],
           ["RX", "DENIED after 3112 us", "warn"],
-          ["SYS", "Each correct digit adds 1 ms. Timing gives three, ten guesses give the last: PIN 9062", "alert"],
+          ["SYS", "Each correct digit adds 1 ms. Timing gives three digits; at most ten guesses give the last.", "warn"],
+          ["TX", "TRY 9062"],
+          ["RX", "OPEN after 4116 us", "alert"],
         ],
         patchedLines: [
           ["TX", "TRY 0000"],
@@ -518,7 +520,8 @@ def encrypt_report(reading: bytes) -> bytes:
       file: "receiver.ino",
       language: "c",
       starter: r`// Each press sends a counter and a tag.
-// Provided by the lab: hmacTag(counter) returns the keyed MAC for a counter.
+// Provided by the lab: hmacTag(counter) returns the
+// keyed MAC for a counter.
 #include <EEPROM.h>
 
 uint32_t lastCounter = 1000;
@@ -534,7 +537,8 @@ void openDoor() {
 }
 
 void onPress(uint32_t counter, uint32_t tag) {
-  if (counter == lastCounter) return;  // ignores an immediate repeat
+  // ignores an immediate repeat
+  if (counter == lastCounter) return;
   lastCounter = counter;
   openDoor();
 }

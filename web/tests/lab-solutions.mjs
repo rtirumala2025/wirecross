@@ -96,7 +96,8 @@ acl_file /etc/mosquitto/acl
   "rolling-code-desync": [
     edit(
       ["const uint32_t WINDOW = 65535;", "const uint32_t WINDOW = 16;"],
-      [`  if (counter == lastCounter) return;  // ignores an immediate repeat
+      [`  // ignores an immediate repeat
+  if (counter == lastCounter) return;
   lastCounter = counter;`, `  if (hmacTag(counter) != tag) return;
   if (counter <= lastCounter) return;
   if (counter - lastCounter > WINDOW) return;

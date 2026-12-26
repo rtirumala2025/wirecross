@@ -48,7 +48,8 @@ export const labs: LabSpec[] = [
       file: "provisioning.conf",
       language: "conf",
       starter: `# Factory provisioning for production units.
-# The header has no silkscreen labels, so nobody will find it.
+# The header has no silkscreen labels, so nobody will
+# find it.
 debug.jtag = enabled
 debug.swd = enabled
 debug.uart_shell = enabled
@@ -115,7 +116,8 @@ fuses.locked = false
     patch: {
       file: "bootloader.c",
       language: "c",
-      starter: r`// verifySignature() checks the vendor signature over the header and body.
+      starter: r`// verifySignature() checks the vendor signature over
+// the header and body.
 uint16_t installedVersion;
 
 void onImage(const Image& img) {
@@ -224,7 +226,7 @@ CONFIG_SECURE_DISABLE_ROM_DL_MODE=n
     brief: {
       context: "A payment kiosk has a lid switch that connects the tamper pin to ground when the lid opens. Cut its wire and the pin reads 'all is well' forever.",
       attack: "Cut the switch wire, open the case and use the unit while it believes it is closed.",
-      defense: "Rewire in your head for a switch that is closed to ground while the lid is shut, treat an open circuit as tampering, and keep that verdict across reboots.",
+      defense: "The switch has been rewired to hold D2 to ground while the lid is shut. Treat an open circuit as tampering, and keep that verdict across reboots.",
       start: { nodeId: "kiosk", label: "Inspect the kiosk" },
     },
     nodes: [
@@ -337,7 +339,9 @@ void loop() {
     patch: {
       file: "boot.c",
       language: "c",
-      starter: r`// verifyImage(image, key) returns VERIFIED or FAILED.
+      starter: r`// readOtpKey() returns the key held in
+// one-time-programmable memory.
+// verifyImage(image, key) returns VERIFIED or FAILED.
 void boot() {
   Key key = readFlashKey();
   Image kernel = load(KERNEL_SLOT);
@@ -355,9 +359,9 @@ void boot() {
       rules: [
         { id: "kernel", label: "The kernel is verified before it runs", kind: "gate", action: { call: "bootKernel" }, facts: [r`^verifyImage\(\w*[Kk]ernel\w*,\w+\)==VERIFIED$`], fail: "The kernel can run without passing verification." },
         { id: "app", label: "The application is verified before it runs", kind: "gate", action: { call: "startApp" }, facts: [r`^verifyImage\(\w*[Aa]pp\w*,\w+\)==VERIFIED$`], fail: "The application can run without passing verification." },
-        { id: "anchor", label: "The key cannot be rewritten", kind: "require", patterns: [r`^(?![\s\S]*\breadFlashKey\b)[\s\S]*\breadOtpKey\s*\(`], fail: "The verification key still comes from memory an attacker can replace." },
+        { id: "anchor", label: "The key cannot be rewritten", kind: "require", patterns: [r`^(?![\s\S]*\breadFlashKey\b)[\s\S]*\breadO[Tt][Pp]Key\s*\(`], fail: "The verification key still comes from memory an attacker can replace." },
         { id: "no-fallback", label: "Nothing unsigned ever boots", kind: "forbid", patterns: [r`\bbootUnsigned\b`], fail: "A failed check still leads to running unverified code." },
-        { id: "one-key", label: "Only the fused key is trusted", kind: "forbid", patterns: [r`\bKey\s+\w+\s*=(?!\s*readOtpKey\b)`, r`\b(\w+)\s*=\s*readOtpKey\s*\([\s\S]*?\b\1\s*=(?!=)`], fail: "A key from somewhere else can reach verification." },
+        { id: "one-key", label: "Only the fused key is trusted", kind: "forbid", patterns: [r`\bKey\s+\w+\s*=(?!\s*readO[Tt][Pp]Key\b)`, r`\b(\w+)\s*=\s*readO[Tt][Pp]Key\s*\([\s\S]*?\b\1\s*=(?!=)`], fail: "A key from somewhere else can reach verification." },
         { id: "same-image", label: "What was verified is what runs", kind: "forbid", patterns: [r`\bverifyImage\s*\(\s*(\w+)\b[\s\S]*?\b\1\s*=(?!=)`], fail: "The image is replaced after it was verified." },
       ],
     },

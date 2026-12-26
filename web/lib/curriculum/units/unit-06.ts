@@ -38,6 +38,7 @@ export const labs: LabSpec[] = [
         lines: [
           ["TX", "$ candump can0"],
           ["RX", "can0  244  [1]  00", "warn"],
+          ["RX", "can0  244  [1]  01", "warn"],
           ["RX", "can0  3E9  [2]  00 41"],
         ],
         patchedLines: [
@@ -65,7 +66,8 @@ export const labs: LabSpec[] = [
       file: "body_ecu.ino",
       language: "c",
       starter: r`// Unlocks the doors on CAN ID 0x244.
-// Provided by the lab: cmac(cmd, counter) returns the keyed MAC for a frame.
+// Provided by the lab: cmac(cmd, counter) returns the
+// keyed MAC for a frame.
 uint32_t lastCounter = 0;
 
 void unlockDoors() {
@@ -246,7 +248,11 @@ default_action = allow
     patch: {
       file: "ecu.c",
       language: "c",
-      starter: r`uint32_t seed = 0x12345678;
+      starter: r`// Provided by the lab: hwRandom32() returns a hardware
+// random number,
+// and cmac32(DEVICE_KEY, value) returns a keyed MAC of
+// value.
+uint32_t seed = 0x12345678;
 
 void onRequestSeed() {
   sendSeed(seed);

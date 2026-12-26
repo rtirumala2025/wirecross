@@ -51,7 +51,9 @@ export const labs: LabSpec[] = [
     patch: {
       file: "device-policy",
       language: "conf",
-      starter: `# Attached to every device certificate.
+      starter: `# AWS IoT replaces \${iot:Connection.Thing.ThingName}
+# with the connected device's thing name.
+# Attached to every device certificate.
 connect = client/*
 publish = $aws/things/*/shadow/update
 subscribe = $aws/things/*/shadow/update/delta
@@ -201,7 +203,11 @@ def connect(device_id: str):
     patch: {
       file: "update.py",
       language: "python",
-      starter: r`import requests
+      starter: r`# Provided by the lab: verify_signature(image,
+# signature) is True only for an image
+# the vendor signed. The manifest carries "version" and
+# "signature".
+import requests
 
 INSTALLED = 12
 BASE = "https://updates.example.com"
@@ -215,8 +221,8 @@ def update():
       success: "Patched. Only a newer, vendor-signed image from the real server is flashed.",
       rules: [
         { id: "tls", label: "The server's certificate is checked", kind: "forbid", scope: "text", patterns: [r`verify\s*=\s*(?:False|0\b|None\b)`, r`_create_unverified_context`, r`CERT_NONE`, r`http://`], fail: "An impostor server is still accepted." },
-        { id: "signed", label: "An unsigned image stops the update", kind: "require", patterns: [r`if\s+not\s+verify_signature\s*\([^\n]*\bimage\b[^\n]*\)\s*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`, r`\b(?:public_key|PUBLIC_KEY)\s*\.\s*verify\s*\([^\n]*\bimage\b[\s\S]*\bflash\s*\(`, r`if(?![^\n]*\bor\b)[^\n]*>\s*INSTALLED\s+and\s+verify_signature\s*\([^\n]*\bimage\b[^\n]*:(?:\n[ \t]{8}[^\n]*)*?\n[ \t]{8}flash\s*\(`, r`if(?![^\n]*\bor\b)[^\n]*>\s*INSTALLED\s*:\s*\n[ \t]+if\s+verify_signature\s*\([^()\n]*\bimage\b[^()\n]*\)\s*:\s*\n[ \t]+flash\s*\(`, r`\bif\s+verify_signature\s*\([^()\n]*\bimage\b[^()\n]*\)\s*:\s*\n[ \t]+flash\s*\(`], fail: "The image is flashed without a signature check that stops the update." },
-        { id: "newer", label: "Only newer versions install", kind: "require", scope: "text", patterns: [r`if[^\n]*(?:version\w*["'\])]*\s*<=\s*INSTALLED|INSTALLED\s*>=[^\n]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`, r`if[^\n]*(?:version\w*[\"'\])]*\s*>\s*INSTALLED|INSTALLED\s*<[^\n=]*version)[^\n]*:(?:\n[ \t]{8}[^\n]*)*?\n[ \t]+else\s*:\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`, r`if(?![^\n]*\bor\b)[^\n]*>\s*INSTALLED\s+and\s+verify_signature\s*\([^\n]*\bimage\b[^\n]*:(?:\n[ \t]{8}[^\n]*)*?\n[ \t]{8}flash\s*\(`, r`if(?![^\n]*\bor\b)[^\n]*>\s*INSTALLED\s*:\s*\n[ \t]+if\s+verify_signature\s*\([^()\n]*\bimage\b[^()\n]*\)\s*:\s*\n[ \t]+flash\s*\(`], fail: "An older release, or the same one, can still be installed." },
+        { id: "signed", label: "An unsigned image stops the update", kind: "require", patterns: [r`if\s+not\s+verify(?:_signature)?\s*\([^\n]*\bimage\b[^\n]*\)\s*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`, r`\b(?:public_key|PUBLIC_KEY)\s*\.\s*verify\s*\([^\n]*\bimage\b[\s\S]*\bflash\s*\(`, r`if(?![^\n]*\bor\b)[^\n]*>\s*INSTALLED\s+and\s+verify(?:_signature)?\s*\([^\n]*\bimage\b[^\n]*:(?:\n[ \t]{8}[^\n]*)*?\n[ \t]{8}flash\s*\(`, r`if(?![^\n]*\bor\b)[^\n]*>\s*INSTALLED\s*:\s*\n[ \t]+if\s+verify(?:_signature)?\s*\([^()\n]*\bimage\b[^()\n]*\)\s*:\s*\n[ \t]+flash\s*\(`, r`\bif\s+verify(?:_signature)?\s*\([^()\n]*\bimage\b[^()\n]*\)\s*:\s*\n[ \t]+flash\s*\(`], fail: "The image is flashed without a signature check that stops the update." },
+        { id: "newer", label: "Only newer versions install", kind: "require", scope: "text", patterns: [r`if[^\n]*(?:version\w*["'\])]*\s*<=\s*INSTALLED|INSTALLED\s*>=[^\n]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`, r`if[^\n]*(?:version\w*[\"'\])]*\s*>\s*INSTALLED|INSTALLED\s*<[^\n=]*version)[^\n]*:(?:\n[ \t]{8}[^\n]*)*?\n[ \t]+else\s*:\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`, r`if(?![^\n]*\bor\b)[^\n]*>\s*INSTALLED\s+and\s+verify(?:_signature)?\s*\([^\n]*\bimage\b[^\n]*:(?:\n[ \t]{8}[^\n]*)*?\n[ \t]{8}flash\s*\(`, r`if(?![^\n]*\bor\b)[^\n]*>\s*INSTALLED\s*:\s*\n[ \t]+if\s+verify(?:_signature)?\s*\([^()\n]*\bimage\b[^()\n]*\)\s*:\s*\n[ \t]+flash\s*\(`], fail: "An older release, or the same one, can still be installed." },
         { id: "updates", label: "Good updates still install", kind: "require", patterns: [r`\bflash\s*\(\s*image\s*\)`], fail: "Nothing is ever flashed." },
         { id: "order", label: "Nothing is flashed before it is checked", kind: "forbid", patterns: [r`(?<!def )\bflash\s*\([\s\S]*?\bverify\w*\s*\(`], fail: "flash() runs before the signature is verified." },
         { id: "no-swallow", label: "Failures are not swallowed", kind: "forbid", patterns: [r`except[^\n]*:[ \t]*\n(?:[ \t]*(?:pass|(?:print|log[\w.]*)\([^\n]*\))[ \t]*(?:\n|$))+(?![ \t]*(?:raise|return|sys\.exit|pass|print|log))`], fail: "An exception handler lets a failed check carry on to the flash." },

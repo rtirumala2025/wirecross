@@ -73,8 +73,10 @@ export function actionLines(action: LabActionSpec, { patched, captures }: RunCon
 export function runAction(lab: LabSpec, action: LabActionSpec, context: RunContext, api: SimulatorApi): void {
   const blocked = action.needs !== undefined && !(action.needs.key in context.captures);
   const lines = actionLines(action, context);
+  // Serial labs print text as sent; other buses are decoded, so a dump of the text would mislead.
+  const serialText = lab.tags.includes("UART");
   lines.forEach(([direction, ascii, severity], index) => {
-    api.schedule(() => api.appendLog(createFrame(direction, ascii, severity)), index * LINE_DELAY_MS);
+    api.schedule(() => api.appendLog(createFrame(direction, ascii, severity, serialText)), index * LINE_DELAY_MS);
   });
   if (blocked) return;
 
