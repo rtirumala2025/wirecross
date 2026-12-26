@@ -458,7 +458,7 @@ def apply_update():
       success: "Patched. Only a newer image signed by the vendor gets flashed.",
       rules: [
         { id: "tls", label: "Downloads use an authenticated channel", kind: "forbid", scope: "text", patterns: [r`http://`, r`verify\s*=\s*False`, r`CERT_NONE`], fail: "The download channel is not authenticated." },
-        { id: "verified", label: "The image is verified before it is flashed", kind: "require", patterns: [r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?\bverify\w*\s*\([^\n]*(?:\n(?:[ \t]+[^\n]*)?)*?\n[ \t]+[^\n]*?\bflash\s*\(\s*\w+`], fail: "Nothing in the update path checks a signature before flashing." },
+        { id: "verified", label: "The image is verified before it is flashed", kind: "require", patterns: [r`def\s+apply_update\b[^\n]*\n(?:\n|[ \t][^\n]*\n)*?[ \t][^\n]*?\bverify\w*\s*\([^\n]*(?:\n(?:[ \t][^\n]*)?)*?\n[ \t][^\n]*?\bflash\s*\(\s*\w+`], fail: "Nothing in the update path checks a signature before flashing." },
         { id: "vendor-key", label: "The check uses the vendor's public key", kind: "require", patterns: [r`\bverify\w*\s*\([^\n]*(?:public_key|pubkey|PUBLIC_KEY)|(?:public_key|pubkey|PUBLIC_KEY)\w*\s*\.\s*verify\s*\(`], fail: "Without the vendor's key, whoever serves the file can also vouch for it." },
         { id: "no-swallow", label: "Failures are not swallowed", kind: "forbid", patterns: [r`except[^\n]*:[ \t]*\n(?:[ \t]*(?:pass|(?:print|log[\w.]*)\([^\n]*\))[ \t]*(?:\n|$))+(?![ \t]*(?:raise|return|sys\.exit|pass|print|log))`], fail: "An exception handler lets a failed check carry on to the flash." },
         {
@@ -466,10 +466,10 @@ def apply_update():
           label: "A bad signature stops the update",
           kind: "require",
           patterns: [
-            r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?if\s+not\s+[\w.]*verify\w*\s*\(.*\)\s*:(?:\s*(?:print|log[\w.]*)\([^\n]*\))*\s*(?:raise|return|sys\.exit)\b`,
-            r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?if\s+[\w.]*verify\w*\s*\(.*\)\s*:\s*flash\s*\(`,
-            r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?\b(\w+)\s*=\s*[\w.]*verify\w*\s*\([^\n]*\n\s*if\s+not\s+\1\s*:(?:\s*(?:print|log[\w.]*)\([^\n]*\))*\s*(?:raise|return|sys\.exit)\b`,
-            r`def\s+apply_update\b[^\n]*\n(?:[ \t]*\n|[ \t]+[^\n]*\n)*?[ \t]+[^\n]*?\b\w*(?:public_key|pubkey|PUBLIC_KEY)\w*\s*\.\s*verify\s*\(`,
+            r`def\s+apply_update\b[^\n]*\n(?:\n|[ \t][^\n]*\n)*?[ \t][^\n]*?if\s+not\s+[\w.]*verify\w*\s*\(.*\)\s*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b`,
+            r`def\s+apply_update\b[^\n]*\n(?:\n|[ \t][^\n]*\n)*?[ \t][^\n]*?if\s+[\w.]*verify\w*\s*\(.*\)\s*:\s*flash\s*\(`,
+            r`def\s+apply_update\b[^\n]*\n(?:\n|[ \t][^\n]*\n)*?[ \t][^\n]*?\b(\w+)\s*=\s*[\w.]*verify\w*\s*\([^\n]*\n\s*if\s+not\s+\1\s*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b`,
+            r`def\s+apply_update\b[^\n]*\n(?:\n|[ \t][^\n]*\n)*?[ \t][^\n]*?\b\w*(?:public_key|pubkey|PUBLIC_KEY)\w*\s*\.\s*verify\s*\(`,
           ],
           fail: "A failed check does not clearly prevent flashing.",
         },
@@ -479,8 +479,8 @@ def apply_update():
           kind: "require",
           scope: "text",
           patterns: [
-            r`if[^\n]*(?:version\w*["'\])]*\s*<=\s*CURRENT_VERSION|CURRENT_VERSION\s*>=\s*[\w\[\]"'.()]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n]*\))*\s*(?:raise|return|sys\.exit)\b`,
-            r`if[^\n]*(?:version\w*["'\])]*\s*>\s*CURRENT_VERSION|CURRENT_VERSION\s*<\s*[\w\[\]"'.()]*version)[^\n]*:(?:\n[ \t]+[^\n]*){0,6}?\bflash\s*\(`,
+            r`if[^\n]*(?:version\w*["'\])]*\s*<=\s*CURRENT_VERSION|CURRENT_VERSION\s*>=\s*[\w\[\]"'.()]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b`,
+            r`if[^\n]*(?:version\w*["'\])]*\s*>\s*CURRENT_VERSION|CURRENT_VERSION\s*<\s*[\w\[\]"'.()]*version)[^\n]*:(?:\n[ \t][^\n]*){0,6}?\bflash\s*\(`,
           ],
           fail: "An old, vulnerable release could be reinstalled.",
         },

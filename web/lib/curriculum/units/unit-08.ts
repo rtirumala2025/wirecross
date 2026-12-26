@@ -214,8 +214,8 @@ def update():
       success: "Patched. Only a newer, vendor-signed image from the real server is flashed.",
       rules: [
         { id: "tls", label: "The server's certificate is checked", kind: "forbid", scope: "text", patterns: [r`verify\s*=\s*False`, r`CERT_NONE`, r`http://`], fail: "An impostor server is still accepted." },
-        { id: "signed", label: "An unsigned image stops the update", kind: "require", patterns: [r`if\s+not\s+verify_signature\s*\([^\n]*\)\s*:(?:\s*(?:print|log[\w.]*)\([^\n]*\))*\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`, r`\bpublic_key\s*\.\s*verify\s*\([\s\S]*\bflash\s*\(`], fail: "The image is flashed without a signature check that stops the update." },
-        { id: "newer", label: "Only newer versions install", kind: "require", scope: "text", patterns: [r`if[^\n]*(?:version\w*["'\])]*\s*<=\s*INSTALLED|INSTALLED\s*>=[^\n]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n]*\))*\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`], fail: "An older release, or the same one, can still be installed." },
+        { id: "signed", label: "An unsigned image stops the update", kind: "require", patterns: [r`if\s+not\s+verify_signature\s*\([^\n]*\)\s*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`, r`\bpublic_key\s*\.\s*verify\s*\([\s\S]*\bflash\s*\(`], fail: "The image is flashed without a signature check that stops the update." },
+        { id: "newer", label: "Only newer versions install", kind: "require", scope: "text", patterns: [r`if[^\n]*(?:version\w*["'\])]*\s*<=\s*INSTALLED|INSTALLED\s*>=[^\n]*version)[^\n]*:(?:\s*(?:print|log[\w.]*)\([^\n()]*\))*\s*(?:raise|return|sys\.exit)\b[\s\S]*\bflash\s*\(`], fail: "An older release, or the same one, can still be installed." },
         { id: "updates", label: "Good updates still install", kind: "require", patterns: [r`\bflash\s*\(\s*image\s*\)`], fail: "Nothing is ever flashed." },
       ],
     },

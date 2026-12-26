@@ -5245,7 +5245,7 @@
               "label": "The image is verified before it is flashed",
               "kind": "require",
               "patterns": [
-                "def\\s+apply_update\\b[^\\n]*\\n(?:[ \\t]*\\n|[ \\t]+[^\\n]*\\n)*?[ \\t]+[^\\n]*?\\bverify\\w*\\s*\\([^\\n]*(?:\\n(?:[ \\t]+[^\\n]*)?)*?\\n[ \\t]+[^\\n]*?\\bflash\\s*\\(\\s*\\w+"
+                "def\\s+apply_update\\b[^\\n]*\\n(?:\\n|[ \\t][^\\n]*\\n)*?[ \\t][^\\n]*?\\bverify\\w*\\s*\\([^\\n]*(?:\\n(?:[ \\t][^\\n]*)?)*?\\n[ \\t][^\\n]*?\\bflash\\s*\\(\\s*\\w+"
               ],
               "fail": "Nothing in the update path checks a signature before flashing."
             },
@@ -5272,10 +5272,10 @@
               "label": "A bad signature stops the update",
               "kind": "require",
               "patterns": [
-                "def\\s+apply_update\\b[^\\n]*\\n(?:[ \\t]*\\n|[ \\t]+[^\\n]*\\n)*?[ \\t]+[^\\n]*?if\\s+not\\s+[\\w.]*verify\\w*\\s*\\(.*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n]*\\))*\\s*(?:raise|return|sys\\.exit)\\b",
-                "def\\s+apply_update\\b[^\\n]*\\n(?:[ \\t]*\\n|[ \\t]+[^\\n]*\\n)*?[ \\t]+[^\\n]*?if\\s+[\\w.]*verify\\w*\\s*\\(.*\\)\\s*:\\s*flash\\s*\\(",
-                "def\\s+apply_update\\b[^\\n]*\\n(?:[ \\t]*\\n|[ \\t]+[^\\n]*\\n)*?[ \\t]+[^\\n]*?\\b(\\w+)\\s*=\\s*[\\w.]*verify\\w*\\s*\\([^\\n]*\\n\\s*if\\s+not\\s+\\1\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n]*\\))*\\s*(?:raise|return|sys\\.exit)\\b",
-                "def\\s+apply_update\\b[^\\n]*\\n(?:[ \\t]*\\n|[ \\t]+[^\\n]*\\n)*?[ \\t]+[^\\n]*?\\b\\w*(?:public_key|pubkey|PUBLIC_KEY)\\w*\\s*\\.\\s*verify\\s*\\("
+                "def\\s+apply_update\\b[^\\n]*\\n(?:\\n|[ \\t][^\\n]*\\n)*?[ \\t][^\\n]*?if\\s+not\\s+[\\w.]*verify\\w*\\s*\\(.*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b",
+                "def\\s+apply_update\\b[^\\n]*\\n(?:\\n|[ \\t][^\\n]*\\n)*?[ \\t][^\\n]*?if\\s+[\\w.]*verify\\w*\\s*\\(.*\\)\\s*:\\s*flash\\s*\\(",
+                "def\\s+apply_update\\b[^\\n]*\\n(?:\\n|[ \\t][^\\n]*\\n)*?[ \\t][^\\n]*?\\b(\\w+)\\s*=\\s*[\\w.]*verify\\w*\\s*\\([^\\n]*\\n\\s*if\\s+not\\s+\\1\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b",
+                "def\\s+apply_update\\b[^\\n]*\\n(?:\\n|[ \\t][^\\n]*\\n)*?[ \\t][^\\n]*?\\b\\w*(?:public_key|pubkey|PUBLIC_KEY)\\w*\\s*\\.\\s*verify\\s*\\("
               ],
               "fail": "A failed check does not clearly prevent flashing."
             },
@@ -5285,8 +5285,8 @@
               "kind": "require",
               "scope": "text",
               "patterns": [
-                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*CURRENT_VERSION|CURRENT_VERSION\\s*>=\\s*[\\w\\[\\]\"'.()]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n]*\\))*\\s*(?:raise|return|sys\\.exit)\\b",
-                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*>\\s*CURRENT_VERSION|CURRENT_VERSION\\s*<\\s*[\\w\\[\\]\"'.()]*version)[^\\n]*:(?:\\n[ \\t]+[^\\n]*){0,6}?\\bflash\\s*\\("
+                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*CURRENT_VERSION|CURRENT_VERSION\\s*>=\\s*[\\w\\[\\]\"'.()]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b",
+                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*>\\s*CURRENT_VERSION|CURRENT_VERSION\\s*<\\s*[\\w\\[\\]\"'.()]*version)[^\\n]*:(?:\\n[ \\t][^\\n]*){0,6}?\\bflash\\s*\\("
               ],
               "fail": "An old, vulnerable release could be reinstalled."
             }
@@ -9281,7 +9281,7 @@
               "label": "An unsigned image stops the update",
               "kind": "require",
               "patterns": [
-                "if\\s+not\\s+verify_signature\\s*\\([^\\n]*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
+                "if\\s+not\\s+verify_signature\\s*\\([^\\n]*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
                 "\\bpublic_key\\s*\\.\\s*verify\\s*\\([\\s\\S]*\\bflash\\s*\\("
               ],
               "fail": "The image is flashed without a signature check that stops the update."
@@ -9292,7 +9292,7 @@
               "kind": "require",
               "scope": "text",
               "patterns": [
-                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*INSTALLED|INSTALLED\\s*>=[^\\n]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\("
+                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*INSTALLED|INSTALLED\\s*>=[^\\n]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n()]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\("
               ],
               "fail": "An older release, or the same one, can still be installed."
             },

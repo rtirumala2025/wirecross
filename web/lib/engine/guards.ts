@@ -178,10 +178,16 @@ function compared(text: string): [string, string] | null {
 }
 
 /** Comparisons known to hold when `condition` evaluates to `truth`. */
-function facts(condition: string, truth: boolean, definitions: Definitions, depth = 0): string[] {
+function facts(
+  condition: string,
+  truth: boolean,
+  definitions: Definitions,
+  depth = 0,
+  expanded = new Set<string>(),
+): string[] {
   const text = unwrap(condition);
   if (!text || depth > 6) return [];
-  const next = (part: string, value: boolean) => facts(part, value, definitions, depth + 1);
+  const next = (part: string, value: boolean) => facts(part, value, definitions, depth + 1, expanded);
 
   const either = split(text, "||");
   if (either.length > 1) return truth ? [] : either.flatMap((part) => next(part, false));
@@ -210,8 +216,12 @@ function facts(condition: string, truth: boolean, definitions: Definitions, dept
   const strings = compared(text);
   if (strings) return pair(strings[0], truth ? "!=" : "==", strings[1]);
 
-  const meaning = definitions.get(text.replace(/\s*\(.*\)$/, ""));
-  if (meaning && (comparison(meaning) || equality(meaning) || compared(meaning) || /&&|\|\|/.test(meaning))) {
+  const name = text.replace(/\s*\(.*\)$/, "");
+  const meaning = definitions.get(name);
+  // Each name is expanded once per condition, so definitions that mention each other cannot multiply.
+  const key = `${name} ${truth}`;
+  if (meaning && !expanded.has(key) && (comparison(meaning) || equality(meaning) || compared(meaning) || /&&|\|\|/.test(meaning))) {
+    expanded.add(key);
     return next(meaning, truth);
   }
   return [];

@@ -157,6 +157,29 @@ test("no rule backtracks badly on a long, hostile file", () => {
   }
 });
 
+test("no rule backtracks badly on the shape of ordinary code", () => {
+  const rules = (rule) => [rule, ...(rule.rules ?? []).flatMap(rules)];
+  const shapes = [
+    "def apply_update():\n" + "    x = 1\n".repeat(60),
+    "def apply_update():\n" + "    \n".repeat(60),
+    "def apply_update():\n    if not verify(a):" + " print()".repeat(40),
+    "def update():\n    if not verify_signature(a):" + " log.warn()".repeat(40),
+    "bool a = " + "a&&".repeat(400) + "a;\nif (a) { x(); }",
+    "/* " + "a ".repeat(2000),
+    "if (counter)" + " ".repeat(8000) + "x",
+  ];
+  for (const code of shapes) {
+    for (const lab of LABS) {
+      for (const rule of lab.patch.rules.flatMap(rules)) {
+        const started = performance.now();
+        verifyPatch({ ...lab.patch, rules: [rule] }, code);
+        const took = performance.now() - started;
+        assert.ok(took < 750, `${lab.slug} ${rule.id} took ${Math.round(took)} ms on ${JSON.stringify(code.slice(0, 60))}`);
+      }
+    }
+  }
+});
+
 test("frame checksums shown in telemetry are real", () => {
   const crc8 = (text) => {
     let c = 0;
