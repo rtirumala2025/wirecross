@@ -111,12 +111,27 @@ export interface Debrief {
   cwe: { id: string; name: string };
 }
 
+/** The listing fields of a lab, generated into `lib/curriculum/catalog.generated.ts`. */
+export interface LabSummary {
+  slug: string;
+  unitId: string;
+  order: number;
+  title: string;
+  shortTitle: string;
+  difficulty: Difficulty;
+  tags: string[];
+  xp: number;
+  answerHash: string;
+}
+
 export interface LabSpec {
   slug: string;
   unitId: string;
   order: number;
   title: string;
   shortTitle: string;
+  /** Protocols and hardware the lab is about, for search and filters. */
+  tags: string[];
   difficulty: Difficulty;
   xp: number;
   brief: {

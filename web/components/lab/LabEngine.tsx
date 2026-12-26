@@ -7,14 +7,11 @@ import { TopologyCanvas } from "@/components/canvas/TopologyCanvas";
 import { stackHeight } from "@/components/canvas/stacked";
 import { SidePanel } from "@/components/panel/SidePanel";
 import { LabProvider } from "@/context/LabContext";
-import { findLab } from "@/lib/curriculum/seed-labs";
+import type { LabSpec } from "@/lib/engine/types";
 import { CoachDrawer } from "./CoachDrawer";
 
 /** The one runner for every lab: topology, panels and coach, all driven by the LabSpec. */
-export function LabEngine({ slug }: { slug: string }) {
-  const lab = findLab(slug);
-  if (!lab) return null;
-
+export function LabEngine({ lab }: { lab: LabSpec }) {
   return (
     // Keyed so moving between labs starts from a clean board.
     <LabProvider key={lab.slug} lab={lab}>

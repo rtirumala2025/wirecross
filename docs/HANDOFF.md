@@ -9,7 +9,7 @@ Read this with `CLAUDE.md`, which holds the architecture, design system and rule
 | Item | State |
 | --- | --- |
 | Landing, `/onboarding`, `/learn`, `/lab/<slug>`, `/login` | Done |
-| 18 labs, engine, coach, progress in `localStorage` | Done |
+| 42 labs, engine, coach, progress in `localStorage` | Done |
 | `backend/` (SAM, Lambda, DSQL schema and role) | Written, unit tested. Never deployed |
 | Google and email sign-in | Waits on deploying `backend/` and setting the web variables |
 | `pi-bridge/` FastAPI bridge | Done, with unit tests. Not run against a real Arduino |

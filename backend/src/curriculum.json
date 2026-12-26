@@ -47,6 +47,22 @@
       "title": "Automotive & Industrial",
       "description": "Buses and controllers where a forged message moves something real.",
       "track": "iot"
+    },
+    {
+      "unitId": "u7",
+      "orderIndex": 7,
+      "slug": "supply-chain-forensics",
+      "title": "Supply Chain & Hardware Forensics",
+      "description": "What a board gives away once someone holds it.",
+      "track": "firmware-rf"
+    },
+    {
+      "unitId": "u8",
+      "orderIndex": 8,
+      "slug": "cloud-to-edge",
+      "title": "Cloud-to-Edge IoT Security",
+      "description": "Device identity, policies and updates across a whole fleet.",
+      "track": "iot"
     }
   ],
   "labs": [
@@ -64,6 +80,9 @@
         "order": 1,
         "title": "UART Snooping",
         "shortTitle": "UART",
+        "tags": [
+          "UART"
+        ],
         "difficulty": "intro",
         "xp": 100,
         "brief": {
@@ -283,6 +302,9 @@
         "order": 2,
         "title": "Baud Rate Mismatch",
         "shortTitle": "Baud",
+        "tags": [
+          "UART"
+        ],
         "difficulty": "core",
         "xp": 150,
         "brief": {
@@ -472,9 +494,692 @@
       }
     },
     {
-      "labId": "exposed-jtag-pads",
+      "labId": "i2c-bus-sniffing",
       "unitId": "u1",
       "orderIndex": 3,
+      "slug": "i2c-bus-sniffing",
+      "title": "I2C Bus Sniffing",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "i2c-bus-sniffing",
+        "unitId": "u1",
+        "order": 3,
+        "title": "I2C Bus Sniffing",
+        "shortTitle": "I2C",
+        "tags": [
+          "I2C"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A keypad module tells a lock controller which code to open with, over two I2C wires that run along the door frame.",
+          "attack": "Clip a logic analyzer onto SDA and SCL and recover the unlock code.",
+          "defense": "Change the keypad sketch so the code itself never crosses the bus. The controller can send a fresh challenge to answer.",
+          "start": {
+            "nodeId": "keypad",
+            "label": "Inspect the keypad"
+          }
+        },
+        "nodes": [
+          {
+            "id": "keypad",
+            "kind": "arduino",
+            "title": "Keypad module",
+            "role": "I2C controller",
+            "x": 0,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "SDA A4",
+              "SCL A5"
+            ],
+            "details": [
+              {
+                "label": "Firmware",
+                "value": "keypad.ino"
+              }
+            ]
+          },
+          {
+            "id": "lock",
+            "kind": "arduino",
+            "title": "Lock controller",
+            "role": "I2C target at 0x42",
+            "x": 420,
+            "y": 0,
+            "interfaces": [
+              "SDA A4",
+              "SCL A5"
+            ],
+            "details": [
+              {
+                "label": "Address",
+                "value": "0x42"
+              }
+            ]
+          },
+          {
+            "id": "probe",
+            "kind": "logic-probe",
+            "title": "Logic analyzer",
+            "role": "Clipped to the door frame",
+            "x": 0,
+            "y": 300,
+            "interfaces": [
+              "2 channels"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Passive"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "i2c",
+            "from": "keypad",
+            "to": "lock",
+            "protocol": "I2C · 100 kHz",
+            "label": "I2C",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "clip",
+            "from": "keypad",
+            "to": "probe",
+            "protocol": "Passive probe",
+            "label": "Probe"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "keypad"
+          ],
+          "edgeIds": [
+            "i2c"
+          ]
+        },
+        "actions": [
+          {
+            "id": "capture",
+            "label": "Capture a Transaction",
+            "traffic": [
+              "i2c"
+            ],
+            "lines": [
+              [
+                "SYS",
+                "Analyzer armed on SDA/SCL, 100 kHz"
+              ],
+              [
+                "RX",
+                "START 0x42 W ACK"
+              ],
+              [
+                "RX",
+                "DATA 37 33 35 31 ACK  ascii 7351",
+                "alert"
+              ],
+              [
+                "RX",
+                "STOP"
+              ],
+              [
+                "SYS",
+                "The unlock code is readable byte for byte",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "SYS",
+                "Analyzer armed on SDA/SCL, 100 kHz"
+              ],
+              [
+                "RX",
+                "START 0x42 R ACK"
+              ],
+              [
+                "RX",
+                "CHALLENGE 9f 1c 77 e0 ACK"
+              ],
+              [
+                "RX",
+                "START 0x42 W ACK"
+              ],
+              [
+                "RX",
+                "RESPONSE 5b d2 08 aa 41 c3 ... ACK",
+                "secure"
+              ],
+              [
+                "SYS",
+                "A new response every time, and no code on the wire",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered unlock code",
+          "format": "pin",
+          "answer": "7351",
+          "success": "Correct. Two clips and you had the code."
+        },
+        "patch": {
+          "file": "keypad.ino",
+          "language": "c",
+          "starter": "#include <Wire.h>\n#include \"secrets.h\"   // UNLOCK_CODE, shared with the lock\n\nconst byte LOCK_ADDRESS = 0x42;\n\nvoid setup() {\n  Wire.begin();\n}\n\nvoid sendUnlock() {\n  Wire.beginTransmission(LOCK_ADDRESS);\n  Wire.write(UNLOCK_CODE);\n  Wire.endTransmission();\n}\n\nvoid loop() {\n  if (correctCodeTyped()) {\n    sendUnlock();\n  }\n}\n",
+          "success": "Patched. The bus now carries a one-time response, not the code.",
+          "rules": [
+            {
+              "id": "no-leak",
+              "label": "The code never crosses the bus",
+              "kind": "no-leak",
+              "secrets": [
+                "UNLOCK_CODE"
+              ],
+              "literals": [
+                "7351"
+              ],
+              "ports": [
+                "Wire"
+              ],
+              "fail": "The code is still written to the bus."
+            },
+            {
+              "id": "challenge",
+              "label": "The lock can ask for a fresh value",
+              "kind": "require",
+              "patterns": [
+                "Wire\\s*\\.\\s*requestFrom\\s*\\("
+              ],
+              "fail": "Nothing is read from the lock, so every transmission looks the same and can be replayed."
+            },
+            {
+              "id": "answered",
+              "label": "The response depends on that value",
+              "kind": "require",
+              "patterns": [
+                "(?:hmac|cmac)\\w*\\s*\\([^;]*(?:challenge|nonce)"
+              ],
+              "flags": "i",
+              "fail": "The reply is not computed from the lock's challenge, so a recording still works."
+            },
+            {
+              "id": "replies",
+              "label": "The keypad still answers the lock",
+              "kind": "require",
+              "patterns": [
+                "Wire\\s*\\.\\s*write\\s*\\("
+              ],
+              "fail": "The keypad no longer sends anything."
+            }
+          ]
+        },
+        "coach": [
+          "Anyone holding a probe hears everything said on a shared wire. What could you say that proves you know a secret without saying it?",
+          "Look at what the keypad puts on the bus, and ask whether it would differ between two unlocks.",
+          "Have the lock send an unpredictable number first. The keypad replies with a keyed digest of that number, and the lock computes the same digest to compare."
+        ],
+        "debrief": {
+          "summary": "I2C has no confidentiality or authentication: every byte is visible to anything wired to the two lines.",
+          "realWorld": "Attackers have read disk-encryption keys straight off the bus between laptop TPMs and processors with a cheap analyzer.",
+          "cwe": {
+            "id": "CWE-319",
+            "name": "Cleartext Transmission of Sensitive Information"
+          }
+        }
+      }
+    },
+    {
+      "labId": "spi-bus-eavesdrop",
+      "unitId": "u1",
+      "orderIndex": 4,
+      "slug": "spi-bus-eavesdrop",
+      "title": "SPI Key Eavesdrop",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "spi-bus-eavesdrop",
+        "unitId": "u1",
+        "order": 4,
+        "title": "SPI Key Eavesdrop",
+        "shortTitle": "SPI",
+        "tags": [
+          "SPI"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A sensor's microcontroller loads its radio key into the radio chip over SPI at every boot. The radio can encrypt by itself once it holds a key.",
+          "attack": "Probe the SPI traces during boot and recover what the firmware pushes across.",
+          "defense": "Provision the key into the radio once, in the factory, and stop sending it at runtime. Readings must still go out.",
+          "start": {
+            "nodeId": "mcu",
+            "label": "Inspect the microcontroller"
+          }
+        },
+        "nodes": [
+          {
+            "id": "mcu",
+            "kind": "arduino",
+            "title": "Sensor MCU",
+            "role": "SPI controller",
+            "x": 0,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "SCK",
+              "MOSI",
+              "MISO",
+              "CS"
+            ],
+            "details": [
+              {
+                "label": "Firmware",
+                "value": "sensor.ino"
+              }
+            ]
+          },
+          {
+            "id": "radio",
+            "kind": "service",
+            "title": "Radio chip",
+            "role": "Encrypts and transmits",
+            "x": 420,
+            "y": 0,
+            "interfaces": [
+              "SPI"
+            ],
+            "details": [
+              {
+                "label": "Key store",
+                "value": "Write-only register"
+              }
+            ]
+          },
+          {
+            "id": "probe",
+            "kind": "logic-probe",
+            "title": "Logic analyzer",
+            "role": "On the PCB traces",
+            "x": 0,
+            "y": 300,
+            "interfaces": [
+              "4 channels"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Passive"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "spi",
+            "from": "mcu",
+            "to": "radio",
+            "protocol": "SPI · 4 MHz",
+            "label": "SPI",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "clip",
+            "from": "mcu",
+            "to": "probe",
+            "protocol": "Passive probe",
+            "label": "Probe"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "mcu"
+          ],
+          "edgeIds": [
+            "spi"
+          ]
+        },
+        "actions": [
+          {
+            "id": "boot-capture",
+            "label": "Capture Boot Traffic",
+            "traffic": [
+              "spi"
+            ],
+            "lines": [
+              [
+                "SYS",
+                "Power cycled, capturing CS frames"
+              ],
+              [
+                "TX",
+                "MOSI 01 (LOAD_KEY)"
+              ],
+              [
+                "TX",
+                "MOSI FLAG{spi_traces_tell_all}",
+                "alert"
+              ],
+              [
+                "TX",
+                "MOSI 02 (SEND) temp=21.4"
+              ],
+              [
+                "SYS",
+                "The radio key crossed the board in the clear",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "SYS",
+                "Power cycled, capturing CS frames"
+              ],
+              [
+                "TX",
+                "MOSI 02 (SEND) temp=21.4",
+                "secure"
+              ],
+              [
+                "SYS",
+                "No key material on the bus",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered radio key",
+          "format": "flag",
+          "answer": "FLAG{spi_traces_tell_all}",
+          "success": "Correct. The key was on the traces at every boot."
+        },
+        "patch": {
+          "file": "sensor.ino",
+          "language": "c",
+          "starter": "#include <SPI.h>\n#include \"secrets.h\"   // RADIO_KEY\n\nconst byte CMD_LOAD_KEY = 0x01;\nconst byte CMD_SEND = 0x02;\n\nvoid setup() {\n  SPI.begin();\n  SPI.transfer(CMD_LOAD_KEY);\n  SPI.transfer(RADIO_KEY, sizeof(RADIO_KEY));\n}\n\nvoid loop() {\n  byte reading = readTemperature();\n  SPI.transfer(CMD_SEND);\n  SPI.transfer(reading);\n  delay(60000);\n}\n",
+          "success": "Patched. The radio keeps its own key and the bus carries only readings.",
+          "rules": [
+            {
+              "id": "no-leak",
+              "label": "The key never crosses the board",
+              "kind": "no-leak",
+              "secrets": [
+                "RADIO_KEY"
+              ],
+              "ports": [
+                "SPI"
+              ],
+              "fail": "The key is still clocked out over SPI."
+            },
+            {
+              "id": "no-load",
+              "label": "Runtime code cannot load keys",
+              "kind": "forbid",
+              "patterns": [
+                "transfer\\s*\\(\\s*CMD_LOAD_KEY"
+              ],
+              "fail": "The firmware still issues the key-load command at boot."
+            },
+            {
+              "id": "sends",
+              "label": "Readings are still sent",
+              "kind": "require",
+              "patterns": [
+                "SPI\\s*\\.\\s*transfer\\s*\\(\\s*CMD_SEND"
+              ],
+              "fail": "The sensor stopped reporting."
+            }
+          ]
+        },
+        "coach": [
+          "A secret that travels on every boot can be caught on any boot. Does this one need to travel at all?",
+          "Read what happens in setup and compare it with what the radio already knows how to remember.",
+          "Separate provisioning from operation: the key is written once on a trusted bench, and the shipped firmware only ever asks the radio to use it."
+        ],
+        "debrief": {
+          "summary": "Board traces are as readable as a cable. Keys belong inside the part that uses them.",
+          "realWorld": "Hardware teardowns routinely recover radio network keys by probing SPI between a microcontroller and its radio.",
+          "cwe": {
+            "id": "CWE-319",
+            "name": "Cleartext Transmission of Sensitive Information"
+          }
+        }
+      }
+    },
+    {
+      "labId": "uboot-console",
+      "unitId": "u1",
+      "orderIndex": 5,
+      "slug": "uboot-console",
+      "title": "Bootloader Console",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "uboot-console",
+        "unitId": "u1",
+        "order": 5,
+        "title": "Bootloader Console",
+        "shortTitle": "U-Boot",
+        "tags": [
+          "UART"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A network camera runs U-Boot. Its serial pads are on the board, and the bootloader waits a few seconds for a keypress before starting Linux.",
+          "attack": "Interrupt the boot countdown and use the bootloader prompt to get a root shell.",
+          "defense": "Harden the boot environment so nobody at the serial port can stop the boot or be handed a shell.",
+          "start": {
+            "nodeId": "camera",
+            "label": "Inspect the camera"
+          }
+        },
+        "nodes": [
+          {
+            "id": "camera",
+            "kind": "raspberry-pi",
+            "title": "IP camera",
+            "role": "Linux board",
+            "x": 0,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "UART pads"
+            ],
+            "details": [
+              {
+                "label": "Bootloader",
+                "value": "U-Boot"
+              }
+            ]
+          },
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your laptop",
+            "role": "USB-serial adapter",
+            "x": 420,
+            "y": 0,
+            "interfaces": [
+              "115200 8N1"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Physical"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "serial",
+            "from": "camera",
+            "to": "laptop",
+            "protocol": "UART · 115200",
+            "label": "UART",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "camera"
+          ],
+          "edgeIds": [
+            "serial"
+          ]
+        },
+        "actions": [
+          {
+            "id": "interrupt",
+            "label": "Interrupt Autoboot",
+            "traffic": [
+              "serial"
+            ],
+            "lines": [
+              [
+                "RX",
+                "U-Boot 2023.04"
+              ],
+              [
+                "RX",
+                "Hit any key to stop autoboot:  3",
+                "warn"
+              ],
+              [
+                "TX",
+                "(space)"
+              ],
+              [
+                "TX",
+                "=> setenv bootargs ${bootargs} init=/bin/sh; boot"
+              ],
+              [
+                "RX",
+                "# cat /etc/flag",
+                "warn"
+              ],
+              [
+                "RX",
+                "FLAG{autoboot_gave_me_root}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "RX",
+                "U-Boot 2023.04"
+              ],
+              [
+                "TX",
+                "(space)"
+              ],
+              [
+                "RX",
+                "Starting kernel ...",
+                "secure"
+              ],
+              [
+                "SYS",
+                "Keypresses are ignored",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{autoboot_gave_me_root}",
+          "success": "Correct. Three seconds was all you needed."
+        },
+        "patch": {
+          "file": "uboot.env",
+          "language": "conf",
+          "starter": "# Boot environment. The delay helps during development.\nbootdelay=3\nbootargs=console=ttyS0,115200 root=/dev/mmcblk0p2\nbootcmd=run load_kernel; bootm\nrecovery=setenv bootargs ${bootargs} init=/bin/sh; boot\n",
+          "success": "Patched. The countdown can't be interrupted and no shortcut to a shell remains.",
+          "rules": [
+            {
+              "id": "no-interrupt",
+              "label": "A keypress cannot stop the boot",
+              "kind": "any",
+              "fail": "Anyone on the serial pads can still reach the bootloader prompt.",
+              "rules": [
+                {
+                  "id": "disabled",
+                  "label": "Autoboot abort disabled",
+                  "kind": "directive",
+                  "key": "bootdelay",
+                  "allowed": [
+                    "-2"
+                  ],
+                  "fail": "The countdown can be interrupted."
+                },
+                {
+                  "id": "keyed",
+                  "label": "Stop sequence is secret",
+                  "kind": "require",
+                  "scope": "text",
+                  "flags": "m",
+                  "patterns": [
+                    "^bootstopkeysha256=[0-9a-f]{64}\\s*$"
+                  ],
+                  "fail": "No secret stop sequence."
+                }
+              ]
+            },
+            {
+              "id": "no-shell",
+              "label": "No script hands out a shell",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "init=/bin/(?:ba)?sh"
+              ],
+              "fail": "An environment script still boots straight into a root shell."
+            },
+            {
+              "id": "boots",
+              "label": "The camera still boots",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^bootcmd=.*boot"
+              ],
+              "fail": "Without a boot command the camera never starts."
+            }
+          ]
+        },
+        "coach": [
+          "A bootloader prompt runs before any login exists. Who is supposed to be able to reach it on a camera bolted to a wall?",
+          "Look at how long the board waits for a human, and at what the leftover scripts would do for whoever got there.",
+          "Production boards skip the abort check entirely, or require a secret stop sequence, and carry no script that replaces the init process with a shell."
+        ],
+        "debrief": {
+          "summary": "Whoever controls the bootloader controls what the operating system becomes.",
+          "realWorld": "Interrupting U-Boot over UART is one of the most common ways researchers gain root on routers and cameras.",
+          "cwe": {
+            "id": "CWE-306",
+            "name": "Missing Authentication for Critical Function"
+          }
+        }
+      }
+    },
+    {
+      "labId": "exposed-jtag-pads",
+      "unitId": "u1",
+      "orderIndex": 6,
       "slug": "exposed-jtag-pads",
       "title": "Exposed JTAG Pads",
       "difficulty": "boss",
@@ -482,9 +1187,12 @@
       "spec": {
         "slug": "exposed-jtag-pads",
         "unitId": "u1",
-        "order": 3,
+        "order": 6,
         "title": "Exposed JTAG Pads",
         "shortTitle": "JTAG",
+        "tags": [
+          "JTAG"
+        ],
         "difficulty": "boss",
         "xp": 250,
         "brief": {
@@ -727,6 +1435,9 @@
         "order": 1,
         "title": "Open SSH / Hardcoded Creds",
         "shortTitle": "SSH",
+        "tags": [
+          "SSH"
+        ],
         "difficulty": "intro",
         "xp": 100,
         "brief": {
@@ -1007,6 +1718,9 @@
         "order": 2,
         "title": "Open Telnet Daemon",
         "shortTitle": "Telnet",
+        "tags": [
+          "Telnet"
+        ],
         "difficulty": "core",
         "xp": 150,
         "brief": {
@@ -1247,9 +1961,628 @@
       }
     },
     {
-      "labId": "unauth-mqtt-broker",
+      "labId": "http-cleartext-login",
       "unitId": "u2",
       "orderIndex": 3,
+      "slug": "http-cleartext-login",
+      "title": "Cleartext Web Login",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "http-cleartext-login",
+        "unitId": "u2",
+        "order": 3,
+        "title": "Cleartext Web Login",
+        "shortTitle": "HTTP",
+        "tags": [
+          "HTTP",
+          "TLS"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A camera's admin page is served by nginx on port 80 and protected with HTTP Basic authentication.",
+          "attack": "Watch an administrator sign in from the same network and recover the password.",
+          "defense": "Serve the admin page over TLS only. Port 80 may redirect, and nothing else.",
+          "start": {
+            "nodeId": "camera",
+            "label": "Inspect the camera"
+          }
+        },
+        "nodes": [
+          {
+            "id": "admin",
+            "kind": "host",
+            "title": "Admin laptop",
+            "role": "Signs in to the camera",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "Wi-Fi"
+            ],
+            "details": [
+              {
+                "label": "Browser",
+                "value": "Basic auth"
+              }
+            ]
+          },
+          {
+            "id": "camera",
+            "kind": "raspberry-pi",
+            "title": "IP camera",
+            "role": "nginx admin page",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "TCP 80"
+            ],
+            "details": [
+              {
+                "label": "Config",
+                "value": "/etc/nginx/conf.d/admin.conf"
+              }
+            ]
+          },
+          {
+            "id": "sniffer",
+            "kind": "host",
+            "title": "Your laptop",
+            "role": "Passive capture",
+            "x": 420,
+            "y": 300,
+            "interfaces": [
+              "Monitor mode"
+            ],
+            "details": [
+              {
+                "label": "Tool",
+                "value": "tcpdump"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "http",
+            "from": "admin",
+            "to": "camera",
+            "protocol": "HTTP · TCP 80",
+            "label": "HTTP",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "tap",
+            "from": "camera",
+            "to": "sniffer",
+            "protocol": "Same broadcast domain",
+            "label": "Capture"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "camera"
+          ],
+          "edgeIds": [
+            "http"
+          ]
+        },
+        "actions": [
+          {
+            "id": "sniff",
+            "label": "Capture the Sign-in",
+            "traffic": [
+              "http"
+            ],
+            "lines": [
+              [
+                "SYS",
+                "tcpdump -A port 80"
+              ],
+              [
+                "RX",
+                "GET /admin HTTP/1.1"
+              ],
+              [
+                "RX",
+                "Authorization: Basic YWRtaW46RkxBR3tiYXNlNjRfaXNfbm90X2VuY3J5cHRpb259",
+                "alert"
+              ],
+              [
+                "SYS",
+                "base64 -d  ->  admin:FLAG{base64_is_not_encryption}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "SYS",
+                "tcpdump -A port 443"
+              ],
+              [
+                "RX",
+                "TLSv1.3 Client Hello"
+              ],
+              [
+                "RX",
+                "Application Data 17 03 03 ...",
+                "secure"
+              ],
+              [
+                "SYS",
+                "Only ciphertext on the wire",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered password",
+          "format": "flag",
+          "answer": "FLAG{base64_is_not_encryption}",
+          "success": "Correct. Basic auth only encodes; it hides nothing."
+        },
+        "patch": {
+          "file": "/etc/nginx/conf.d/admin.conf",
+          "language": "conf",
+          "starter": "server {\n    listen 80;\n    server_name camera.local;\n\n    location /admin {\n        auth_basic \"Camera\";\n        auth_basic_user_file /etc/nginx/htpasswd;\n        proxy_pass http://127.0.0.1:8080;\n    }\n}\n",
+          "success": "Patched. Credentials only travel inside TLS.",
+          "rules": [
+            {
+              "id": "tls",
+              "label": "The admin page listens with TLS",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*listen[ \\t]+(?:\\[::\\]:)?443[ \\t]+[^;]*\\bssl\\b"
+              ],
+              "fail": "Nothing serves the page over TLS."
+            },
+            {
+              "id": "cert",
+              "label": "A certificate and key are configured",
+              "kind": "require",
+              "scope": "text",
+              "patterns": [
+                "ssl_certificate[ \\t]+\\S+;[\\s\\S]*ssl_certificate_key[ \\t]+\\S+;|ssl_certificate_key[ \\t]+\\S+;[\\s\\S]*ssl_certificate[ \\t]+\\S+;"
+              ],
+              "fail": "TLS needs both a certificate and its private key."
+            },
+            {
+              "id": "no-plain",
+              "label": "Port 80 serves no content",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "listen[ \\t]+(?:\\[::\\]:)?80\\b[^}]*?\\b(?:proxy_pass|auth_basic|root)\\b"
+              ],
+              "fail": "The admin page can still be reached without encryption."
+            },
+            {
+              "id": "modern",
+              "label": "Old TLS versions are off",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "ssl_protocols[^;]*TLSv1(?:\\.1)?(?![.\\d])"
+              ],
+              "fail": "A broken TLS version is still allowed."
+            },
+            {
+              "id": "auth",
+              "label": "The page still asks who you are",
+              "kind": "require",
+              "scope": "text",
+              "patterns": [
+                "auth_basic[ \\t]+\""
+              ],
+              "fail": "The admin page is now open to anyone."
+            }
+          ]
+        },
+        "coach": [
+          "Encoding changes the shape of data; encryption changes who can read it. Which one is happening here?",
+          "Look at the port the page listens on and imagine who else can see those packets.",
+          "Terminate TLS on the camera, move the protected location into that server, and let the plain port do nothing but point visitors to it."
+        ],
+        "debrief": {
+          "summary": "Basic authentication is only as private as the channel carrying it.",
+          "realWorld": "Many consumer cameras shipped plain-HTTP admin pages, exposing passwords to anyone on the same network.",
+          "cwe": {
+            "id": "CWE-319",
+            "name": "Cleartext Transmission of Sensitive Information"
+          }
+        }
+      }
+    },
+    {
+      "labId": "web-command-injection",
+      "unitId": "u2",
+      "orderIndex": 4,
+      "slug": "web-command-injection",
+      "title": "Diagnostic Command Injection",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "web-command-injection",
+        "unitId": "u2",
+        "order": 4,
+        "title": "Diagnostic Command Injection",
+        "shortTitle": "Inject",
+        "tags": [
+          "HTTP",
+          "Linux"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A router's diagnostics page pings whatever host you type. Behind it, a Python handler builds a shell command from that text.",
+          "attack": "Make the ping box run a command of your own and read the flag file.",
+          "defense": "Rewrite the handler so input is checked as an IP address and never interpreted by a shell.",
+          "start": {
+            "nodeId": "router",
+            "label": "Inspect the router"
+          }
+        },
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your browser",
+            "role": "Submits the form",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "HTTP"
+            ],
+            "details": [
+              {
+                "label": "Form",
+                "value": "Ping host"
+              }
+            ]
+          },
+          {
+            "id": "router",
+            "kind": "router",
+            "title": "Edge router",
+            "role": "Runs diagnostics.py as root",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "LAN · TCP 80"
+            ],
+            "details": [
+              {
+                "label": "Handler",
+                "value": "diagnostics.py"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "web",
+            "from": "laptop",
+            "to": "router",
+            "protocol": "HTTP POST /ping",
+            "label": "HTTP",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "router"
+          ],
+          "edgeIds": [
+            "web"
+          ]
+        },
+        "actions": [
+          {
+            "id": "inject",
+            "label": "Submit a Crafted Host",
+            "traffic": [
+              "web"
+            ],
+            "lines": [
+              [
+                "TX",
+                "POST /ping host=8.8.8.8;cat /root/flag"
+              ],
+              [
+                "RX",
+                "64 bytes from 8.8.8.8: icmp_seq=1"
+              ],
+              [
+                "RX",
+                "FLAG{semicolons_run_as_root}",
+                "alert"
+              ],
+              [
+                "SYS",
+                "The text after the semicolon ran as its own command",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "POST /ping host=8.8.8.8;cat /root/flag"
+              ],
+              [
+                "RX",
+                "400 Bad Request: not an IP address",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{semicolons_run_as_root}",
+          "success": "Correct. The shell did exactly what you wrote."
+        },
+        "patch": {
+          "file": "diagnostics.py",
+          "language": "python",
+          "starter": "import os\n\n\ndef ping(host):\n    \"\"\"Called with the text from the diagnostics form.\"\"\"\n    os.system(\"ping -c 1 \" + host)\n",
+          "success": "Patched. Input is validated and handed to ping as a single argument.",
+          "rules": [
+            {
+              "id": "no-shell",
+              "label": "No shell reads the input",
+              "kind": "forbid",
+              "patterns": [
+                "os\\s*\\.\\s*(?:system|popen)\\s*\\(",
+                "shell\\s*=\\s*True",
+                "subprocess\\s*\\.\\s*get(?:status)?output"
+              ],
+              "fail": "A shell still parses the text, so its special characters still work."
+            },
+            {
+              "id": "argv",
+              "label": "Ping receives an argument list",
+              "kind": "require",
+              "patterns": [
+                "subprocess\\s*\\.\\s*(?:run|call|check_call|check_output|Popen)\\s*\\(\\s*\\["
+              ],
+              "fail": "The command is not passed as a list of separate arguments."
+            },
+            {
+              "id": "validated",
+              "label": "Only an IP address is accepted",
+              "kind": "require",
+              "patterns": [
+                "ipaddress\\s*\\.\\s*ip_address\\s*\\(\\s*host"
+              ],
+              "fail": "Nothing checks that the value is an address before using it."
+            }
+          ]
+        },
+        "coach": [
+          "A shell treats some characters as instructions. What happens when a stranger gets to type those characters?",
+          "Follow the form value from the function argument to the place where it becomes a command.",
+          "Parse the value as the thing it claims to be and reject everything else. Then start the program directly, giving it each argument separately so no shell is involved."
+        ],
+        "debrief": {
+          "summary": "Joining user text into a shell command lets the user write part of the program.",
+          "realWorld": "Command injection in diagnostic pages has been a recurring route to full takeover of home routers.",
+          "cwe": {
+            "id": "CWE-78",
+            "name": "OS Command Injection"
+          }
+        }
+      }
+    },
+    {
+      "labId": "snmp-default-community",
+      "unitId": "u2",
+      "orderIndex": 5,
+      "slug": "snmp-default-community",
+      "title": "Default SNMP Community",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "snmp-default-community",
+        "unitId": "u2",
+        "order": 5,
+        "title": "Default SNMP Community",
+        "shortTitle": "SNMP",
+        "tags": [
+          "SNMP"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A rack power strip answers SNMP queries using the community strings it was shipped with, including one that allows writes.",
+          "attack": "Query the device with a well-known community string and read what it gives away.",
+          "defense": "Replace the community strings with an SNMPv3 user that must authenticate and encrypt.",
+          "start": {
+            "nodeId": "pdu",
+            "label": "Inspect the power strip"
+          }
+        },
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your laptop",
+            "role": "snmpwalk",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "UDP 161"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Same VLAN"
+              }
+            ]
+          },
+          {
+            "id": "pdu",
+            "kind": "router",
+            "title": "Rack power strip",
+            "role": "Switches eight outlets",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "UDP 161"
+            ],
+            "details": [
+              {
+                "label": "Config",
+                "value": "/etc/snmp/snmpd.conf"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "snmp",
+            "from": "laptop",
+            "to": "pdu",
+            "protocol": "SNMP · UDP 161",
+            "label": "SNMP",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "pdu"
+          ],
+          "edgeIds": [
+            "snmp"
+          ]
+        },
+        "actions": [
+          {
+            "id": "walk",
+            "label": "Walk the MIB",
+            "traffic": [
+              "snmp"
+            ],
+            "lines": [
+              [
+                "TX",
+                "snmpwalk -v2c -c public 10.0.0.9 system"
+              ],
+              [
+                "RX",
+                "sysDescr.0 = PDU firmware 2.1"
+              ],
+              [
+                "RX",
+                "sysContact.0 = FLAG{public_is_not_a_password}",
+                "alert"
+              ],
+              [
+                "SYS",
+                "Community 'private' also accepts writes: outlets can be switched off",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "snmpwalk -v2c -c public 10.0.0.9 system"
+              ],
+              [
+                "RX",
+                "Timeout: No Response from 10.0.0.9",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{public_is_not_a_password}",
+          "success": "Correct. The default string was all it asked for."
+        },
+        "patch": {
+          "file": "/etc/snmp/snmpd.conf",
+          "language": "conf",
+          "starter": "agentaddress udp:161\n\n# Shipped defaults\nrocommunity public\nrwcommunity private\n",
+          "success": "Patched. Only an authenticated, encrypted SNMPv3 user gets answers.",
+          "rules": [
+            {
+              "id": "no-community",
+              "label": "Community strings are gone",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "im",
+              "patterns": [
+                "^[ \\t]*(?:ro|rw)community6?\\b",
+                "^[ \\t]*com2sec6?\\b"
+              ],
+              "fail": "A community string still grants access, and it travels in the clear."
+            },
+            {
+              "id": "user",
+              "label": "A user with strong keys exists",
+              "kind": "require",
+              "scope": "text",
+              "flags": "im",
+              "patterns": [
+                "^[ \\t]*createUser[ \\t]+\\S+[ \\t]+SHA(?:-?(?:224|256|384|512))?[ \\t]+\\S+[ \\t]+AES(?:-?(?:128|192|256))?\\b"
+              ],
+              "fail": "There is no SNMPv3 user with both an authentication and a privacy key."
+            },
+            {
+              "id": "priv",
+              "label": "Access requires encryption",
+              "kind": "require",
+              "scope": "text",
+              "flags": "im",
+              "patterns": [
+                "^[ \\t]*(?:rouser|rwuser)[ \\t]+(?:-s[ \\t]+usm[ \\t]+)?\\S+[ \\t]+(?:priv|authpriv)\\b"
+              ],
+              "fail": "No user is restricted to encrypted requests."
+            },
+            {
+              "id": "no-open",
+              "label": "No user may skip authentication",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "im",
+              "patterns": [
+                "^[ \\t]*(?:rouser|rwuser)[ \\t]+(?:-s[ \\t]+usm[ \\t]+)?\\S+[ \\t]+(?:noauth|auth)\\b"
+              ],
+              "fail": "A user can still connect without encryption."
+            }
+          ]
+        },
+        "coach": [
+          "If every unit leaves the factory with the same word as its password, how secret is the word?",
+          "Read the lines that decide who may ask questions, and who may change things.",
+          "Drop the shared words entirely. Define a named user with separate authentication and encryption secrets, and grant it access only at the level that requires both."
+        ],
+        "debrief": {
+          "summary": "SNMP community strings are shared passwords sent in clear text, and the defaults are public knowledge.",
+          "realWorld": "Internet-wide scans still find large numbers of devices answering to 'public'.",
+          "cwe": {
+            "id": "CWE-1392",
+            "name": "Use of Default Credentials"
+          }
+        }
+      }
+    },
+    {
+      "labId": "unauth-mqtt-broker",
+      "unitId": "u2",
+      "orderIndex": 6,
       "slug": "unauth-mqtt-broker",
       "title": "Unauthenticated MQTT Broker",
       "difficulty": "boss",
@@ -1257,9 +2590,12 @@
       "spec": {
         "slug": "unauth-mqtt-broker",
         "unitId": "u2",
-        "order": 3,
+        "order": 6,
         "title": "Unauthenticated MQTT Broker",
         "shortTitle": "MQTT",
+        "tags": [
+          "MQTT"
+        ],
         "difficulty": "boss",
         "xp": 250,
         "brief": {
@@ -1520,6 +2856,9 @@
         "order": 1,
         "title": "Smart Lock Replay",
         "shortTitle": "Replay",
+        "tags": [
+          "UART"
+        ],
         "difficulty": "intro",
         "xp": 100,
         "brief": {
@@ -1814,6 +3153,9 @@
         "order": 2,
         "title": "Missing Integrity Check",
         "shortTitle": "CRC",
+        "tags": [
+          "UART"
+        ],
         "difficulty": "core",
         "xp": 150,
         "brief": {
@@ -2052,9 +3394,482 @@
       }
     },
     {
-      "labId": "rolling-code-desync",
+      "labId": "timing-side-channel",
       "unitId": "u3",
       "orderIndex": 3,
+      "slug": "timing-side-channel",
+      "title": "Timing Side Channel",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "timing-side-channel",
+        "unitId": "u3",
+        "order": 3,
+        "title": "Timing Side Channel",
+        "shortTitle": "Timing",
+        "tags": [
+          "UART"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A safe controller checks a PIN one digit at a time and gives up at the first wrong one. It accepts unlimited attempts.",
+          "attack": "Time the replies and recover the PIN digit by digit.",
+          "defense": "Make the check take the same time for every guess, and count failures.",
+          "start": {
+            "nodeId": "safe",
+            "label": "Inspect the safe controller"
+          }
+        },
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your laptop",
+            "role": "Sends guesses",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "USB · 115200"
+            ],
+            "details": [
+              {
+                "label": "Timer",
+                "value": "Microsecond"
+              }
+            ]
+          },
+          {
+            "id": "safe",
+            "kind": "arduino",
+            "title": "Safe controller",
+            "role": "Checks the PIN",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "RX 115200"
+            ],
+            "details": [
+              {
+                "label": "Firmware",
+                "value": "safe.ino"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "serial",
+            "from": "laptop",
+            "to": "safe",
+            "protocol": "UART · 115200",
+            "label": "UART",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "safe"
+          ],
+          "edgeIds": [
+            "serial"
+          ]
+        },
+        "actions": [
+          {
+            "id": "time-guesses",
+            "label": "Time the Guesses",
+            "traffic": [
+              "serial"
+            ],
+            "lines": [
+              [
+                "TX",
+                "TRY 0000"
+              ],
+              [
+                "RX",
+                "DENIED after 104 us"
+              ],
+              [
+                "TX",
+                "TRY 9000"
+              ],
+              [
+                "RX",
+                "DENIED after 1108 us",
+                "warn"
+              ],
+              [
+                "TX",
+                "TRY 9060"
+              ],
+              [
+                "RX",
+                "DENIED after 3112 us",
+                "warn"
+              ],
+              [
+                "SYS",
+                "Each correct digit adds 1 ms. Recovered PIN 9062",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "TRY 0000"
+              ],
+              [
+                "RX",
+                "DENIED after 4108 us",
+                "secure"
+              ],
+              [
+                "TX",
+                "TRY 9000"
+              ],
+              [
+                "RX",
+                "DENIED after 4108 us",
+                "secure"
+              ],
+              [
+                "SYS",
+                "Every guess costs the same, and failures are counted",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered PIN",
+          "format": "pin",
+          "answer": "9062",
+          "success": "Correct. The clock told you which digits were right."
+        },
+        "patch": {
+          "file": "safe.ino",
+          "language": "c",
+          "starter": "#include \"secrets.h\"   // PIN, four digits\n\nbool checkPin(const char* guess) {\n  for (int i = 0; i < 4; i++) {\n    if (guess[i] != PIN[i]) return false;\n    delay(1);   // debounce the relay driver\n  }\n  return true;\n}\n\nvoid loop() {\n  char guess[5];\n  if (readGuess(guess)) {\n    if (checkPin(guess)) openSafe();\n  }\n}\n",
+          "success": "Patched. Right and wrong guesses now look identical from outside.",
+          "rules": [
+            {
+              "id": "no-early",
+              "label": "The check never stops early",
+              "kind": "forbid",
+              "patterns": [
+                "guess\\s*\\[[^\\]]*\\]\\s*(?:!=|==)[^;{]*\\)\\s*\\{?\\s*(?:return|break)",
+                "\\b(?:strn?cmp|memcmp)\\s*\\("
+              ],
+              "fail": "The comparison still returns sooner when an early digit is wrong."
+            },
+            {
+              "id": "accumulate",
+              "label": "Every digit is always compared",
+              "kind": "any",
+              "fail": "Nothing combines the four comparisons into one result examined at the end.",
+              "rules": [
+                {
+                  "id": "xor",
+                  "label": "Accumulated difference",
+                  "kind": "require",
+                  "patterns": [
+                    "\\w+\\s*\\|=\\s*[^;]*\\^"
+                  ],
+                  "fail": "No accumulated difference."
+                },
+                {
+                  "id": "library",
+                  "label": "Constant-time helper",
+                  "kind": "require",
+                  "patterns": [
+                    "\\b(?:timingsafe_bcmp|timingsafe_memcmp|crypto_verify_\\d+|CRYPTO_memcmp|consttime_memequal)\\s*\\("
+                  ],
+                  "fail": "No constant-time comparison."
+                }
+              ]
+            },
+            {
+              "id": "limited",
+              "label": "Failed attempts are counted",
+              "kind": "require",
+              "patterns": [
+                "\\b(?=\\w*?(?:fail|attempt|tries|wrong))\\w+\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*(?=\\w*?(?:fail|attempt|tries|wrong))\\w+"
+              ],
+              "flags": "i",
+              "fail": "An attacker can still try forever."
+            },
+            {
+              "id": "opens",
+              "label": "The right PIN still opens the safe",
+              "kind": "require",
+              "patterns": [
+                "openSafe\\s*\\(\\s*\\)\\s*;"
+              ],
+              "fail": "Nothing opens the safe any more."
+            }
+          ]
+        },
+        "coach": [
+          "If a guard stops reading your password at the first wrong letter, what can you learn from how long they looked?",
+          "Count how much work the loop does for a guess whose first digit is right compared with one whose first digit is wrong.",
+          "Always look at all four positions, fold each difference into a single value and judge it once at the end. Separately, keep a tally of failures and slow or stop after a few."
+        ],
+        "debrief": {
+          "summary": "Behaviour is output too. Time, power and errors can leak what the code never prints.",
+          "realWorld": "Early-exit comparisons have leaked message authentication codes and device passwords in shipping products.",
+          "cwe": {
+            "id": "CWE-208",
+            "name": "Observable Timing Discrepancy"
+          }
+        }
+      }
+    },
+    {
+      "labId": "static-nonce",
+      "unitId": "u3",
+      "orderIndex": 4,
+      "slug": "static-nonce",
+      "title": "Reused Nonce",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "static-nonce",
+        "unitId": "u3",
+        "order": 4,
+        "title": "Reused Nonce",
+        "shortTitle": "Nonce",
+        "tags": [
+          "RF"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A medical fridge encrypts every temperature report with AES-GCM, using one nonce it was given at build time.",
+          "attack": "Collect two reports and use the repeated nonce to read one of them.",
+          "defense": "Give every message its own nonce and send it along with the ciphertext.",
+          "start": {
+            "nodeId": "fridge",
+            "label": "Inspect the sensor"
+          }
+        },
+        "nodes": [
+          {
+            "id": "fridge",
+            "kind": "raspberry-pi",
+            "title": "Fridge sensor",
+            "role": "Encrypts reports",
+            "x": 0,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "LoRa"
+            ],
+            "details": [
+              {
+                "label": "Code",
+                "value": "report.py"
+              }
+            ]
+          },
+          {
+            "id": "gateway",
+            "kind": "service",
+            "title": "Gateway",
+            "role": "Decrypts reports",
+            "x": 420,
+            "y": 0,
+            "interfaces": [
+              "LoRa"
+            ],
+            "details": [
+              {
+                "label": "Cipher",
+                "value": "AES-128-GCM"
+              }
+            ]
+          },
+          {
+            "id": "sdr",
+            "kind": "logic-probe",
+            "title": "Radio receiver",
+            "role": "Records every frame",
+            "x": 0,
+            "y": 300,
+            "interfaces": [
+              "868 MHz"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Receive only"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "radio",
+            "from": "fridge",
+            "to": "gateway",
+            "protocol": "LoRa · encrypted",
+            "label": "LoRa",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "listen",
+            "from": "fridge",
+            "to": "sdr",
+            "protocol": "Radio broadcast",
+            "label": "Overheard"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "fridge"
+          ],
+          "edgeIds": [
+            "radio"
+          ]
+        },
+        "actions": [
+          {
+            "id": "collect",
+            "label": "Collect Two Reports",
+            "traffic": [
+              "radio"
+            ],
+            "lines": [
+              [
+                "RX",
+                "nonce=000000000000 ct=8a41f2..."
+              ],
+              [
+                "RX",
+                "nonce=000000000000 ct=8a41f7...",
+                "warn"
+              ],
+              [
+                "SYS",
+                "Same nonce, same keystream: XOR of the two ciphertexts equals XOR of the plaintexts"
+              ],
+              [
+                "SYS",
+                "Known header recovers the rest: FLAG{one_nonce_one_message}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "RX",
+                "nonce=c41f09aa7be2 ct=19d0ab..."
+              ],
+              [
+                "RX",
+                "nonce=02e7b19c44d8 ct=f37a5c...",
+                "secure"
+              ],
+              [
+                "SYS",
+                "Two unrelated keystreams, nothing to combine",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered text",
+          "format": "flag",
+          "answer": "FLAG{one_nonce_one_message}",
+          "success": "Correct. Reusing the nonce reused the keystream."
+        },
+        "patch": {
+          "file": "report.py",
+          "language": "python",
+          "starter": "import os\nfrom cryptography.hazmat.primitives.ciphers.aead import AESGCM\n\nKEY = load_device_key()\nNONCE = bytes(12)\n\n\ndef encrypt_report(reading: bytes) -> bytes:\n    return AESGCM(KEY).encrypt(NONCE, reading, None)\n",
+          "success": "Patched. Each report gets a fresh nonce that travels with it.",
+          "rules": [
+            {
+              "id": "no-fixed",
+              "label": "No constant nonce is used",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^\\w*NONCE\\w*\\s*=",
+                "\\.encrypt\\s*\\(\\s*(?:bytes\\s*\\(|b[\"'])"
+              ],
+              "fail": "A nonce fixed at load time is shared by every message."
+            },
+            {
+              "id": "fresh",
+              "label": "Each message gets a new nonce",
+              "kind": "any",
+              "fail": "Nothing inside the function produces a nonce that differs between calls.",
+              "rules": [
+                {
+                  "id": "random",
+                  "label": "Random nonce",
+                  "kind": "require",
+                  "patterns": [
+                    "def\\s+encrypt_report[\\s\\S]*\\b(?:os\\s*\\.\\s*urandom|secrets\\s*\\.\\s*token_bytes)\\s*\\(\\s*12\\s*\\)"
+                  ],
+                  "fail": "No random nonce."
+                },
+                {
+                  "id": "counter",
+                  "label": "Counter nonce",
+                  "kind": "require",
+                  "patterns": [
+                    "def\\s+encrypt_report[\\s\\S]*\\w*counter\\w*\\s*\\+=\\s*1[\\s\\S]*\\.to_bytes\\s*\\(\\s*12\\b"
+                  ],
+                  "fail": "No counter nonce."
+                }
+              ]
+            },
+            {
+              "id": "sent",
+              "label": "The receiver learns the nonce",
+              "kind": "require",
+              "patterns": [
+                "return\\s+[^\\n]*\\bnonce\\b[^\\n]*\\+"
+              ],
+              "fail": "The gateway cannot decrypt without the nonce that was used."
+            },
+            {
+              "id": "encrypts",
+              "label": "Reports are still encrypted",
+              "kind": "require",
+              "patterns": [
+                "AESGCM\\s*\\(\\s*KEY\\s*\\)\\s*\\.\\s*encrypt\\s*\\("
+              ],
+              "fail": "The report is no longer encrypted."
+            }
+          ]
+        },
+        "coach": [
+          "A one-time pad is called one-time for a reason. What is shared between two messages encrypted with the same key and nonce?",
+          "Find where the nonce comes from and how often that line runs.",
+          "Create the nonce at the moment of encryption from a secure random source or an ever-increasing counter, and ship it in front of the ciphertext. It does not need to be secret."
+        ],
+        "debrief": {
+          "summary": "In counter-mode ciphers, a repeated nonce destroys confidentiality and, in GCM, forgery protection too.",
+          "realWorld": "The KRACK attack on WPA2 worked by forcing a device to reuse a nonce.",
+          "cwe": {
+            "id": "CWE-323",
+            "name": "Reusing a Nonce, Key Pair in Encryption"
+          }
+        }
+      }
+    },
+    {
+      "labId": "rolling-code-desync",
+      "unitId": "u3",
+      "orderIndex": 5,
       "slug": "rolling-code-desync",
       "title": "Rolling Code Desync",
       "difficulty": "boss",
@@ -2062,9 +3877,12 @@
       "spec": {
         "slug": "rolling-code-desync",
         "unitId": "u3",
-        "order": 3,
+        "order": 5,
         "title": "Rolling Code Desync",
         "shortTitle": "Rolling",
+        "tags": [
+          "RF"
+        ],
         "difficulty": "boss",
         "xp": 250,
         "brief": {
@@ -2368,6 +4186,9 @@
         "order": 1,
         "title": "Secrets in Flash",
         "shortTitle": "Rodata",
+        "tags": [
+          "Firmware"
+        ],
         "difficulty": "intro",
         "xp": 100,
         "brief": {
@@ -2603,6 +4424,10 @@
         "order": 2,
         "title": "Serial Buffer Overflow",
         "shortTitle": "Overflow",
+        "tags": [
+          "UART",
+          "Firmware"
+        ],
         "difficulty": "core",
         "xp": 150,
         "brief": {
@@ -2841,9 +4666,374 @@
       }
     },
     {
-      "labId": "unsigned-ota-update",
+      "labId": "format-string-console",
       "unitId": "u4",
       "orderIndex": 3,
+      "slug": "format-string-console",
+      "title": "Format String Leak",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "format-string-console",
+        "unitId": "u4",
+        "order": 3,
+        "title": "Format String Leak",
+        "shortTitle": "Format",
+        "tags": [
+          "UART"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A meter's service console echoes each command back with printf, using the typed text as the format.",
+          "attack": "Send format specifiers instead of a command and make the meter read its own memory.",
+          "defense": "Change the firmware so typed text is printed as data, never as a format.",
+          "start": {
+            "nodeId": "meter",
+            "label": "Inspect the meter"
+          }
+        },
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your terminal",
+            "role": "Sends console lines",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "USB · 115200"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Console only"
+              }
+            ]
+          },
+          {
+            "id": "meter",
+            "kind": "arduino",
+            "title": "Energy meter",
+            "role": "Service console",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "RX 115200"
+            ],
+            "details": [
+              {
+                "label": "Board",
+                "value": "32-bit MCU"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "serial",
+            "from": "laptop",
+            "to": "meter",
+            "protocol": "UART · 115200",
+            "label": "UART",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "meter"
+          ],
+          "edgeIds": [
+            "serial"
+          ]
+        },
+        "actions": [
+          {
+            "id": "probe",
+            "label": "Send %x %x %s",
+            "traffic": [
+              "serial"
+            ],
+            "lines": [
+              [
+                "TX",
+                "%x %x %x %s"
+              ],
+              [
+                "RX",
+                "20001f4c 8 0 FLAG{printf_reads_the_stack}",
+                "alert"
+              ],
+              [
+                "SYS",
+                "printf pulled values from the stack to satisfy your specifiers",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "%x %x %x %s"
+              ],
+              [
+                "RX",
+                "unknown command: %x %x %x %s",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Leaked string",
+          "format": "flag",
+          "answer": "FLAG{printf_reads_the_stack}",
+          "success": "Correct. Your input was running as a format."
+        },
+        "patch": {
+          "file": "console.ino",
+          "language": "c",
+          "starter": "char line[64];\n\nvoid loop() {\n  if (readLine(line, sizeof(line))) {\n    if (!runCommand(line)) {\n      Serial.print(\"unknown command: \");\n      Serial.printf(line);\n      Serial.println();\n    }\n  }\n}\n",
+          "success": "Patched. Percent signs are just characters again.",
+          "rules": [
+            {
+              "id": "literal-format",
+              "label": "Every format string is fixed",
+              "kind": "forbid",
+              "patterns": [
+                "\\b(?:Serial\\s*\\.\\s*)?printf\\s*\\(\\s*[A-Za-z_]",
+                "\\bs?n?printf\\s*\\(\\s*[A-Za-z_]\\w*\\s*,\\s*[A-Za-z_(]\\w*(?:\\([^)]*\\))?\\s*\\)",
+                "\\bsnprintf\\s*\\([^,;]*,[^,;]*,\\s*[A-Za-z_]\\w*\\s*[,)]"
+              ],
+              "fail": "A variable is still used as a format string."
+            },
+            {
+              "id": "echo",
+              "label": "The console still echoes the command",
+              "kind": "require",
+              "patterns": [
+                "Serial\\s*\\.\\s*(?:print|println|write)\\s*\\(\\s*line\\s*\\)|Serial\\s*\\.\\s*printf\\s*\\(\\s*§\\d+§\\s*,[^;]*\\bline\\b"
+              ],
+              "fail": "Technicians no longer see what was rejected."
+            },
+            {
+              "id": "runs",
+              "label": "Commands still run",
+              "kind": "require",
+              "patterns": [
+                "runCommand\\s*\\(\\s*line\\s*\\)"
+              ],
+              "fail": "The console no longer runs commands."
+            }
+          ]
+        },
+        "coach": [
+          "printf trusts its first argument to describe what else it was given. What if a stranger writes that description?",
+          "Look at which argument position the typed line occupies when it is printed.",
+          "Keep the format a constant written by you, and hand user text to it as a value, or use a function that has no format at all."
+        ],
+        "debrief": {
+          "summary": "A user-controlled format string can read, and in some libraries write, memory.",
+          "realWorld": "Format string bugs have been found in router, printer and industrial device consoles.",
+          "cwe": {
+            "id": "CWE-134",
+            "name": "Use of Externally-Controlled Format String"
+          }
+        }
+      }
+    },
+    {
+      "labId": "length-wraparound",
+      "unitId": "u4",
+      "orderIndex": 4,
+      "slug": "length-wraparound",
+      "title": "Length Field Wraparound",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "length-wraparound",
+        "unitId": "u4",
+        "order": 4,
+        "title": "Length Field Wraparound",
+        "shortTitle": "Wrap",
+        "tags": [
+          "Wi-Fi",
+          "Firmware"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A gateway parses packets whose first byte says how long the payload is. It adds the header size in an 8-bit variable before checking the result.",
+          "attack": "Send a length so large the addition wraps around, and overrun the buffer.",
+          "defense": "Check the length in a way that cannot overflow before copying.",
+          "start": {
+            "nodeId": "gateway",
+            "label": "Inspect the gateway"
+          }
+        },
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your laptop",
+            "role": "Crafts packets",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "UDP"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Same LAN"
+              }
+            ]
+          },
+          {
+            "id": "gateway",
+            "kind": "arduino",
+            "title": "Sensor gateway",
+            "role": "Parses packets",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "UDP 9000"
+            ],
+            "details": [
+              {
+                "label": "Buffer",
+                "value": "uint8_t buf[64]"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "udp",
+            "from": "laptop",
+            "to": "gateway",
+            "protocol": "UDP · 9000",
+            "label": "UDP",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "gateway"
+          ],
+          "edgeIds": [
+            "udp"
+          ]
+        },
+        "actions": [
+          {
+            "id": "overflow",
+            "label": "Send len = 252",
+            "traffic": [
+              "udp"
+            ],
+            "lines": [
+              [
+                "TX",
+                "len=252 payload=AAAA..."
+              ],
+              [
+                "SYS",
+                "252 + 4 stored in a byte is 0, which passes the check",
+                "warn"
+              ],
+              [
+                "RX",
+                "memcpy 252 bytes into buf[64]",
+                "alert"
+              ],
+              [
+                "RX",
+                "FLAG{the_length_wrapped_to_zero}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "len=252 payload=AAAA..."
+              ],
+              [
+                "RX",
+                "drop: length out of range",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{the_length_wrapped_to_zero}",
+          "success": "Correct. The check saw zero and copied 252 bytes."
+        },
+        "patch": {
+          "file": "gateway.ino",
+          "language": "c",
+          "starter": "#define HEADER 4\nuint8_t buf[64];\n\nvoid handlePacket(const uint8_t* data, uint8_t len) {\n  uint8_t total = len + HEADER;\n  if (total <= sizeof(buf)) {\n    memcpy(buf + HEADER, data, len);\n    process(buf);\n  }\n}\n",
+          "success": "Patched. No length, however large, gets past the check.",
+          "rules": [
+            {
+              "id": "no-narrow",
+              "label": "The sum cannot wrap",
+              "kind": "forbid",
+              "patterns": [
+                "\\b(?:uint8_t|byte|char)\\s+\\w+\\s*=\\s*len\\s*\\+"
+              ],
+              "fail": "The total is still stored in a type that wraps around at 256."
+            },
+            {
+              "id": "bounded",
+              "label": "Oversized packets never reach the copy",
+              "kind": "gate",
+              "action": {
+                "call": "memcpy"
+              },
+              "facts": [
+                "^len<=?\\(?sizeof\\(buf\\)-HEADER\\)?$",
+                "^total<=?sizeof\\(buf\\)$",
+                "^len\\+HEADER<=?sizeof\\(buf\\)$"
+              ],
+              "fail": "The copy can still run with more bytes than the buffer has room for."
+            },
+            {
+              "id": "works",
+              "label": "Valid packets are still processed",
+              "kind": "require",
+              "patterns": [
+                "process\\s*\\(\\s*buf\\s*\\)"
+              ],
+              "fail": "Packets are no longer processed."
+            }
+          ]
+        },
+        "coach": [
+          "A car's mileage counter rolls from the highest number back to zero. What does a safety check think when that happens?",
+          "Work out what the total is when the length byte is close to its maximum, and what type holds it.",
+          "Compare the untrusted length against the room that remains, so no arithmetic on it can exceed the type, or do the addition in a type wide enough to hold every possible result."
+        ],
+        "debrief": {
+          "summary": "A bounds check built on overflowing arithmetic checks the wrong number.",
+          "realWorld": "Integer wraparound in length fields is behind many memory-corruption flaws in network stacks.",
+          "cwe": {
+            "id": "CWE-190",
+            "name": "Integer Overflow or Wraparound"
+          }
+        }
+      }
+    },
+    {
+      "labId": "unsigned-ota-update",
+      "unitId": "u4",
+      "orderIndex": 5,
       "slug": "unsigned-ota-update",
       "title": "Unsigned OTA Update",
       "difficulty": "boss",
@@ -2851,9 +5041,12 @@
       "spec": {
         "slug": "unsigned-ota-update",
         "unitId": "u4",
-        "order": 3,
+        "order": 5,
         "title": "Unsigned OTA Update",
         "shortTitle": "OTA",
+        "tags": [
+          "OTA"
+        ],
         "difficulty": "boss",
         "xp": 250,
         "brief": {
@@ -3128,6 +5321,9 @@
         "order": 1,
         "title": "Open BLE GATT",
         "shortTitle": "BLE",
+        "tags": [
+          "BLE"
+        ],
         "difficulty": "intro",
         "xp": 100,
         "brief": {
@@ -3355,6 +5551,9 @@
         "order": 2,
         "title": "Default Wi-Fi Access Point",
         "shortTitle": "Wi-Fi",
+        "tags": [
+          "Wi-Fi"
+        ],
         "difficulty": "core",
         "xp": 150,
         "brief": {
@@ -3555,9 +5754,474 @@
       }
     },
     {
-      "labId": "mac-allowlist-bypass",
+      "labId": "ble-just-works",
       "unitId": "u5",
       "orderIndex": 3,
+      "slug": "ble-just-works",
+      "title": "BLE Just Works Pairing",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "ble-just-works",
+        "unitId": "u5",
+        "order": 3,
+        "title": "BLE Just Works Pairing",
+        "shortTitle": "Pairing",
+        "tags": [
+          "BLE"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A smart padlock encrypts its Bluetooth link, but pairs with the Just Works method because it claims to have no screen or buttons. It does have a keypad.",
+          "attack": "Sit between the phone and the padlock during pairing and read the unlock secret.",
+          "defense": "Configure pairing so a person has to confirm it, and require that of the unlock characteristic.",
+          "start": {
+            "nodeId": "lock",
+            "label": "Inspect the padlock"
+          }
+        },
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "host",
+            "title": "Owner's phone",
+            "role": "Pairs with the lock",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "BLE central"
+            ],
+            "details": [
+              {
+                "label": "App",
+                "value": "Vendor app"
+              }
+            ]
+          },
+          {
+            "id": "lock",
+            "kind": "arduino",
+            "title": "Smart padlock",
+            "role": "BLE peripheral with keypad",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "BLE 5",
+              "Keypad"
+            ],
+            "details": [
+              {
+                "label": "Config",
+                "value": "ble.conf"
+              }
+            ]
+          },
+          {
+            "id": "relay",
+            "kind": "logic-probe",
+            "title": "Relay radio",
+            "role": "Man in the middle",
+            "x": 0,
+            "y": 300,
+            "interfaces": [
+              "2.4 GHz"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Active"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "ble",
+            "from": "phone",
+            "to": "lock",
+            "protocol": "BLE · LE pairing",
+            "label": "BLE",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "mitm",
+            "from": "phone",
+            "to": "relay",
+            "protocol": "Spoofed peripheral",
+            "label": "Relay"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "lock"
+          ],
+          "edgeIds": [
+            "ble"
+          ]
+        },
+        "actions": [
+          {
+            "id": "mitm",
+            "label": "Relay the Pairing",
+            "traffic": [
+              "ble"
+            ],
+            "lines": [
+              [
+                "SYS",
+                "Advertising as the padlock"
+              ],
+              [
+                "RX",
+                "Pairing Request io=NoInputNoOutput mitm=0",
+                "warn"
+              ],
+              [
+                "RX",
+                "Just Works: no value to compare, key accepted",
+                "warn"
+              ],
+              [
+                "RX",
+                "write unlock: FLAG{just_works_for_anyone}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "SYS",
+                "Advertising as the padlock"
+              ],
+              [
+                "RX",
+                "Pairing requires a passkey typed on the keypad"
+              ],
+              [
+                "RX",
+                "Passkey check failed, pairing aborted",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Captured secret",
+          "format": "flag",
+          "answer": "FLAG{just_works_for_anyone}",
+          "success": "Correct. Encryption without authentication protected nothing from you."
+        },
+        "patch": {
+          "file": "ble.conf",
+          "language": "conf",
+          "starter": "# Pairing settings. Just Works keeps setup friction low.\nio_capability = NoInputNoOutput\nmitm_protection = false\nsecure_connections = false\nbonding = true\nunlock.permission = encrypted\n",
+          "success": "Patched. A relay cannot complete pairing without the person at the lock.",
+          "rules": [
+            {
+              "id": "io",
+              "label": "The lock declares its real input",
+              "kind": "directive",
+              "key": "io_capability",
+              "allowed": [
+                "keyboardonly",
+                "keyboarddisplay",
+                "displayyesno",
+                "displayonly"
+              ],
+              "fail": "Claiming no input or output forces the unauthenticated method."
+            },
+            {
+              "id": "mitm",
+              "label": "Man-in-the-middle protection is required",
+              "kind": "directive",
+              "key": "mitm_protection",
+              "allowed": [
+                "true",
+                "yes",
+                "required",
+                "1"
+              ],
+              "fail": "Pairing still accepts an unauthenticated key."
+            },
+            {
+              "id": "lesc",
+              "label": "LE Secure Connections is used",
+              "kind": "directive",
+              "key": "secure_connections",
+              "allowed": [
+                "true",
+                "yes",
+                "only",
+                "required",
+                "1"
+              ],
+              "fail": "Legacy pairing keys can be cracked from a capture."
+            },
+            {
+              "id": "perm",
+              "label": "Unlocking needs an authenticated link",
+              "kind": "directive",
+              "key": "unlock.permission",
+              "allowed": [
+                "authenticated",
+                "encrypted-authenticated",
+                "lesc-authenticated"
+              ],
+              "fail": "Any encrypted link, even an unauthenticated one, may still unlock."
+            }
+          ]
+        },
+        "coach": [
+          "Encryption says nobody else can listen. Does it say anything about who is on the other end?",
+          "Check what the padlock claims about its own buttons and screen, and what that claim forces pairing to do.",
+          "Tell the stack what input really exists, insist on protection against interception with modern pairing, and have the sensitive characteristic refuse links that were never authenticated."
+        ],
+        "debrief": {
+          "summary": "Just Works pairing encrypts to whoever answers first.",
+          "realWorld": "Researchers have opened commercial BLE locks by relaying or downgrading their pairing.",
+          "cwe": {
+            "id": "CWE-300",
+            "name": "Channel Accessible by Non-Endpoint"
+          }
+        }
+      }
+    },
+    {
+      "labId": "wifi-deauth",
+      "unitId": "u5",
+      "orderIndex": 4,
+      "slug": "wifi-deauth",
+      "title": "Deauthentication Flood",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "wifi-deauth",
+        "unitId": "u5",
+        "order": 4,
+        "title": "Deauthentication Flood",
+        "shortTitle": "Deauth",
+        "tags": [
+          "Wi-Fi"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A workshop's wireless cameras drop off the network whenever an attacker sends forged disconnect frames. The access point runs WPA2 without protected management frames.",
+          "attack": "Forge a deauthentication frame and capture the handshake when the camera reconnects.",
+          "defense": "Require protected management frames and move to WPA3 authentication.",
+          "start": {
+            "nodeId": "ap",
+            "label": "Inspect the access point"
+          }
+        },
+        "nodes": [
+          {
+            "id": "ap",
+            "kind": "router",
+            "title": "Access point",
+            "role": "hostapd",
+            "x": 0,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "2.4 GHz"
+            ],
+            "details": [
+              {
+                "label": "Config",
+                "value": "hostapd.conf"
+              }
+            ]
+          },
+          {
+            "id": "cam",
+            "kind": "raspberry-pi",
+            "title": "Wireless camera",
+            "role": "Station",
+            "x": 420,
+            "y": 0,
+            "interfaces": [
+              "WLAN0"
+            ],
+            "details": [
+              {
+                "label": "Stream",
+                "value": "RTSP"
+              }
+            ]
+          },
+          {
+            "id": "attacker",
+            "kind": "host",
+            "title": "Your adapter",
+            "role": "Frame injection",
+            "x": 0,
+            "y": 300,
+            "interfaces": [
+              "Monitor mode"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "No password"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "wlan",
+            "from": "ap",
+            "to": "cam",
+            "protocol": "802.11 · WPA2-PSK",
+            "label": "Wi-Fi",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "inject",
+            "from": "ap",
+            "to": "attacker",
+            "protocol": "Injected frames",
+            "label": "Deauth"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "ap"
+          ],
+          "edgeIds": [
+            "wlan"
+          ]
+        },
+        "actions": [
+          {
+            "id": "deauth",
+            "label": "Send Deauth Frames",
+            "traffic": [
+              "wlan"
+            ],
+            "lines": [
+              [
+                "TX",
+                "deauth src=AP dst=camera reason=7"
+              ],
+              [
+                "RX",
+                "camera disconnected",
+                "alert"
+              ],
+              [
+                "RX",
+                "EAPOL handshake captured on reconnect",
+                "alert"
+              ],
+              [
+                "SYS",
+                "Offline guess succeeded: FLAG{management_frames_unsigned}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "deauth src=AP dst=camera reason=7"
+              ],
+              [
+                "RX",
+                "camera: MIC invalid, frame discarded",
+                "secure"
+              ],
+              [
+                "SYS",
+                "SAE leaves nothing to guess offline",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered passphrase",
+          "format": "flag",
+          "answer": "FLAG{management_frames_unsigned}",
+          "success": "Correct. One unsigned frame started the whole chain."
+        },
+        "patch": {
+          "file": "/etc/hostapd/hostapd.conf",
+          "language": "conf",
+          "starter": "ssid=workshop-cameras\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=${WIFI_PASSPHRASE}\nieee80211w=0\n",
+          "success": "Patched. Forged disconnects are discarded and captures can't be brute-forced offline.",
+          "rules": [
+            {
+              "id": "pmf",
+              "label": "Management frames are protected",
+              "kind": "directive",
+              "key": "ieee80211w",
+              "allowed": [
+                "2"
+              ],
+              "fail": "Stations still obey unsigned disconnect frames. Optional protection is not enough."
+            },
+            {
+              "id": "sae",
+              "label": "Only WPA3 authentication is offered",
+              "kind": "directive",
+              "key": "wpa_key_mgmt",
+              "allowed": [
+                "sae",
+                "sae ft-sae",
+                "ft-sae sae"
+              ],
+              "fail": "A pre-shared key handshake can still be captured and guessed offline."
+            },
+            {
+              "id": "rsn",
+              "label": "Traffic stays encrypted with AES",
+              "kind": "directive",
+              "key": "rsn_pairwise",
+              "allowed": [
+                "ccmp",
+                "gcmp",
+                "ccmp gcmp",
+                "gcmp-256",
+                "ccmp-256"
+              ],
+              "fail": "A weak or missing cipher is configured."
+            },
+            {
+              "id": "secret",
+              "label": "The network still has a password",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*(?:sae_password|wpa_passphrase)=\\S+"
+              ],
+              "fail": "No password is configured."
+            }
+          ]
+        },
+        "coach": [
+          "If anyone can shout 'class dismissed' in the teacher's voice, what happens to the class?",
+          "Look at whether the disconnect message itself is checked, and at which handshake is replayed when the camera returns.",
+          "Make protected management frames mandatory rather than optional, and use an authentication method where a captured exchange cannot be tested against a word list."
+        ],
+        "debrief": {
+          "summary": "Without management frame protection, anyone in range can disconnect clients at will.",
+          "realWorld": "Deauthentication floods are used to knock wireless security cameras offline; WPA3 makes protected management frames mandatory.",
+          "cwe": {
+            "id": "CWE-306",
+            "name": "Missing Authentication for Critical Function"
+          }
+        }
+      }
+    },
+    {
+      "labId": "mac-allowlist-bypass",
+      "unitId": "u5",
+      "orderIndex": 5,
       "slug": "mac-allowlist-bypass",
       "title": "MAC Allowlist Bypass",
       "difficulty": "boss",
@@ -3565,9 +6229,12 @@
       "spec": {
         "slug": "mac-allowlist-bypass",
         "unitId": "u5",
-        "order": 3,
+        "order": 5,
         "title": "MAC Allowlist Bypass",
         "shortTitle": "MAC",
+        "tags": [
+          "Wi-Fi"
+        ],
         "difficulty": "boss",
         "xp": 250,
         "brief": {
@@ -3830,6 +6497,9 @@
         "order": 1,
         "title": "CAN Bus Spoofing",
         "shortTitle": "CAN",
+        "tags": [
+          "CAN"
+        ],
         "difficulty": "intro",
         "xp": 100,
         "brief": {
@@ -4078,6 +6748,9 @@
         "order": 2,
         "title": "Modbus Coil Injection",
         "shortTitle": "Modbus",
+        "tags": [
+          "Modbus"
+        ],
         "difficulty": "core",
         "xp": 150,
         "brief": {
@@ -4308,9 +6981,402 @@
       }
     },
     {
-      "labId": "smart-relay-lockout",
+      "labId": "uds-seed-key",
       "unitId": "u6",
       "orderIndex": 3,
+      "slug": "uds-seed-key",
+      "title": "Diagnostic Seed and Key",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "uds-seed-key",
+        "unitId": "u6",
+        "order": 3,
+        "title": "Diagnostic Seed and Key",
+        "shortTitle": "UDS",
+        "tags": [
+          "CAN"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "An engine controller unlocks reprogramming through UDS Security Access. It always sends the same seed, and the expected key is that seed XORed with a constant.",
+          "attack": "Watch one dealer session on the CAN bus and unlock the controller yourself.",
+          "defense": "Issue an unpredictable seed, verify a keyed MAC of it, and limit failures.",
+          "start": {
+            "nodeId": "ecu",
+            "label": "Inspect the controller"
+          }
+        },
+        "nodes": [
+          {
+            "id": "tool",
+            "kind": "host",
+            "title": "Your CAN adapter",
+            "role": "Diagnostic client",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "OBD-II"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Read and write"
+              }
+            ]
+          },
+          {
+            "id": "ecu",
+            "kind": "arduino",
+            "title": "Engine controller",
+            "role": "UDS server",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "CAN 500k"
+            ],
+            "details": [
+              {
+                "label": "Firmware",
+                "value": "ecu.c"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "can",
+            "from": "tool",
+            "to": "ecu",
+            "protocol": "CAN · ISO-TP · UDS",
+            "label": "UDS",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "ecu"
+          ],
+          "edgeIds": [
+            "can"
+          ]
+        },
+        "actions": [
+          {
+            "id": "unlock",
+            "label": "Request Security Access",
+            "traffic": [
+              "can"
+            ],
+            "lines": [
+              [
+                "TX",
+                "27 01  requestSeed"
+              ],
+              [
+                "RX",
+                "67 01 12 34 56 78",
+                "warn"
+              ],
+              [
+                "SYS",
+                "Same seed as last week's dealer capture, key = seed XOR 5A5A5A5A"
+              ],
+              [
+                "TX",
+                "27 02 48 6E 0C 22"
+              ],
+              [
+                "RX",
+                "67 02  unlocked: FLAG{seed_key_was_just_xor}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "27 01  requestSeed"
+              ],
+              [
+                "RX",
+                "67 01 e9 04 b7 2c"
+              ],
+              [
+                "TX",
+                "27 02 48 6E 0C 22"
+              ],
+              [
+                "RX",
+                "7F 27 35  invalidKey",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{seed_key_was_just_xor}",
+          "success": "Correct. One recording was the whole secret."
+        },
+        "patch": {
+          "file": "ecu.c",
+          "language": "c",
+          "starter": "uint32_t seed = 0x12345678;\n\nvoid onRequestSeed() {\n  sendSeed(seed);\n}\n\nvoid onSendKey(uint32_t key) {\n  if (key == (seed ^ 0x5A5A5A5A)) {\n    unlockEcu();\n  } else {\n    sendNegative(0x35);\n  }\n}\n",
+          "success": "Patched. Each seed is new and only a holder of the device key can answer it.",
+          "rules": [
+            {
+              "id": "random",
+              "label": "Every request gets a new seed",
+              "kind": "require",
+              "patterns": [
+                "\\bonRequestSeed\\s*\\([^)]*\\)\\s*\\{[^}]*\\bseed\\s*=\\s*(?:trng|hwRandom|secureRandom|randomFromHardware)\\w*\\s*\\("
+              ],
+              "fail": "The seed is not drawn from a hardware random source when it is requested."
+            },
+            {
+              "id": "mac",
+              "label": "Only a keyed MAC unlocks",
+              "kind": "gate",
+              "action": {
+                "call": "unlockEcu"
+              },
+              "facts": [
+                "^key==\\w*(?:cmac|hmac)\\w*\\(.*\\bseed\\b.*\\)$"
+              ],
+              "fail": "Unlocking is not tied to a keyed MAC of the seed."
+            },
+            {
+              "id": "limited",
+              "label": "Guessing is limited",
+              "kind": "require",
+              "patterns": [
+                "\\b(?=\\w*?(?:fail|attempt|tries|wrong))\\w+\\s*(?:\\+\\+|\\+=)|\\+\\+\\s*(?=\\w*?(?:fail|attempt|tries|wrong))\\w+"
+              ],
+              "flags": "i",
+              "fail": "Wrong keys are not counted."
+            }
+          ]
+        },
+        "coach": [
+          "A lock that asks the same riddle every time only needs to be overheard once. What would make yesterday's answer useless?",
+          "Look at when the seed gets its value, and whether knowing the arithmetic is the same as knowing a secret.",
+          "Draw a fresh random seed for each request, accept only the output of a keyed message authentication function over it, and back off after repeated wrong answers."
+        ],
+        "debrief": {
+          "summary": "A fixed seed and reversible arithmetic give no real authentication.",
+          "realWorld": "Weak seed-key schemes in vehicle controllers have been reverse engineered to unlock reflashing.",
+          "cwe": {
+            "id": "CWE-1390",
+            "name": "Weak Authentication"
+          }
+        }
+      }
+    },
+    {
+      "labId": "fail-safe-heater",
+      "unitId": "u6",
+      "orderIndex": 4,
+      "slug": "fail-safe-heater",
+      "title": "Fail-safe on Silence",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "fail-safe-heater",
+        "unitId": "u6",
+        "order": 4,
+        "title": "Fail-safe on Silence",
+        "shortTitle": "Failsafe",
+        "tags": [
+          "CAN",
+          "Firmware"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A kiln controller turns its heater on and off as the supervisor commands. If the commands stop arriving, it carries on doing the last thing it was told.",
+          "attack": "Send one 'heater on', then silence the bus and watch the temperature climb.",
+          "defense": "Switch the heater off when commands go quiet, and let a watchdog reset a hung controller.",
+          "start": {
+            "nodeId": "kiln",
+            "label": "Inspect the controller"
+          }
+        },
+        "nodes": [
+          {
+            "id": "plc",
+            "kind": "raspberry-pi",
+            "title": "Supervisor",
+            "role": "Sends heater commands",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "CAN"
+            ],
+            "details": [
+              {
+                "label": "Period",
+                "value": "1 second"
+              }
+            ]
+          },
+          {
+            "id": "kiln",
+            "kind": "arduino",
+            "title": "Kiln controller",
+            "role": "Drives the heater relay",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "CAN",
+              "D8 relay"
+            ],
+            "details": [
+              {
+                "label": "Firmware",
+                "value": "kiln.ino"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "can",
+            "from": "plc",
+            "to": "kiln",
+            "protocol": "CAN · 250k",
+            "label": "CAN",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "kiln"
+          ],
+          "edgeIds": [
+            "can"
+          ]
+        },
+        "actions": [
+          {
+            "id": "silence",
+            "label": "Command On, Then Jam",
+            "traffic": [
+              "can"
+            ],
+            "lines": [
+              [
+                "TX",
+                "0x210 HEATER ON"
+              ],
+              [
+                "SYS",
+                "Bus held dominant, supervisor cannot transmit",
+                "warn"
+              ],
+              [
+                "RX",
+                "temp 612 C, relay ON",
+                "warn"
+              ],
+              [
+                "RX",
+                "temp 1240 C, relay ON  FLAG{silence_kept_it_burning}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "0x210 HEATER ON"
+              ],
+              [
+                "SYS",
+                "Bus held dominant, supervisor cannot transmit",
+                "warn"
+              ],
+              [
+                "RX",
+                "no command for 3000 ms, relay OFF",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{silence_kept_it_burning}",
+          "success": "Correct. Losing the supervisor left the heat on."
+        },
+        "patch": {
+          "file": "kiln.ino",
+          "language": "c",
+          "starter": "#include <avr/wdt.h>\n\nconst int HEATER_PIN = 8;\nconst unsigned long TIMEOUT_MS = 3000;\n\nvoid setup() {\n  pinMode(HEATER_PIN, OUTPUT);\n  canBegin(250000);\n}\n\nvoid loop() {\n  Command command;\n  if (canRead(command)) {\n    digitalWrite(HEATER_PIN, command.heaterOn ? HIGH : LOW);\n  }\n}\n",
+          "success": "Patched. Silence now means off, and a hung loop reboots.",
+          "rules": [
+            {
+              "id": "timeout",
+              "label": "Silence is noticed",
+              "kind": "require",
+              "patterns": [
+                "millis\\s*\\(\\s*\\)\\s*-\\s*\\w+\\s*>=?\\s*TIMEOUT_MS"
+              ],
+              "fail": "Nothing measures how long it has been since the last command."
+            },
+            {
+              "id": "stamp",
+              "label": "Each command restarts the clock",
+              "kind": "require",
+              "patterns": [
+                "canRead\\s*\\(\\s*command\\s*\\)\\s*\\)\\s*\\{[^}]*\\b\\w+\\s*=\\s*millis\\s*\\(\\s*\\)"
+              ],
+              "fail": "The time of the last command is never recorded."
+            },
+            {
+              "id": "off",
+              "label": "A stale command turns the heater off",
+              "kind": "require",
+              "patterns": [
+                "millis\\s*\\(\\s*\\)\\s*-\\s*\\w+\\s*>=?\\s*TIMEOUT_MS\\s*\\)\\s*\\{?[^}]*digitalWrite\\s*\\(\\s*HEATER_PIN\\s*,\\s*LOW\\s*\\)"
+              ],
+              "fail": "The timeout does not switch the heater off."
+            },
+            {
+              "id": "watchdog",
+              "label": "A hung controller restarts",
+              "kind": "require",
+              "patterns": [
+                "wdt_enable\\s*\\([\\s\\S]*wdt_reset\\s*\\(|wdt_reset\\s*\\([\\s\\S]*wdt_enable\\s*\\("
+              ],
+              "fail": "If the loop locks up, the relay stays where it was."
+            }
+          ]
+        },
+        "coach": [
+          "A train driver's handle stops the train if they let go. What should this controller do when its driver goes silent?",
+          "Follow what the loop does on an iteration where no message arrives.",
+          "Remember when the last good command came. If too long has passed, drive the output to its safe state regardless of history, and arm a hardware timer that resets the chip if the loop stops checking in."
+        ],
+        "debrief": {
+          "summary": "A safe system decides what happens when communication fails, instead of inheriting the last command.",
+          "realWorld": "Industrial safety standards require outputs to move to a defined safe state on loss of communication.",
+          "cwe": {
+            "id": "CWE-636",
+            "name": "Not Failing Securely"
+          }
+        }
+      }
+    },
+    {
+      "labId": "smart-relay-lockout",
+      "unitId": "u6",
+      "orderIndex": 5,
       "slug": "smart-relay-lockout",
       "title": "Smart Relay Lockout",
       "difficulty": "boss",
@@ -4318,9 +7384,13 @@
       "spec": {
         "slug": "smart-relay-lockout",
         "unitId": "u6",
-        "order": 3,
+        "order": 5,
         "title": "Smart Relay Lockout",
         "shortTitle": "Relay",
+        "tags": [
+          "GPIO",
+          "HTTP"
+        ],
         "difficulty": "boss",
         "xp": 250,
         "brief": {
@@ -4598,6 +7668,2124 @@
           "cwe": {
             "id": "CWE-307",
             "name": "Improper Restriction of Excessive Authentication Attempts"
+          }
+        }
+      }
+    },
+    {
+      "labId": "debug-pin-enumeration",
+      "unitId": "u7",
+      "orderIndex": 1,
+      "slug": "debug-pin-enumeration",
+      "title": "Debug Pin Enumeration",
+      "difficulty": "intro",
+      "xpReward": 100,
+      "spec": {
+        "slug": "debug-pin-enumeration",
+        "unitId": "u7",
+        "order": 1,
+        "title": "Debug Pin Enumeration",
+        "shortTitle": "Pinout",
+        "tags": [
+          "JTAG",
+          "UART"
+        ],
+        "difficulty": "intro",
+        "xp": 100,
+        "brief": {
+          "context": "A smart meter has a row of unlabeled test points. The factory left every debug interface on, trusting that nobody would know which pad is which.",
+          "attack": "Probe the pads until they identify themselves, then read what the debug port offers.",
+          "defense": "Change the factory provisioning so shipped units expose no debug interface and cannot be switched back.",
+          "start": {
+            "nodeId": "meter",
+            "label": "Inspect the meter"
+          }
+        },
+        "nodes": [
+          {
+            "id": "meter",
+            "kind": "arduino",
+            "title": "Smart meter",
+            "role": "Unlabeled 10-pad header",
+            "x": 0,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "JTAG",
+              "SWD",
+              "UART"
+            ],
+            "details": [
+              {
+                "label": "Config",
+                "value": "provisioning.conf"
+              }
+            ]
+          },
+          {
+            "id": "scanner",
+            "kind": "logic-probe",
+            "title": "Pin enumerator",
+            "role": "Tries every pad combination",
+            "x": 420,
+            "y": 0,
+            "interfaces": [
+              "24 channels"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Board in hand"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "header",
+            "from": "meter",
+            "to": "scanner",
+            "protocol": "JTAG enumeration",
+            "label": "JTAG",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "meter"
+          ],
+          "edgeIds": [
+            "header"
+          ]
+        },
+        "actions": [
+          {
+            "id": "enumerate",
+            "label": "Enumerate the Header",
+            "traffic": [
+              "header"
+            ],
+            "lines": [
+              [
+                "SYS",
+                "Trying TCK/TMS/TDI/TDO permutations on 10 pads"
+              ],
+              [
+                "RX",
+                "IDCODE 0x4BA00477 on pads 3,5,7,9",
+                "warn"
+              ],
+              [
+                "SYS",
+                "UART shell also answers on pads 2,4"
+              ],
+              [
+                "RX",
+                "$ cat factory.txt  FLAG{unlabeled_is_not_hidden}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "SYS",
+                "Trying TCK/TMS/TDI/TDO permutations on 10 pads"
+              ],
+              [
+                "RX",
+                "No IDCODE, no console on any pad",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{unlabeled_is_not_hidden}",
+          "success": "Correct. The missing labels cost you a few seconds."
+        },
+        "patch": {
+          "file": "provisioning.conf",
+          "language": "conf",
+          "starter": "# Factory provisioning for production units.\n# The header has no silkscreen labels, so nobody will find it.\ndebug.jtag = enabled\ndebug.swd = enabled\ndebug.uart_shell = enabled\nfuses.locked = false\n",
+          "success": "Patched. The pads lead nowhere, and the fuses keep it that way.",
+          "rules": [
+            {
+              "id": "jtag",
+              "label": "JTAG is off",
+              "kind": "directive",
+              "key": "debug.jtag",
+              "allowed": [
+                "disabled",
+                "off",
+                "false",
+                "no",
+                "0"
+              ],
+              "fail": "The chip still answers an enumeration scan."
+            },
+            {
+              "id": "swd",
+              "label": "The two-wire debug port is off",
+              "kind": "directive",
+              "key": "debug.swd",
+              "allowed": [
+                "disabled",
+                "off",
+                "false",
+                "no",
+                "0"
+              ],
+              "fail": "A second debug route is still open."
+            },
+            {
+              "id": "shell",
+              "label": "No console shell ships",
+              "kind": "directive",
+              "key": "debug.uart_shell",
+              "allowed": [
+                "disabled",
+                "off",
+                "false",
+                "no",
+                "0"
+              ],
+              "fail": "The serial pads still hand out a shell."
+            },
+            {
+              "id": "fused",
+              "label": "The setting is burned into the chip",
+              "kind": "directive",
+              "key": "fuses.locked",
+              "allowed": [
+                "true",
+                "yes",
+                "1"
+              ],
+              "fail": "Anyone with a programmer can switch debugging back on."
+            }
+          ]
+        },
+        "coach": [
+          "If you remove the names from the doors, are the doors locked?",
+          "Read each interface the factory file leaves on, and ask whether the choice could be undone later with the right tool.",
+          "Production units switch every debug path off and then make that decision irreversible in hardware, so the label on a pad no longer matters."
+        ],
+        "debrief": {
+          "summary": "Pinout discovery is cheap. Hiding it delays an attacker by minutes.",
+          "realWorld": "Tools such as the JTAGulator exist to find unlabeled debug pins automatically, and often do.",
+          "cwe": {
+            "id": "CWE-1191",
+            "name": "On-Chip Debug and Test Interface With Improper Access Control"
+          }
+        }
+      }
+    },
+    {
+      "labId": "bootloader-downgrade",
+      "unitId": "u7",
+      "orderIndex": 2,
+      "slug": "bootloader-downgrade",
+      "title": "Bootloader Downgrade",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "bootloader-downgrade",
+        "unitId": "u7",
+        "order": 2,
+        "title": "Bootloader Downgrade",
+        "shortTitle": "Downgrade",
+        "tags": [
+          "OTA",
+          "Firmware"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A door controller's bootloader checks the vendor signature on new firmware. Last year's release was also signed, and it has a known debug backdoor.",
+          "attack": "Flash the old, genuine image and use the hole that was fixed since.",
+          "defense": "Refuse any image older than what is installed, and remember the installed version.",
+          "start": {
+            "nodeId": "door",
+            "label": "Inspect the controller"
+          }
+        },
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your laptop",
+            "role": "Serves signed images",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "USB"
+            ],
+            "details": [
+              {
+                "label": "Archive",
+                "value": "v1.0, v2.3"
+              }
+            ]
+          },
+          {
+            "id": "door",
+            "kind": "arduino",
+            "title": "Door controller",
+            "role": "Secure bootloader",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "USB bootloader"
+            ],
+            "details": [
+              {
+                "label": "Installed",
+                "value": "v2"
+              },
+              {
+                "label": "Firmware",
+                "value": "bootloader.c"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "flash",
+            "from": "laptop",
+            "to": "door",
+            "protocol": "Firmware upload",
+            "label": "Flash",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "door"
+          ],
+          "edgeIds": [
+            "flash"
+          ]
+        },
+        "actions": [
+          {
+            "id": "downgrade",
+            "label": "Flash Version 1",
+            "traffic": [
+              "flash"
+            ],
+            "lines": [
+              [
+                "TX",
+                "upload image v1 sig=OK"
+              ],
+              [
+                "RX",
+                "signature valid, writing flash",
+                "warn"
+              ],
+              [
+                "RX",
+                "v1 boot: debug menu enabled"
+              ],
+              [
+                "RX",
+                "FLAG{old_signatures_still_open}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "upload image v1 sig=OK"
+              ],
+              [
+                "RX",
+                "rejected: version 1 < installed 2",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{old_signatures_still_open}",
+          "success": "Correct. The signature was real; the version was not checked."
+        },
+        "patch": {
+          "file": "bootloader.c",
+          "language": "c",
+          "starter": "// verifySignature() checks the vendor signature over the header and body.\nuint16_t installedVersion;\n\nvoid onImage(const Image& img) {\n  EEPROM.get(0, installedVersion);\n  if (!verifySignature(img)) return;\n  flashImage(img);\n  EEPROM.put(0, img.version);\n}\n",
+          "success": "Patched. Genuine but outdated images are refused.",
+          "rules": [
+            {
+              "id": "newer",
+              "label": "Older images are never flashed",
+              "kind": "gate",
+              "action": {
+                "call": "flashImage"
+              },
+              "facts": [
+                "^[\\w.>-]*ver\\w*>=?\\w*(?:installed|current|min|stored|floor)\\w*$"
+              ],
+              "fail": "An image with a lower version number can still reach flash."
+            },
+            {
+              "id": "signed",
+              "label": "The signature is still enforced",
+              "kind": "require",
+              "patterns": [
+                "!\\s*verifySignature\\s*\\([^)]*\\)\\s*\\)\\s*(?:return|\\{[^}]*return)|if\\s*\\(\\s*verifySignature\\s*\\([^)]*\\)[^{;]*\\)\\s*\\{[^}]*flashImage"
+              ],
+              "fail": "An unsigned image could be flashed."
+            },
+            {
+              "id": "remembered",
+              "label": "The new version is recorded",
+              "kind": "require",
+              "patterns": [
+                "EEPROM\\s*\\.\\s*(?:put|write|update)\\s*\\([^;]*\\bversion\\b"
+              ],
+              "fail": "The device forgets what it has installed."
+            }
+          ]
+        },
+        "coach": [
+          "A genuine ticket from last year still has a genuine stamp. What else should the usher read?",
+          "Compare what the bootloader knows about itself with what it asks of an incoming image.",
+          "Keep the highest version ever accepted in storage that survives resets, and require every new image to be at least that recent before writing anything."
+        ],
+        "debrief": {
+          "summary": "A signature proves who made an image, not that it is still safe to run.",
+          "realWorld": "Downgrade to a signed but vulnerable release is a standard jailbreak technique against consoles and phones.",
+          "cwe": {
+            "id": "CWE-1328",
+            "name": "Security Version Number Mutable to Older Versions"
+          }
+        }
+      }
+    },
+    {
+      "labId": "flash-dump-secrets",
+      "unitId": "u7",
+      "orderIndex": 3,
+      "slug": "flash-dump-secrets",
+      "title": "Flash Dump Forensics",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "flash-dump-secrets",
+        "unitId": "u7",
+        "order": 3,
+        "title": "Flash Dump Forensics",
+        "shortTitle": "Dump",
+        "tags": [
+          "SPI",
+          "Firmware"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A camera keeps its Wi-Fi password and cloud token in external flash. A clip and a cheap programmer read the whole chip in under a minute.",
+          "attack": "Dump the flash and search the image for secrets.",
+          "defense": "Configure flash and storage encryption for release, and close the ROM download mode.",
+          "start": {
+            "nodeId": "camera",
+            "label": "Inspect the camera"
+          }
+        },
+        "nodes": [
+          {
+            "id": "camera",
+            "kind": "raspberry-pi",
+            "title": "IP camera",
+            "role": "Microcontroller + SPI flash",
+            "x": 0,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "SOIC-8 flash"
+            ],
+            "details": [
+              {
+                "label": "Config",
+                "value": "sdkconfig"
+              }
+            ]
+          },
+          {
+            "id": "programmer",
+            "kind": "logic-probe",
+            "title": "Clip programmer",
+            "role": "Reads the chip",
+            "x": 420,
+            "y": 0,
+            "interfaces": [
+              "SPI"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Board in hand"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "dump",
+            "from": "camera",
+            "to": "programmer",
+            "protocol": "SPI read 0x03",
+            "label": "Dump",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "camera"
+          ],
+          "edgeIds": [
+            "dump"
+          ]
+        },
+        "actions": [
+          {
+            "id": "read-chip",
+            "label": "Dump and Search",
+            "traffic": [
+              "dump"
+            ],
+            "lines": [
+              [
+                "TX",
+                "03 00 00 00 (read 4 MB)"
+              ],
+              [
+                "RX",
+                "ssid=office-cams"
+              ],
+              [
+                "RX",
+                "psk=FLAG{flash_remembers_everything}",
+                "alert"
+              ],
+              [
+                "SYS",
+                "strings dump.bin finds every secret",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "03 00 00 00 (read 4 MB)"
+              ],
+              [
+                "RX",
+                "9d 41 f0 7a c2 ... high entropy",
+                "secure"
+              ],
+              [
+                "SYS",
+                "No readable strings in the image",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered Wi-Fi key",
+          "format": "flag",
+          "answer": "FLAG{flash_remembers_everything}",
+          "success": "Correct. The chip gave up everything it had."
+        },
+        "patch": {
+          "file": "sdkconfig",
+          "language": "conf",
+          "starter": "# Production build settings.\nCONFIG_SECURE_FLASH_ENC_ENABLED=n\nCONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=n\nCONFIG_NVS_ENCRYPTION=n\nCONFIG_SECURE_DISABLE_ROM_DL_MODE=n\n",
+          "success": "Patched. A dump now yields ciphertext, and the chip won't decrypt it on request.",
+          "rules": [
+            {
+              "id": "flash",
+              "label": "Flash contents are encrypted",
+              "kind": "directive",
+              "key": "CONFIG_SECURE_FLASH_ENC_ENABLED",
+              "allowed": [
+                "y"
+              ],
+              "fail": "The chip still stores plain text."
+            },
+            {
+              "id": "release",
+              "label": "Encryption is in release mode",
+              "kind": "directive",
+              "key": "CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE",
+              "allowed": [
+                "y"
+              ],
+              "fail": "Development mode lets an attacker reflash plaintext and read it back."
+            },
+            {
+              "id": "nvs",
+              "label": "Stored settings are encrypted",
+              "kind": "directive",
+              "key": "CONFIG_NVS_ENCRYPTION",
+              "allowed": [
+                "y"
+              ],
+              "fail": "Credentials saved at run time stay readable."
+            },
+            {
+              "id": "rom",
+              "label": "ROM download mode is closed",
+              "kind": "directive",
+              "key": "CONFIG_SECURE_DISABLE_ROM_DL_MODE",
+              "allowed": [
+                "y"
+              ],
+              "fail": "The boot ROM still offers to read memory for you."
+            }
+          ]
+        },
+        "coach": [
+          "If someone can photocopy your whole notebook, where should the secrets be, and in what form?",
+          "Look at which protections are switched off, including the one that only differs between a developer unit and a shipped one.",
+          "Encrypt the image and the settings partition with a key that never leaves the chip, use the irreversible production mode, and remove the ROM service that would read on an attacker's behalf."
+        ],
+        "debrief": {
+          "summary": "External flash is public to anyone holding the board unless it is encrypted.",
+          "realWorld": "Secondhand IoT devices are routinely dumped to recover previous owners' Wi-Fi passwords.",
+          "cwe": {
+            "id": "CWE-312",
+            "name": "Cleartext Storage of Sensitive Information"
+          }
+        }
+      }
+    },
+    {
+      "labId": "tamper-switch-bypass",
+      "unitId": "u7",
+      "orderIndex": 4,
+      "slug": "tamper-switch-bypass",
+      "title": "Tamper Switch Bypass",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "tamper-switch-bypass",
+        "unitId": "u7",
+        "order": 4,
+        "title": "Tamper Switch Bypass",
+        "shortTitle": "Tamper",
+        "tags": [
+          "GPIO"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A payment kiosk has a lid switch that connects the tamper pin to ground when the lid opens. Cut its wire and the pin reads 'all is well' forever.",
+          "attack": "Cut the switch wire, open the case and use the unit while it believes it is closed.",
+          "defense": "Rewire in your head for a switch that is closed to ground while the lid is shut, treat an open circuit as tampering, and keep that verdict across reboots.",
+          "start": {
+            "nodeId": "kiosk",
+            "label": "Inspect the kiosk"
+          }
+        },
+        "nodes": [
+          {
+            "id": "switch",
+            "kind": "service",
+            "title": "Lid switch",
+            "role": "Rewired: closed when shut",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "2 wires"
+            ],
+            "details": [
+              {
+                "label": "To",
+                "value": "Pin D2 and GND"
+              }
+            ]
+          },
+          {
+            "id": "kiosk",
+            "kind": "arduino",
+            "title": "Kiosk controller",
+            "role": "Holds payment keys",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "D2 input"
+            ],
+            "details": [
+              {
+                "label": "Firmware",
+                "value": "kiosk.ino"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "loop",
+            "from": "switch",
+            "to": "kiosk",
+            "protocol": "GPIO with pull-up",
+            "label": "D2",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "kiosk"
+          ],
+          "edgeIds": [
+            "loop"
+          ]
+        },
+        "actions": [
+          {
+            "id": "cut",
+            "label": "Cut the Wire, Open the Lid",
+            "traffic": [
+              "loop"
+            ],
+            "lines": [
+              [
+                "SYS",
+                "Switch wire cut, lid removed",
+                "warn"
+              ],
+              [
+                "RX",
+                "tamper pin HIGH: no action"
+              ],
+              [
+                "TX",
+                "read key slot 0"
+              ],
+              [
+                "RX",
+                "FLAG{a_cut_wire_reads_closed}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "SYS",
+                "Switch wire cut, lid removed",
+                "warn"
+              ],
+              [
+                "RX",
+                "open circuit: TAMPER, keys wiped",
+                "secure"
+              ],
+              [
+                "TX",
+                "read key slot 0"
+              ],
+              [
+                "RX",
+                "empty",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered key",
+          "format": "flag",
+          "answer": "FLAG{a_cut_wire_reads_closed}",
+          "success": "Correct. Silence looked exactly like safety."
+        },
+        "patch": {
+          "file": "kiosk.ino",
+          "language": "c",
+          "starter": "#include <EEPROM.h>\n\nconst int TAMPER_PIN = 2;\n\nvoid setup() {\n  pinMode(TAMPER_PIN, INPUT_PULLUP);\n}\n\nvoid loop() {\n  // The old switch pulled this LOW when the lid opened.\n  if (digitalRead(TAMPER_PIN) == LOW) {\n    wipeKeys();\n    return;\n  }\n  serveRequests();\n}\n",
+          "success": "Patched. A cut wire now looks like an open lid, and the kiosk remembers.",
+          "rules": [
+            {
+              "id": "failsafe",
+              "label": "A broken loop counts as tampering",
+              "kind": "gate",
+              "action": {
+                "call": "serveRequests"
+              },
+              "facts": [
+                "^digitalRead\\(TAMPER_PIN\\)==LOW$",
+                "^digitalRead\\(TAMPER_PIN\\)!=HIGH$"
+              ],
+              "fail": "Requests are still served when the pin floats high, which is what a cut wire does."
+            },
+            {
+              "id": "latched",
+              "label": "The verdict is stored",
+              "kind": "require",
+              "patterns": [
+                "EEPROM\\s*\\.\\s*(?:put|write|update)\\s*\\("
+              ],
+              "fail": "Power-cycling the kiosk forgets that it was opened."
+            },
+            {
+              "id": "recalled",
+              "label": "The stored verdict is checked",
+              "kind": "require",
+              "patterns": [
+                "EEPROM\\s*\\.\\s*(?:get|read)\\s*\\("
+              ],
+              "fail": "Nothing reads the stored verdict back."
+            },
+            {
+              "id": "wipes",
+              "label": "Keys are destroyed",
+              "kind": "require",
+              "patterns": [
+                "wipeKeys\\s*\\(\\s*\\)\\s*;"
+              ],
+              "fail": "The keys survive an intrusion."
+            }
+          ]
+        },
+        "coach": [
+          "A guard who reports only when something happens cannot report that they were removed. Which state should need proof?",
+          "Work out what the pin reads with the lid shut, with the lid open, and with the wire cut, now that the switch is closed when the lid is.",
+          "Let normal operation require the signal that only an intact, closed loop can produce. Anything else destroys the secrets and writes a mark that is read before serving again."
+        ],
+        "debrief": {
+          "summary": "Tamper loops must fail toward alarm, and the alarm must outlive a reboot.",
+          "realWorld": "Payment terminals use normally-closed meshes and latch tamper events so that cutting them erases keys.",
+          "cwe": {
+            "id": "CWE-1384",
+            "name": "Improper Handling of Physical or Environmental Conditions"
+          }
+        }
+      }
+    },
+    {
+      "labId": "signed-boot-chain",
+      "unitId": "u7",
+      "orderIndex": 5,
+      "slug": "signed-boot-chain",
+      "title": "Signed Boot Chain",
+      "difficulty": "boss",
+      "xpReward": 250,
+      "spec": {
+        "slug": "signed-boot-chain",
+        "unitId": "u7",
+        "order": 5,
+        "title": "Signed Boot Chain",
+        "shortTitle": "Chain",
+        "tags": [
+          "Firmware"
+        ],
+        "difficulty": "boss",
+        "xp": 250,
+        "brief": {
+          "context": "A gateway verifies its kernel, then loads the application on trust. The verification key sits in the same flash an attacker can rewrite, and a failed check falls back to an unsigned image.",
+          "attack": "Replace one link in the boot chain and run your own code.",
+          "defense": "Anchor the key in one-time-programmable memory, verify every stage before running it, and remove the unsigned fallback.",
+          "start": {
+            "nodeId": "gateway",
+            "label": "Inspect the gateway"
+          }
+        },
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your programmer",
+            "role": "Rewrites flash",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "SPI"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Board in hand"
+              }
+            ]
+          },
+          {
+            "id": "gateway",
+            "kind": "raspberry-pi",
+            "title": "Gateway",
+            "role": "Boot ROM + external flash",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "SPI flash"
+            ],
+            "details": [
+              {
+                "label": "Code",
+                "value": "boot.c"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "write",
+            "from": "laptop",
+            "to": "gateway",
+            "protocol": "Flash rewrite",
+            "label": "Write",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "gateway"
+          ],
+          "edgeIds": [
+            "write"
+          ]
+        },
+        "actions": [
+          {
+            "id": "swap-app",
+            "label": "Swap the Application",
+            "traffic": [
+              "write"
+            ],
+            "lines": [
+              [
+                "TX",
+                "write implant.bin over application slot"
+              ],
+              [
+                "RX",
+                "kernel: signature OK"
+              ],
+              [
+                "RX",
+                "starting application",
+                "warn"
+              ],
+              [
+                "RX",
+                "implant: FLAG{trust_needs_every_link}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "write implant.bin over application slot"
+              ],
+              [
+                "RX",
+                "kernel: signature OK"
+              ],
+              [
+                "RX",
+                "application: signature BAD, halt",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Implant output",
+          "format": "flag",
+          "answer": "FLAG{trust_needs_every_link}",
+          "success": "Correct. One unverified stage was enough."
+        },
+        "patch": {
+          "file": "boot.c",
+          "language": "c",
+          "starter": "// verifyImage(image, key) returns VERIFIED or FAILED.\nvoid boot() {\n  Key key = readFlashKey();\n  Image kernel = load(KERNEL_SLOT);\n  if (verifyImage(kernel, key) != VERIFIED) {\n    bootUnsigned(load(RECOVERY_SLOT));\n    return;\n  }\n  bootKernel(kernel);\n\n  Image app = load(APP_SLOT);\n  startApp(app);\n}\n",
+          "success": "Patched. Every stage is checked against a key the attacker cannot replace.",
+          "rules": [
+            {
+              "id": "kernel",
+              "label": "The kernel is verified before it runs",
+              "kind": "gate",
+              "action": {
+                "call": "bootKernel"
+              },
+              "facts": [
+                "^verifyImage\\(kernel,\\w+\\)==VERIFIED$"
+              ],
+              "fail": "The kernel can run without passing verification."
+            },
+            {
+              "id": "app",
+              "label": "The application is verified before it runs",
+              "kind": "gate",
+              "action": {
+                "call": "startApp"
+              },
+              "facts": [
+                "^verifyImage\\(app,\\w+\\)==VERIFIED$"
+              ],
+              "fail": "The application can run without passing verification."
+            },
+            {
+              "id": "anchor",
+              "label": "The key cannot be rewritten",
+              "kind": "require",
+              "patterns": [
+                "^(?![\\s\\S]*\\breadFlashKey\\b)[\\s\\S]*\\breadOtpKey\\s*\\("
+              ],
+              "fail": "The verification key still comes from memory an attacker can replace."
+            },
+            {
+              "id": "no-fallback",
+              "label": "Nothing unsigned ever boots",
+              "kind": "forbid",
+              "patterns": [
+                "\\bbootUnsigned\\b"
+              ],
+              "fail": "A failed check still leads to running unverified code."
+            }
+          ]
+        },
+        "coach": [
+          "A chain of messengers is only as honest as the first one, and only if each checks the next. Where does this chain start, and where does it stop checking?",
+          "Trace every image from where it is loaded to where it runs, note which ones are checked, and ask where the checking key came from and what happens on failure.",
+          "Start from a key held in memory that can be written only once. Before handing control to any stage, verify it with that key, and on failure stop instead of falling back to something weaker."
+        ],
+        "debrief": {
+          "summary": "Secure boot needs an immutable root, an unbroken chain and no escape hatch.",
+          "realWorld": "Many secure boot bypasses target a later stage or a recovery path that skipped verification.",
+          "cwe": {
+            "id": "CWE-1326",
+            "name": "Missing Immutable Root of Trust in Hardware"
+          }
+        }
+      }
+    },
+    {
+      "labId": "device-shadow-injection",
+      "unitId": "u8",
+      "orderIndex": 1,
+      "slug": "device-shadow-injection",
+      "title": "Device Shadow Injection",
+      "difficulty": "intro",
+      "xpReward": 100,
+      "spec": {
+        "slug": "device-shadow-injection",
+        "unitId": "u8",
+        "order": 1,
+        "title": "Device Shadow Injection",
+        "shortTitle": "Shadow",
+        "tags": [
+          "MQTT",
+          "Cloud"
+        ],
+        "difficulty": "intro",
+        "xp": 100,
+        "brief": {
+          "context": "Door locks sync their desired state through a cloud device shadow. Every device certificate carries a policy that may publish to any lock's shadow.",
+          "attack": "Using the certificate from a cheap sensor, tell the front door to unlock.",
+          "defense": "Restrict each certificate to its own thing name for connecting, publishing and subscribing.",
+          "start": {
+            "nodeId": "cloud",
+            "label": "Inspect the broker"
+          }
+        },
+        "nodes": [
+          {
+            "id": "sensor",
+            "kind": "arduino",
+            "title": "Window sensor",
+            "role": "Certificate you extracted",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "MQTT TLS"
+            ],
+            "details": [
+              {
+                "label": "Thing",
+                "value": "window-07"
+              }
+            ]
+          },
+          {
+            "id": "cloud",
+            "kind": "service",
+            "title": "IoT broker",
+            "role": "Device shadows",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "TCP 8883"
+            ],
+            "details": [
+              {
+                "label": "Policy",
+                "value": "device-policy"
+              }
+            ]
+          },
+          {
+            "id": "lock",
+            "kind": "raspberry-pi",
+            "title": "Front door lock",
+            "role": "Obeys its shadow",
+            "x": 420,
+            "y": 300,
+            "interfaces": [
+              "MQTT TLS"
+            ],
+            "details": [
+              {
+                "label": "Thing",
+                "value": "front-door"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "publish",
+            "from": "sensor",
+            "to": "cloud",
+            "protocol": "MQTT over TLS",
+            "label": "MQTT",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "desired",
+            "from": "cloud",
+            "to": "lock",
+            "protocol": "Shadow delta",
+            "label": "Shadow"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "cloud"
+          ],
+          "edgeIds": [
+            "publish"
+          ]
+        },
+        "actions": [
+          {
+            "id": "inject",
+            "label": "Publish to the Door",
+            "traffic": [
+              "publish",
+              "desired"
+            ],
+            "lines": [
+              [
+                "TX",
+                "PUB $aws/things/front-door/shadow/update"
+              ],
+              [
+                "TX",
+                "{\"desired\":{\"lock\":\"open\"}}"
+              ],
+              [
+                "RX",
+                "PUBACK",
+                "warn"
+              ],
+              [
+                "RX",
+                "front-door: unlocked  FLAG{every_shadow_was_writable}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "PUB $aws/things/front-door/shadow/update"
+              ],
+              [
+                "RX",
+                "disconnected: not authorized",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{every_shadow_was_writable}",
+          "success": "Correct. A window sensor opened the front door."
+        },
+        "patch": {
+          "file": "device-policy",
+          "language": "conf",
+          "starter": "# Attached to every device certificate.\nconnect = client/*\npublish = $aws/things/*/shadow/update\nsubscribe = $aws/things/*/shadow/update/delta\n",
+          "success": "Patched. A certificate now speaks only for its own device.",
+          "rules": [
+            {
+              "id": "own-only",
+              "label": "Every grant names the caller's own thing",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*(?:connect|publish|subscribe|receive)[ \\t]*=(?![^\\n]*\\$\\{iot:Connection\\.Thing\\.ThingName\\})"
+              ],
+              "fail": "At least one grant is not limited to the connecting device."
+            },
+            {
+              "id": "no-wild",
+              "label": "No other device's topics match",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*(?:connect|publish|subscribe|receive)[ \\t]*=[^\\n]*(?:things|client)/(?:\\*|\\+)"
+              ],
+              "fail": "A wildcard still covers other devices."
+            },
+            {
+              "id": "publishes",
+              "label": "Devices can still report state",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*publish[ \\t]*=[ \\t]*\\$aws/things/\\$\\{iot:Connection\\.Thing\\.ThingName\\}/shadow/"
+              ],
+              "fail": "A device can no longer update its own shadow."
+            },
+            {
+              "id": "connects",
+              "label": "Devices can still connect",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*connect[ \\t]*=[ \\t]*client/\\$\\{iot:Connection\\.Thing\\.ThingName\\}[ \\t]*$"
+              ],
+              "fail": "A device is not tied to its own client id."
+            }
+          ]
+        },
+        "coach": [
+          "A hotel key that opens every room is convenient until one guest is dishonest. What should this key open?",
+          "Read each line of the policy and ask which devices' names would satisfy it.",
+          "Build every resource name from a variable the service fills in with the authenticated device's identity, for connecting as well as for topics, with no wildcard where a name belongs."
+        ],
+        "debrief": {
+          "summary": "Authentication says which device is talking. Authorization must say what that device may touch.",
+          "realWorld": "Over-broad device policies have let one extracted certificate control entire fleets.",
+          "cwe": {
+            "id": "CWE-863",
+            "name": "Incorrect Authorization"
+          }
+        }
+      }
+    },
+    {
+      "labId": "hardcoded-mqtt-certs",
+      "unitId": "u8",
+      "orderIndex": 2,
+      "slug": "hardcoded-mqtt-certs",
+      "title": "Shared Fleet Certificate",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "hardcoded-mqtt-certs",
+        "unitId": "u8",
+        "order": 2,
+        "title": "Shared Fleet Certificate",
+        "shortTitle": "Certs",
+        "tags": [
+          "MQTT",
+          "TLS"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "Every unit of a soil sensor ships the same client certificate and private key inside its Python agent.",
+          "attack": "Pull the key out of one sensor and speak as any of them.",
+          "defense": "Load a key that is unique to the device from protected storage, and keep verifying the broker.",
+          "start": {
+            "nodeId": "sensor",
+            "label": "Inspect the sensor"
+          }
+        },
+        "nodes": [
+          {
+            "id": "sensor",
+            "kind": "raspberry-pi",
+            "title": "Soil sensor",
+            "role": "Publishes readings",
+            "x": 0,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "MQTT TLS"
+            ],
+            "details": [
+              {
+                "label": "Code",
+                "value": "agent.py"
+              }
+            ]
+          },
+          {
+            "id": "broker",
+            "kind": "service",
+            "title": "Fleet broker",
+            "role": "Trusts the certificate",
+            "x": 420,
+            "y": 0,
+            "interfaces": [
+              "TCP 8883"
+            ],
+            "details": [
+              {
+                "label": "Auth",
+                "value": "Mutual TLS"
+              }
+            ]
+          },
+          {
+            "id": "laptop",
+            "kind": "host",
+            "title": "Your laptop",
+            "role": "Holds one bought unit",
+            "x": 0,
+            "y": 300,
+            "interfaces": [
+              "SD card reader"
+            ],
+            "details": [
+              {
+                "label": "Access",
+                "value": "Own device only"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "mqtt",
+            "from": "sensor",
+            "to": "broker",
+            "protocol": "MQTT over mutual TLS",
+            "label": "MQTT",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "extract",
+            "from": "sensor",
+            "to": "laptop",
+            "protocol": "Filesystem image",
+            "label": "Extract"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "sensor"
+          ],
+          "edgeIds": [
+            "mqtt"
+          ]
+        },
+        "actions": [
+          {
+            "id": "impersonate",
+            "label": "Reuse the Extracted Key",
+            "traffic": [
+              "mqtt"
+            ],
+            "lines": [
+              [
+                "SYS",
+                "grep 'PRIVATE KEY' agent.py  ->  found",
+                "warn"
+              ],
+              [
+                "TX",
+                "CONNECT client_id=sensor-field-12"
+              ],
+              [
+                "RX",
+                "CONNACK accepted",
+                "warn"
+              ],
+              [
+                "RX",
+                "retained: FLAG{one_key_for_the_whole_fleet}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "SYS",
+                "grep 'PRIVATE KEY' agent.py  ->  no match",
+                "secure"
+              ],
+              [
+                "TX",
+                "CONNECT client_id=sensor-field-12"
+              ],
+              [
+                "RX",
+                "TLS alert: certificate does not match identity",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{one_key_for_the_whole_fleet}",
+          "success": "Correct. One purchase bought you every identity."
+        },
+        "patch": {
+          "file": "agent.py",
+          "language": "python",
+          "starter": "import ssl\nimport paho.mqtt.client as mqtt\n\nFLEET_KEY = \"\"\"-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49\n-----END PRIVATE KEY-----\"\"\"\n\n\ndef connect(device_id: str):\n    context = ssl.create_default_context(cafile=\"/etc/agent/broker-ca.pem\")\n    load_key_from_string(context, FLEET_KEY)\n    client = mqtt.Client(client_id=\"sensor\")\n    client.tls_set_context(context)\n    client.connect(\"mqtt.farm.example\", 8883)\n    return client\n",
+          "success": "Patched. Each sensor now has its own identity and nothing to share.",
+          "rules": [
+            {
+              "id": "no-key",
+              "label": "No private key is in the code",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "PRIVATE KEY-----",
+                "\\bFLEET_KEY\\b"
+              ],
+              "fail": "The shared key is still shipped with the program."
+            },
+            {
+              "id": "own-key",
+              "label": "The key is loaded from this device's storage",
+              "kind": "require",
+              "patterns": [
+                "load_cert_chain\\s*\\(|secure_element\\s*\\.\\s*\\w+\\s*\\("
+              ],
+              "fail": "Nothing loads a key provisioned to this unit."
+            },
+            {
+              "id": "identity",
+              "label": "Each device connects as itself",
+              "kind": "require",
+              "scope": "text",
+              "patterns": [
+                "client_id\\s*=\\s*(?:device_id\\b|f[\"'][^\"'\\n]*\\{device_id\\})"
+              ],
+              "fail": "Every unit still presents the same client id."
+            },
+            {
+              "id": "verify",
+              "label": "The broker is still verified",
+              "kind": "forbid",
+              "patterns": [
+                "CERT_NONE",
+                "check_hostname\\s*=\\s*False",
+                "tls_insecure_set\\s*\\(\\s*True"
+              ],
+              "fail": "The sensor would now talk to an impostor."
+            }
+          ]
+        },
+        "coach": [
+          "If every employee carries the same badge, what happens when one badge is lost?",
+          "Find what proves who this sensor is, and ask whether your unit and your neighbour's differ in any way.",
+          "Give each unit a key pair at manufacture, keep the private half in storage that belongs to that unit alone, present an identity that matches it, and keep checking the server's certificate."
+        ],
+        "debrief": {
+          "summary": "A secret shared by every device is extracted once and revoked never.",
+          "realWorld": "Fleet-wide hardcoded keys have forced vendors to replace credentials in deployed products at once.",
+          "cwe": {
+            "id": "CWE-321",
+            "name": "Use of Hard-coded Cryptographic Key"
+          }
+        }
+      }
+    },
+    {
+      "labId": "ota-mitm-downgrade",
+      "unitId": "u8",
+      "orderIndex": 3,
+      "slug": "ota-mitm-downgrade",
+      "title": "OTA Interception",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "ota-mitm-downgrade",
+        "unitId": "u8",
+        "order": 3,
+        "title": "OTA Interception",
+        "shortTitle": "MITM",
+        "tags": [
+          "OTA",
+          "TLS"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "A thermostat fetches updates over HTTPS with certificate checking turned off, and installs whatever version the server offers.",
+          "attack": "Intercept the update and serve last year's vulnerable release.",
+          "defense": "Verify the server, verify the image signature and refuse versions that are not newer.",
+          "start": {
+            "nodeId": "thermostat",
+            "label": "Inspect the thermostat"
+          }
+        },
+        "nodes": [
+          {
+            "id": "mitm",
+            "kind": "host",
+            "title": "Your access point",
+            "role": "Rogue gateway",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "TCP 443"
+            ],
+            "details": [
+              {
+                "label": "Certificate",
+                "value": "Self-signed"
+              }
+            ]
+          },
+          {
+            "id": "thermostat",
+            "kind": "raspberry-pi",
+            "title": "Thermostat",
+            "role": "Self-updating",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "WLAN0"
+            ],
+            "details": [
+              {
+                "label": "Code",
+                "value": "update.py"
+              },
+              {
+                "label": "Installed",
+                "value": "version 12"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "https",
+            "from": "mitm",
+            "to": "thermostat",
+            "protocol": "HTTPS, unverified",
+            "label": "OTA",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "thermostat"
+          ],
+          "edgeIds": [
+            "https"
+          ]
+        },
+        "actions": [
+          {
+            "id": "serve-old",
+            "label": "Serve Version 9",
+            "traffic": [
+              "https"
+            ],
+            "lines": [
+              [
+                "RX",
+                "GET /manifest.json"
+              ],
+              [
+                "TX",
+                "200 version=9 url=/v9.bin (self-signed TLS)"
+              ],
+              [
+                "RX",
+                "flashing v9",
+                "warn"
+              ],
+              [
+                "RX",
+                "v9 debug service: FLAG{tls_was_switched_off}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "RX",
+                "TLS handshake"
+              ],
+              [
+                "TX",
+                "self-signed certificate"
+              ],
+              [
+                "RX",
+                "CERTIFICATE_VERIFY_FAILED, update aborted",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{tls_was_switched_off}",
+          "success": "Correct. Encryption to the wrong server is no protection."
+        },
+        "patch": {
+          "file": "update.py",
+          "language": "python",
+          "starter": "import requests\n\nINSTALLED = 12\nBASE = \"https://updates.example.com\"\n\n\ndef update():\n    manifest = requests.get(BASE + \"/manifest.json\", verify=False).json()\n    image = requests.get(manifest[\"url\"], verify=False).content\n    flash(image)\n",
+          "success": "Patched. Only a newer, vendor-signed image from the real server is flashed.",
+          "rules": [
+            {
+              "id": "tls",
+              "label": "The server's certificate is checked",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "verify\\s*=\\s*False",
+                "CERT_NONE",
+                "http://"
+              ],
+              "fail": "An impostor server is still accepted."
+            },
+            {
+              "id": "signed",
+              "label": "An unsigned image stops the update",
+              "kind": "require",
+              "patterns": [
+                "if\\s+not\\s+verify_signature\\s*\\([^\\n]*\\)\\s*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\(",
+                "\\bpublic_key\\s*\\.\\s*verify\\s*\\([\\s\\S]*\\bflash\\s*\\("
+              ],
+              "fail": "The image is flashed without a signature check that stops the update."
+            },
+            {
+              "id": "newer",
+              "label": "Only newer versions install",
+              "kind": "require",
+              "scope": "text",
+              "patterns": [
+                "if[^\\n]*(?:version\\w*[\"'\\])]*\\s*<=\\s*INSTALLED|INSTALLED\\s*>=[^\\n]*version)[^\\n]*:(?:\\s*(?:print|log[\\w.]*)\\([^\\n]*\\))*\\s*(?:raise|return|sys\\.exit)\\b[\\s\\S]*\\bflash\\s*\\("
+              ],
+              "fail": "An older release, or the same one, can still be installed."
+            },
+            {
+              "id": "updates",
+              "label": "Good updates still install",
+              "kind": "require",
+              "patterns": [
+                "\\bflash\\s*\\(\\s*image\\s*\\)"
+              ],
+              "fail": "Nothing is ever flashed."
+            }
+          ]
+        },
+        "coach": [
+          "A sealed envelope from a stranger is still from a stranger. Which three questions should the thermostat ask before installing?",
+          "Look at the arguments passed to each request, and at what is compared before the last line runs.",
+          "Let the library verify the server, check a vendor signature over the downloaded bytes and stop on failure, then compare the offered version with the installed one and stop unless it is strictly higher."
+        ],
+        "debrief": {
+          "summary": "Transport checks, image signatures and version checks each cover a different attack.",
+          "realWorld": "Disabled certificate verification is a frequent finding in IoT update clients.",
+          "cwe": {
+            "id": "CWE-295",
+            "name": "Improper Certificate Validation"
+          }
+        }
+      }
+    },
+    {
+      "labId": "edge-api-idor",
+      "unitId": "u8",
+      "orderIndex": 4,
+      "slug": "edge-api-idor",
+      "title": "Edge API IDOR",
+      "difficulty": "core",
+      "xpReward": 150,
+      "spec": {
+        "slug": "edge-api-idor",
+        "unitId": "u8",
+        "order": 4,
+        "title": "Edge API IDOR",
+        "shortTitle": "IDOR",
+        "tags": [
+          "HTTP",
+          "Cloud"
+        ],
+        "difficulty": "core",
+        "xp": 150,
+        "brief": {
+          "context": "An apartment building's edge server unlocks doors through an API. It checks that you are logged in, not that the door is yours.",
+          "attack": "Change the door id in your own unlock request.",
+          "defense": "Unlock only devices that belong to the authenticated user.",
+          "start": {
+            "nodeId": "edge",
+            "label": "Inspect the edge server"
+          }
+        },
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "host",
+            "title": "Your phone",
+            "role": "Tenant of flat 2",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "HTTPS"
+            ],
+            "details": [
+              {
+                "label": "Your door",
+                "value": "d-102"
+              }
+            ]
+          },
+          {
+            "id": "edge",
+            "kind": "raspberry-pi",
+            "title": "Edge server",
+            "role": "Door API",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "HTTPS 443"
+            ],
+            "details": [
+              {
+                "label": "Code",
+                "value": "api.py"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "api",
+            "from": "phone",
+            "to": "edge",
+            "protocol": "HTTPS REST",
+            "label": "API",
+            "status": "vulnerable",
+            "active": true
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "edge"
+          ],
+          "edgeIds": [
+            "api"
+          ]
+        },
+        "actions": [
+          {
+            "id": "idor",
+            "label": "Unlock a Neighbour's Door",
+            "traffic": [
+              "api"
+            ],
+            "lines": [
+              [
+                "TX",
+                "POST /devices/d-101/unlock  Bearer <your token>"
+              ],
+              [
+                "RX",
+                "200 OK door d-101 unlocked",
+                "alert"
+              ],
+              [
+                "RX",
+                "note: FLAG{your_token_their_door}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "POST /devices/d-101/unlock  Bearer <your token>"
+              ],
+              [
+                "RX",
+                "403 Forbidden",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{your_token_their_door}",
+          "success": "Correct. Being signed in was all it asked."
+        },
+        "patch": {
+          "file": "api.py",
+          "language": "python",
+          "starter": "@app.post(\"/devices/<device_id>/unlock\")\ndef unlock(device_id):\n    user = authenticate(request)\n    if user is None:\n        return \"unauthorized\", 401\n\n    device = db.get_device(device_id)\n    if device is None:\n        return \"not found\", 404\n\n    device.unlock()\n    return \"ok\"\n",
+          "success": "Patched. A valid token now opens only its owner's doors.",
+          "rules": [
+            {
+              "id": "owner",
+              "label": "Only the owner can unlock",
+              "kind": "require",
+              "patterns": [
+                "^(?![\\s\\S]*\\bdevice\\.unlock\\(\\)[\\s\\S]*\\.owner)[\\s\\S]*if[^\\n]*(?:device\\.owner\\w*\\s*!=\\s*user\\.id|user\\.id\\s*!=\\s*device\\.owner\\w*)[^\\n]*:\\s*(?:return|abort|raise)\\b[\\s\\S]*device\\.unlock\\s*\\(",
+                "if[^\\n]*(?:device\\.owner\\w*\\s*==\\s*user\\.id|user\\.id\\s*==\\s*device\\.owner\\w*)[^\\n]*:\\s*\\n[ \\t]+device\\.unlock\\s*\\(",
+                "db\\.get_device\\s*\\(\\s*device_id\\s*,[^)]*\\buser\\.id\\b"
+              ],
+              "fail": "A signed-in user can still unlock a device that belongs to someone else."
+            },
+            {
+              "id": "no-client-owner",
+              "label": "Ownership never comes from the request",
+              "kind": "forbid",
+              "scope": "text",
+              "patterns": [
+                "request\\.(?:args|json|form|headers)[^\\n]*owner"
+              ],
+              "fail": "The caller is being asked who owns the door."
+            },
+            {
+              "id": "authn",
+              "label": "Callers must still sign in",
+              "kind": "require",
+              "patterns": [
+                "authenticate\\s*\\(\\s*request\\s*\\)[\\s\\S]*if\\s+(?:user\\s+is\\s+None|not\\s+user)\\s*:\\s*(?:return|abort|raise)\\b"
+              ],
+              "fail": "Anonymous requests are no longer refused."
+            },
+            {
+              "id": "unlocks",
+              "label": "Owners can still unlock",
+              "kind": "require",
+              "patterns": [
+                "device\\.unlock\\s*\\(\\s*\\)"
+              ],
+              "fail": "Nobody can unlock anything."
+            }
+          ]
+        },
+        "coach": [
+          "Showing a valid train ticket proves you may board. Does it prove the seat you sit in is yours?",
+          "Follow the id from the address bar to the unlock call, and list what is checked about it on the way.",
+          "After identifying the caller, look the device up as theirs, or compare its owner with the caller and refuse before doing anything, using only facts the server holds."
+        ],
+        "debrief": {
+          "summary": "Object ids are input. Every one needs an ownership check on the server.",
+          "realWorld": "Insecure direct object references have exposed other people's cameras, locks and cars through vendor APIs.",
+          "cwe": {
+            "id": "CWE-639",
+            "name": "Authorization Bypass Through User-Controlled Key"
+          }
+        }
+      }
+    },
+    {
+      "labId": "zero-trust-fleet",
+      "unitId": "u8",
+      "orderIndex": 5,
+      "slug": "zero-trust-fleet",
+      "title": "Zero Trust Fleet",
+      "difficulty": "boss",
+      "xpReward": 250,
+      "spec": {
+        "slug": "zero-trust-fleet",
+        "unitId": "u8",
+        "order": 5,
+        "title": "Zero Trust Fleet",
+        "shortTitle": "Fleet",
+        "tags": [
+          "MQTT",
+          "TLS",
+          "Cloud"
+        ],
+        "difficulty": "boss",
+        "xp": 250,
+        "brief": {
+          "context": "A building gateway trusts anything on the site network: no encryption, no identity, one shared topic tree and unsigned commands.",
+          "attack": "Plug into any wall port and command the whole building.",
+          "defense": "Require a certificate per device, scope each to its own topics, honour revocation and accept only signed commands.",
+          "start": {
+            "nodeId": "gateway",
+            "label": "Inspect the gateway"
+          }
+        },
+        "nodes": [
+          {
+            "id": "intruder",
+            "kind": "host",
+            "title": "Your laptop",
+            "role": "In a wall port",
+            "x": 0,
+            "y": 0,
+            "interfaces": [
+              "ETH"
+            ],
+            "details": [
+              {
+                "label": "Credentials",
+                "value": "None"
+              }
+            ]
+          },
+          {
+            "id": "gateway",
+            "kind": "service",
+            "title": "Building gateway",
+            "role": "Message broker",
+            "x": 420,
+            "y": 0,
+            "status": "vulnerable",
+            "interfaces": [
+              "TCP 1883"
+            ],
+            "details": [
+              {
+                "label": "Config",
+                "value": "gateway.conf"
+              }
+            ]
+          },
+          {
+            "id": "hvac",
+            "kind": "arduino",
+            "title": "HVAC controller",
+            "role": "Takes commands",
+            "x": 420,
+            "y": 300,
+            "interfaces": [
+              "MQTT"
+            ],
+            "details": [
+              {
+                "label": "Commands",
+                "value": "Unsigned"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "lan",
+            "from": "intruder",
+            "to": "gateway",
+            "protocol": "MQTT · TCP 1883",
+            "label": "LAN",
+            "status": "vulnerable",
+            "active": true
+          },
+          {
+            "id": "cmd",
+            "from": "gateway",
+            "to": "hvac",
+            "protocol": "Command topic",
+            "label": "CMD",
+            "status": "vulnerable"
+          }
+        ],
+        "hardening": {
+          "nodeIds": [
+            "gateway"
+          ],
+          "edgeIds": [
+            "lan",
+            "cmd"
+          ]
+        },
+        "actions": [
+          {
+            "id": "command",
+            "label": "Command the Building",
+            "traffic": [
+              "lan",
+              "cmd"
+            ],
+            "lines": [
+              [
+                "TX",
+                "CONNECT (no credentials)"
+              ],
+              [
+                "RX",
+                "CONNACK accepted",
+                "warn"
+              ],
+              [
+                "TX",
+                "PUB site/hvac-1/cmd setpoint=45"
+              ],
+              [
+                "RX",
+                "hvac-1: applying  FLAG{the_lan_is_not_a_password}",
+                "alert"
+              ]
+            ],
+            "patchedLines": [
+              [
+                "TX",
+                "CONNECT (no credentials)"
+              ],
+              [
+                "RX",
+                "TLS alert: certificate required",
+                "secure"
+              ]
+            ]
+          }
+        ],
+        "challenge": {
+          "label": "Recovered flag",
+          "format": "flag",
+          "answer": "FLAG{the_lan_is_not_a_password}",
+          "success": "Correct. A network cable was your only credential."
+        },
+        "patch": {
+          "file": "gateway.conf",
+          "language": "conf",
+          "starter": "# Everything on the site network is trusted.\nlistener 1883\nallow_anonymous true\nrequire_certificate false\nuse_identity_as_username false\npattern readwrite site/#\ncommands.require_signature = false\n",
+          "success": "Patched. Identity is proven, scoped, revocable and checked on every command.",
+          "rules": [
+            {
+              "id": "anon",
+              "label": "Anonymous clients are refused",
+              "kind": "directive",
+              "key": "allow_anonymous",
+              "allowed": [
+                "false"
+              ],
+              "fail": "Strangers can still connect."
+            },
+            {
+              "id": "mtls",
+              "label": "Every client presents a certificate",
+              "kind": "directive",
+              "key": "require_certificate",
+              "allowed": [
+                "true"
+              ],
+              "fail": "Devices are not asked to prove who they are."
+            },
+            {
+              "id": "identity",
+              "label": "The certificate is the identity",
+              "kind": "directive",
+              "key": "use_identity_as_username",
+              "allowed": [
+                "true"
+              ],
+              "fail": "A client can claim any name it likes."
+            },
+            {
+              "id": "tls",
+              "label": "The listener is encrypted",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "(?<![\\s\\S])(?=[\\s\\S]*^[ \\t]*cafile[ \\t]+\\S)(?=[\\s\\S]*^[ \\t]*certfile[ \\t]+\\S)(?=[\\s\\S]*^[ \\t]*keyfile[ \\t]+\\S)"
+              ],
+              "fail": "The listener lacks an authority, certificate or key."
+            },
+            {
+              "id": "plain",
+              "label": "The plaintext port is closed",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*(?:listener|port)[ \\t]+1883\\b"
+              ],
+              "fail": "The unencrypted port is still open."
+            },
+            {
+              "id": "revocation",
+              "label": "Stolen certificates can be revoked",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*crlfile[ \\t]+\\S+"
+              ],
+              "fail": "A compromised device stays trusted until its certificate expires."
+            },
+            {
+              "id": "scoped",
+              "label": "Each device is limited to its own branch",
+              "kind": "require",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*pattern[ \\t]+(?:read|write|readwrite)[ \\t]+site/%u/"
+              ],
+              "fail": "Topics are not tied to the device's identity."
+            },
+            {
+              "id": "no-wide",
+              "label": "No grant spans other devices",
+              "kind": "forbid",
+              "scope": "text",
+              "flags": "m",
+              "patterns": [
+                "^[ \\t]*(?:pattern|topic)[ \\t]+(?:(?:read|write|readwrite)[ \\t]+)?[^\\n%]*[#+]"
+              ],
+              "fail": "A wildcard grant still reaches other devices."
+            },
+            {
+              "id": "signed",
+              "label": "Commands must be signed",
+              "kind": "directive",
+              "key": "commands.require_signature",
+              "allowed": [
+                "true",
+                "yes",
+                "1"
+              ],
+              "fail": "Anyone who reaches the topic can issue commands."
+            }
+          ]
+        },
+        "coach": [
+          "An office where anyone inside the building may use any desk has one lock: the front door. What if someone is already inside?",
+          "For each line, ask what an unknown laptop on the wall port could still do with it.",
+          "Assume the network is hostile. Make every client prove its identity cryptographically over an encrypted port, derive its permissions from that identity, keep a way to withdraw it and authenticate the commands themselves."
+        ],
+        "debrief": {
+          "summary": "Zero trust means location grants nothing: identity, scope and revocation are checked every time.",
+          "realWorld": "Flat building networks have let a single compromised device reach controls across a whole site.",
+          "cwe": {
+            "id": "CWE-284",
+            "name": "Improper Access Control"
           }
         }
       }

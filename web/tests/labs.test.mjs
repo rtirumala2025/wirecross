@@ -1,15 +1,17 @@
 /** Curriculum and engine checks. Run with `npm run test:labs` (Node 23.6 or newer). */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import "./loader.mjs";
 import { SOLUTIONS } from "./lab-solutions.mjs";
 
-const { LABS } = await import("@/lib/curriculum/seed-labs");
+const { LABS } = await import("@/lib/curriculum/all-labs");
 const { UNITS } = await import("@/lib/curriculum/units");
 const { verifyPatch } = await import("@/lib/engine/verifier");
 const { checkAnswer, xpFor } = await import("@/lib/engine/coach");
 const { actionLines } = await import("@/lib/engine/simulator");
+const { CATALOG } = await import("@/lib/curriculum/catalog");
+const { loadLab } = await import("@/lib/curriculum/load-lab");
 
 const failures = (result) => result.checks.filter((c) => !c.passed).map((c) => `${c.id}: ${c.detail}`);
 
@@ -99,7 +101,7 @@ test("rule failures always carry a message", () => {
 
 test("flag attempts are told apart", () => {
   const lab = LABS.find((l) => l.slug === "open-telnet-daemon");
-  const status = (input) => checkAnswer(lab, input, LABS).status;
+  const status = (input) => checkAnswer(lab, input, CATALOG).status;
   assert.equal(status("  "), "empty");
   assert.equal(status("telnet_sends_it_all"), "malformed");
   assert.equal(status("FLAG{ssh_default_creds_pwned}"), "other-lab");
@@ -112,8 +114,29 @@ test("coach penalties use the deepest tier only", () => {
 });
 
 test("the backend curriculum export is current", async () => {
-  const { curriculumJson, OUTPUT } = await import("../scripts/export-curriculum.mjs");
+  const { curriculumJson, OUTPUT, catalogSource, CATALOG_OUTPUT } = await import("../scripts/export-curriculum.mjs");
   assert.equal(readFileSync(OUTPUT, "utf8"), await curriculumJson(), "run `npm run export:curriculum`");
+  assert.equal(readFileSync(CATALOG_OUTPUT, "utf8"), await catalogSource(), "run `npm run export:curriculum`");
+});
+
+test("each lab loads from its unit's module and carries tags and a CWE", async () => {
+  for (const lab of LABS) {
+    assert.equal(await loadLab(lab.slug), lab, lab.slug);
+    assert.ok(lab.tags.length > 0, lab.slug);
+    assert.match(lab.debrief.cwe.id, /^CWE-\d+$/, lab.slug);
+    assert.equal(lab.coach.length, 3, lab.slug);
+  }
+  assert.equal(await loadLab("no-such-lab"), undefined);
+});
+
+test("app code never pulls every lab spec into a bundle", () => {
+  for (const dir of ["app", "components", "context", "lib"]) {
+    for (const file of readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true })) {
+      if (!/\.tsx?$/.test(file) || file.endsWith("all-labs.ts")) continue;
+      const source = readFileSync(new URL(`../${dir}/${file}`, import.meta.url), "utf8");
+      assert.ok(!/from\s+["'][^"']*all-labs["']/.test(source), `${dir}/${file}`);
+    }
+  }
 });
 
 test("no rule backtracks badly on a long, hostile file", () => {

@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { AccountControl } from "@/components/AccountControl";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useLab } from "@/context/LabContext";
-import { labsInUnit } from "@/lib/curriculum/seed-labs";
+import { labsInUnit } from "@/lib/curriculum/catalog";
 import { useProgress } from "@/lib/storage/progress-store";
 import type { LabMode } from "@/lib/types";
 

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { LAB_SLUGS } from "@/lib/curriculum/seed-labs";
+import { LAB_SLUGS } from "@/lib/curriculum/catalog";
 import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {

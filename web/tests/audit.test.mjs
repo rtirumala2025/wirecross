@@ -4,7 +4,7 @@ import { test } from "node:test";
 import "./loader.mjs";
 import { SOLUTIONS } from "./lab-solutions.mjs";
 
-const { LABS } = await import("@/lib/curriculum/seed-labs");
+const { LABS } = await import("@/lib/curriculum/all-labs");
 const { verifyPatch } = await import("@/lib/engine/verifier");
 
 const L = Object.fromEntries(LABS.map((l) => [l.slug, l]));

@@ -22,7 +22,7 @@ Simulation Mode must keep working with no network and no environment variables.
 
 ### `web/` layout
 
-- `lib/curriculum/` — the labs (`seed-labs.ts`, plain JSON), units and unlock rules. **New labs are data here; see `docs/LAB_AUTHORING_GUIDE.md`.**
+- `lib/curriculum/` — the labs (`units/unit-0N.ts`, plain JSON), units and unlock rules. App code lists labs from the generated `catalog.ts` and loads one unit with `load-lab.ts`; only tests and scripts import `all-labs.ts`. **New labs are data here; see `docs/LAB_AUTHORING_GUIDE.md`.**
 - `lib/engine/` — `types.ts` (`LabSpec`), `verifier.ts`, `coach.ts`, `simulator.ts`.
 - `lib/types.ts` — graph, log frame and WebSocket contracts.
 - `lib/storage/progress-store.ts` — SSR-safe `localStorage` progress and cloud sync.

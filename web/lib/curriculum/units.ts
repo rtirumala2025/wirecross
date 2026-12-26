@@ -55,4 +55,20 @@ export const UNITS: UnitDef[] = [
     description: "Buses and controllers where a forged message moves something real.",
     track: "iot",
   },
+  {
+    id: "u7",
+    order: 7,
+    slug: "supply-chain-forensics",
+    title: "Supply Chain & Hardware Forensics",
+    description: "What a board gives away once someone holds it.",
+    track: "firmware-rf",
+  },
+  {
+    id: "u8",
+    order: 8,
+    slug: "cloud-to-edge",
+    title: "Cloud-to-Edge IoT Security",
+    description: "Device identity, policies and updates across a whole fleet.",
+    track: "iot",
+  },
 ];

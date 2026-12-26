@@ -4,7 +4,7 @@ import { PcbSkillMap } from "@/components/learn/PcbSkillMap";
 
 export const metadata: Metadata = {
   title: "Skill map · WireCross",
-  description: "Six units of hardware and IoT security labs, from serial snooping to industrial controllers.",
+  description: "Hardware and IoT security labs, from serial snooping to fleets of cloud-connected devices.",
   alternates: { canonical: "/learn" },
 };
 

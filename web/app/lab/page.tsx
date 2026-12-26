@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { findLab } from "@/lib/curriculum/seed-labs";
+import { findLab } from "@/lib/curriculum/catalog";
 
 export const metadata: Metadata = { title: "Lab · WireCross", robots: { index: false } };
 

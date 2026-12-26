@@ -1,5 +1,6 @@
 /** The three-tier Socratic coach and feedback on flag attempts. */
-import type { CoachTier, LabSpec } from "./types";
+import { answerHash } from "./answer-hash";
+import type { CoachTier, LabSpec, LabSummary } from "./types";
 
 export const COACH_TIERS = [
   { tier: 1, title: "Mental model", summary: "The idea behind the bug", penalty: 0 },
@@ -27,13 +28,14 @@ const FORMATS = {
 
 export const answerPlaceholder = (lab: LabSpec) => FORMATS[lab.challenge.format].placeholder;
 
-export function checkAnswer(lab: LabSpec, input: string, allLabs: LabSpec[]): AnswerResult {
+export function checkAnswer(lab: LabSpec, input: string, catalog: LabSummary[]): AnswerResult {
   const value = input.trim();
   const { format, answer, success } = lab.challenge;
   if (value === "") return { status: "empty", message: "Nothing entered yet. Capture it from the log first." };
   if (value === answer) return { status: "correct", message: success };
 
-  const owner = allLabs.find((other) => other.slug !== lab.slug && other.challenge.answer === value);
+  const hash = answerHash(value);
+  const owner = catalog.find((other) => other.slug !== lab.slug && other.answerHash === hash);
   if (owner) {
     return { status: "other-lab", message: `That one belongs to a different lab (${owner.title}).` };
   }

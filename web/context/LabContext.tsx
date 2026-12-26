@@ -10,7 +10,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { LABS } from "@/lib/curriculum/seed-labs";
+import { CATALOG } from "@/lib/curriculum/catalog";
 import { checkAnswer, xpFor, type AnswerResult } from "@/lib/engine/coach";
 import { buildEdges, buildNodes, runAction, type SimulatorApi } from "@/lib/engine/simulator";
 import type { CoachTier, LabProgress, LabSpec, VerifyResult } from "@/lib/engine/types";
@@ -301,7 +301,7 @@ export function LabProvider({ lab, children }: { lab: LabSpec; children: ReactNo
 
   const submitAnswer = useCallback(
     (input: string) => {
-      const answer = checkAnswer(lab, input, LABS);
+      const answer = checkAnswer(lab, input, CATALOG);
       dispatch({ type: "ANSWER", answer });
       if (answer.status !== "correct") return;
       updateLab(lab.slug, () => ({ flagCaptured: true }));

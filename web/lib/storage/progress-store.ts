@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { expireSession, readSession, removeSession, type AuthSession } from "@/lib/auth/session";
 import { useAuth } from "@/lib/auth/useAuth";
-import { LABS, findLab } from "@/lib/curriculum/seed-labs";
+import { CATALOG, findLab } from "@/lib/curriculum/catalog";
 import type { CoachTier, LabProgress, Profile, UserProgress } from "@/lib/engine/types";
 
 const KEY = "wirecross.progress.v2";
@@ -236,6 +236,9 @@ function apiBase(): string | null {
   return value ? value.replace(/\/+$/, "") : null;
 }
 
+/** The API is older than the app and has not heard of this lab yet. */
+class UnknownLab extends Error {}
+
 async function api(
   token: string,
   path: string,
@@ -258,6 +261,7 @@ async function api(
     else removeSession();
     throw new SessionEnded();
   }
+  if (response.status === 404 && path.startsWith("/progress/")) throw new UnknownLab();
   if (!response.ok) throw new Error(`Sync request failed (${response.status}).`);
   const data: unknown = await response.json();
   if (!isRecord(data)) throw new Error("Unexpected sync response.");
@@ -348,7 +352,7 @@ async function syncAll(token: string, sub: string, handle: string): Promise<void
     };
   });
 
-  const stale = LABS.filter(({ slug }) => {
+  const stale = CATALOG.filter(({ slug }) => {
     const mine = snapshot.progress.labs[slug];
     if (!mine) return false;
     const theirs = rows.find((row) => row.labId === slug);
@@ -359,7 +363,12 @@ async function syncAll(token: string, sub: string, handle: string): Promise<void
       mine.coachTier > theirs.coachTierUsed
     );
   });
-  for (const { slug } of stale) await pushLab(token, slug);
+  for (const { slug } of stale) {
+    // One lab the server does not know yet must not stop the rest, or the profile, from saving.
+    await pushLab(token, slug).catch((error: unknown) => {
+      if (!(error instanceof UnknownLab)) throw error;
+    });
+  }
   if (snapshot.progress.profile) await pushProfile(token, handle);
 }
 

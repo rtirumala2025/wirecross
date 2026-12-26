@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check, Lock } from "lucide-react";
 import type { PadInfo } from "@/lib/curriculum/progression";
-import type { LabSpec } from "@/lib/engine/types";
+import type { LabSummary } from "@/lib/engine/types";
 
 /** An octagonal IC package for boss labs, pins on every straight side. */
 function ChipOutline({ className }: { className: string }) {
@@ -19,7 +19,7 @@ function ChipOutline({ className }: { className: string }) {
 }
 
 export interface LabNodePadProps {
-  lab: LabSpec;
+  lab: LabSummary;
   info: PadInfo;
   xpEarned: number;
   /** Which side of the pad its label sits on; "below" centres the node. */

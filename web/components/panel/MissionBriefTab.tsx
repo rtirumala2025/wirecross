@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Circle, ExternalLink } from "lucide-react";
 import { useLab } from "@/context/LabContext";
-import { LABS } from "@/lib/curriculum/seed-labs";
+import { CATALOG } from "@/lib/curriculum/catalog";
 
 const DIFFICULTY = { intro: "Intro", core: "Core", boss: "Boss" };
 
@@ -21,7 +21,7 @@ function Objective({ done, label }: { done: boolean; label: string }) {
 function Debrief() {
   const { lab, record } = useLab();
   const { summary, realWorld, cwe } = lab.debrief;
-  const next = LABS[LABS.findIndex((item) => item.slug === lab.slug) + 1];
+  const next = CATALOG[CATALOG.findIndex((item) => item.slug === lab.slug) + 1];
 
   return (
     <section aria-labelledby="debrief-title" className="rounded-lg border border-hardened p-4">

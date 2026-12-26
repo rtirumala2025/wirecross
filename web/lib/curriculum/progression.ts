@@ -1,6 +1,6 @@
 /** Unlock rules and ranks. Pure functions over saved progress. */
-import type { LabSpec, UserProgress } from "@/lib/engine/types";
-import { LABS, labsInUnit } from "./seed-labs";
+import type { LabSummary, UserProgress } from "@/lib/engine/types";
+import { CATALOG, labsInUnit } from "./catalog";
 import { UNITS } from "./units";
 
 export type PadState = "locked" | "next" | "open" | "completed";
@@ -17,7 +17,7 @@ export interface PadInfo {
  * veteran can test out of Units 1 and 2. With cloud accounts configured, guests stay in Unit 1.
  */
 export function padStates(progress: UserProgress, signInRequired: boolean): Map<string, PadInfo> {
-  const done = (lab: LabSpec) => progress.labs[lab.slug]?.status === "completed";
+  const done = (lab: LabSummary) => progress.labs[lab.slug]?.status === "completed";
   const vet = progress.profile?.skillLevel === "vet";
   const result = new Map<string, PadInfo>();
   let nextTaken = false;
@@ -54,6 +54,8 @@ export const RANKS = [
   { name: "Signal Analyst", xp: 500 },
   { name: "Bus Whisperer", xp: 1200 },
   { name: "Firmware Architect", xp: 2100 },
+  { name: "Silicon Investigator", xp: 3500 },
+  { name: "Fleet Defender", xp: 5000 },
 ] as const;
 
 export function rankFor(xp: number) {
@@ -61,4 +63,4 @@ export function rankFor(xp: number) {
   return { current: RANKS[index], next: RANKS[index + 1] ?? null };
 }
 
-export const MAX_XP = LABS.reduce((total, lab) => total + lab.xp, 0);
+export const MAX_XP = CATALOG.reduce((total, lab) => total + lab.xp, 0);

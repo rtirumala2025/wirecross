@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./loader.mjs";
 
-const { LABS } = await import("@/lib/curriculum/seed-labs");
+const { LABS } = await import("@/lib/curriculum/all-labs");
 const { verifyPatch } = await import("@/lib/engine/verifier");
 const L = Object.fromEntries(LABS.map((lab) => [lab.slug, lab]));
 const run = (slug, name, expect, code) =>

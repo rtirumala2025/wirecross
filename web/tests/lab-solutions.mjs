@@ -175,4 +175,274 @@ void handle(String token, bool on) {
 }
 `),
   ],
+  "i2c-bus-sniffing": [
+    edit(
+      [r`void sendUnlock() {
+  Wire.beginTransmission(LOCK_ADDRESS);
+  Wire.write(UNLOCK_CODE);
+  Wire.endTransmission();
+}`, r`void sendUnlock() {
+  byte challenge[8];
+  Wire.requestFrom(LOCK_ADDRESS, (byte)8);
+  Wire.readBytes(challenge, 8);
+  byte response[32];
+  hmacSha256(response, UNLOCK_CODE, challenge);
+  Wire.beginTransmission(LOCK_ADDRESS);
+  Wire.write(response, 32);
+  Wire.endTransmission();
+}`],
+    ),
+  ],
+  "spi-bus-eavesdrop": [
+    edit([r`  SPI.transfer(CMD_LOAD_KEY);
+  SPI.transfer(RADIO_KEY, sizeof(RADIO_KEY));
+`, ""]),
+  ],
+  "uboot-console": [
+    edit(["bootdelay=3", "bootdelay=-2"], ["recovery=setenv bootargs \${bootargs} init=/bin/sh; boot\n", ""]),
+  ],
+  "http-cleartext-login": [
+    whole(`server {
+    listen 80;
+    server_name camera.local;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name camera.local;
+    ssl_certificate /etc/nginx/tls/camera.crt;
+    ssl_certificate_key /etc/nginx/tls/camera.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location /admin {
+        auth_basic "Camera";
+        auth_basic_user_file /etc/nginx/htpasswd;
+        proxy_pass http://127.0.0.1:8080;
+    }
+}
+`),
+  ],
+  "web-command-injection": [
+    whole(r`import ipaddress
+import subprocess
+
+
+def ping(host):
+    """Called with the text from the diagnostics form."""
+    address = ipaddress.ip_address(host)
+    subprocess.run(["ping", "-c", "1", str(address)], check=False)
+`),
+  ],
+  "snmp-default-community": [
+    edit([r`rocommunity public
+rwcommunity private
+`, `createUser monitor SHA-256 "use-a-long-random-phrase" AES "another-long-random-phrase"
+rouser monitor priv
+`]),
+  ],
+  "timing-side-channel": [
+    edit(
+      [r`bool checkPin(const char* guess) {
+  for (int i = 0; i < 4; i++) {
+    if (guess[i] != PIN[i]) return false;
+    delay(1);   // debounce the relay driver
+  }
+  return true;
+}`, r`int failedAttempts = 0;
+
+bool checkPin(const char* guess) {
+  uint8_t difference = 0;
+  for (int i = 0; i < 4; i++) {
+    difference |= guess[i] ^ PIN[i];
+    delay(1);
+  }
+  return difference == 0;
+}`],
+      [r`    if (checkPin(guess)) openSafe();`, r`    if (failedAttempts >= 5) return;
+    if (checkPin(guess)) openSafe();
+    else failedAttempts++;`],
+    ),
+  ],
+  "static-nonce": [
+    edit(
+      [r`NONCE = bytes(12)
+`, ""],
+      [r`    return AESGCM(KEY).encrypt(NONCE, reading, None)`, r`    nonce = os.urandom(12)
+    return nonce + AESGCM(KEY).encrypt(nonce, reading, None)`],
+    ),
+  ],
+  "format-string-console": [
+    edit([r`Serial.printf(line);`, r`Serial.print(line);`]),
+    edit([r`Serial.printf(line);`, r`Serial.printf("%s", line);`]),
+  ],
+  "length-wraparound": [
+    edit([r`  uint8_t total = len + HEADER;
+  if (total <= sizeof(buf)) {`, r`  if (len <= sizeof(buf) - HEADER) {`]),
+    edit([r`uint8_t total = len + HEADER;`, r`uint16_t total = len + HEADER;`]),
+  ],
+  "ble-just-works": [
+    edit(
+      ["NoInputNoOutput", "KeyboardDisplay"],
+      ["mitm_protection = false", "mitm_protection = true"],
+      ["secure_connections = false", "secure_connections = true"],
+      ["unlock.permission = encrypted", "unlock.permission = authenticated"],
+    ),
+  ],
+  "wifi-deauth": [
+    edit(["wpa_key_mgmt=WPA-PSK", "wpa_key_mgmt=SAE"], ["ieee80211w=0", "ieee80211w=2"]),
+  ],
+  "uds-seed-key": [
+    edit(
+      [r`uint32_t seed = 0x12345678;
+`, r`uint32_t seed;
+int failedAttempts = 0;
+`],
+      [r`  sendSeed(seed);`, r`  seed = hwRandom32();
+  sendSeed(seed);`],
+      [r`  if (key == (seed ^ 0x5A5A5A5A)) {
+    unlockEcu();`, r`  if (failedAttempts >= 3) return;
+  if (key == cmac32(DEVICE_KEY, seed)) {
+    unlockEcu();`],
+      [r`    sendNegative(0x35);`, r`    failedAttempts++;
+    sendNegative(0x35);`],
+    ),
+  ],
+  "fail-safe-heater": [
+    edit(
+      [r`  canBegin(250000);
+}`, r`  canBegin(250000);
+  wdt_enable(WDTO_1S);
+}
+
+unsigned long lastCommand = 0;`],
+      [r`  Command command;
+  if (canRead(command)) {
+    digitalWrite(HEATER_PIN, command.heaterOn ? HIGH : LOW);
+  }`, r`  wdt_reset();
+  Command command;
+  if (canRead(command)) {
+    lastCommand = millis();
+    digitalWrite(HEATER_PIN, command.heaterOn ? HIGH : LOW);
+  }
+  if (millis() - lastCommand > TIMEOUT_MS) {
+    digitalWrite(HEATER_PIN, LOW);
+  }`],
+    ),
+  ],
+  "debug-pin-enumeration": [
+    edit(
+      ["debug.jtag = enabled", "debug.jtag = disabled"],
+      ["debug.swd = enabled", "debug.swd = disabled"],
+      ["debug.uart_shell = enabled", "debug.uart_shell = disabled"],
+      ["fuses.locked = false", "fuses.locked = true"],
+    ),
+  ],
+  "bootloader-downgrade": [
+    edit([r`  if (!verifySignature(img)) return;
+`, r`  if (!verifySignature(img)) return;
+  if (img.version < installedVersion) return;
+`]),
+    edit([r`  flashImage(img);
+  EEPROM.put(0, img.version);`, r`  if (img.version >= installedVersion) {
+    flashImage(img);
+    EEPROM.put(0, img.version);
+  }`]),
+  ],
+  "flash-dump-secrets": [
+    whole(`CONFIG_SECURE_FLASH_ENC_ENABLED=y
+CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y
+CONFIG_NVS_ENCRYPTION=y
+CONFIG_SECURE_DISABLE_ROM_DL_MODE=y
+`),
+  ],
+  "tamper-switch-bypass": [
+    edit(
+      [r`void loop() {
+  // The old switch pulled this LOW when the lid opened.
+  if (digitalRead(TAMPER_PIN) == LOW) {
+    wipeKeys();
+    return;
+  }
+  serveRequests();
+}`, r`void loop() {
+  if (EEPROM.read(0) == 1) return;
+  if (digitalRead(TAMPER_PIN) == HIGH) {
+    EEPROM.write(0, 1);
+    wipeKeys();
+    return;
+  }
+  serveRequests();
+}`],
+    ),
+  ],
+  "signed-boot-chain": [
+    whole(r`void boot() {
+  Key key = readOtpKey();
+  Image kernel = load(KERNEL_SLOT);
+  if (verifyImage(kernel, key) != VERIFIED) {
+    halt();
+    return;
+  }
+  bootKernel(kernel);
+
+  Image app = load(APP_SLOT);
+  if (verifyImage(app, key) != VERIFIED) {
+    halt();
+    return;
+  }
+  startApp(app);
+}
+`),
+  ],
+  "device-shadow-injection": [
+    whole(`connect = client/\${iot:Connection.Thing.ThingName}
+publish = $aws/things/\${iot:Connection.Thing.ThingName}/shadow/update
+subscribe = $aws/things/\${iot:Connection.Thing.ThingName}/shadow/update/delta
+`),
+  ],
+  "hardcoded-mqtt-certs": [
+    edit(
+      [r`FLEET_KEY = """-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49
+-----END PRIVATE KEY-----"""
+
+
+`, ""],
+      [r`    load_key_from_string(context, FLEET_KEY)
+    client = mqtt.Client(client_id="sensor")`, r`    context.load_cert_chain("/var/lib/agent/device.pem", "/var/lib/agent/device.key")
+    client = mqtt.Client(client_id=device_id)`],
+    ),
+  ],
+  "ota-mitm-downgrade": [
+    edit([r`    manifest = requests.get(BASE + "/manifest.json", verify=False).json()
+    image = requests.get(manifest["url"], verify=False).content
+    flash(image)`, r`    manifest = requests.get(BASE + "/manifest.json", timeout=10).json()
+    if manifest["version"] <= INSTALLED:
+        return
+    image = requests.get(manifest["url"], timeout=60).content
+    if not verify_signature(image, manifest["signature"], PUBLIC_KEY):
+        raise ValueError("bad signature")
+    flash(image)`]),
+  ],
+  "edge-api-idor": [
+    edit([r`    device.unlock()`, r`    if device.owner_id != user.id:
+        return "forbidden", 403
+
+    device.unlock()`]),
+    edit([r`db.get_device(device_id)`, r`db.get_device(device_id, owner=user.id)`]),
+  ],
+  "zero-trust-fleet": [
+    whole(`listener 8883
+cafile /etc/gateway/ca.pem
+certfile /etc/gateway/server.pem
+keyfile /etc/gateway/server.key
+crlfile /etc/gateway/revoked.pem
+allow_anonymous false
+require_certificate true
+use_identity_as_username true
+pattern readwrite site/%u/#
+commands.require_signature = true
+`),
+  ],
 };

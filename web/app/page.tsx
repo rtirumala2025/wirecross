@@ -5,10 +5,10 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { ArduinoIcon, RaspberryPiIcon } from "@/components/icons/HardwareIcons";
 import { AccountLink } from "@/components/account/AccountLink";
 import { DeletedNotice } from "@/components/account/DeletedNotice";
-import { LABS, labsInUnit } from "@/lib/curriculum/seed-labs";
+import { CATALOG, labsInUnit } from "@/lib/curriculum/catalog";
 import { UNITS } from "@/lib/curriculum/units";
 
-const LAB_COUNT = LABS.length;
+const LAB_COUNT = CATALOG.length;
 const REPO = "https://github.com/rtirumala2025/wirecross";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };

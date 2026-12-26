@@ -1,14 +1,14 @@
 import type { PadInfo } from "@/lib/curriculum/progression";
-import { labsInUnit } from "@/lib/curriculum/seed-labs";
+import { labsInUnit } from "@/lib/curriculum/catalog";
 import { TRACKS } from "@/lib/curriculum/units";
-import type { LabSpec, UnitDef, UserProgress } from "@/lib/engine/types";
+import type { LabSummary, UnitDef, UserProgress } from "@/lib/engine/types";
 import { LabNodePad } from "./LabNodePad";
 
 const ROW = 120;
 const FIRST_Y = 56;
 
 /** Pad centre on a 320px-wide board: labs zigzag, bosses sit in the middle. */
-function centre(lab: LabSpec, index: number) {
+function centre(lab: LabSummary, index: number) {
   return { x: lab.difficulty === "boss" ? 160 : index % 2 === 0 ? 48 : 272, y: FIRST_Y + index * ROW };
 }
 
@@ -41,7 +41,7 @@ export function UnitRail({
   const points = labs.map(centre);
   const traces = points.slice(1).map((point, index) => route(points[index], point));
   const height = (points.at(-1)?.y ?? FIRST_Y) + 128;
-  const pad = (lab: LabSpec, label: "right" | "left" | "below") => (
+  const pad = (lab: LabSummary, label: "right" | "left" | "below") => (
     <LabNodePad lab={lab} info={pads.get(lab.slug)!} xpEarned={progress.labs[lab.slug]?.xpEarned ?? 0} label={label} />
   );
 

@@ -1,18 +1,21 @@
 # Lab authoring guide
 
-A lab is one plain-JSON `LabSpec` in `web/lib/curriculum/seed-labs.ts`. No functions, no
-component changes. The types are in `web/lib/engine/types.ts`; copy the closest existing lab.
+A lab is one plain-JSON `LabSpec` in its unit's module, `web/lib/curriculum/units/unit-0N.ts`.
+No functions, no component changes. The types are in `web/lib/engine/types.ts`; copy the closest existing lab.
 
 ## Add a lab
 
-1. Append the spec to `LABS`, after the other labs of its unit. `order` runs 1, 2, 3… and the
-   unit's last lab is its `boss`, so a new lab usually goes before the boss.
+1. Add the spec to that module's `labs`. `order` runs 1, 2, 3… and the unit's last lab is its
+   `boss`, so a new lab usually goes before the boss.
 2. Add at least one reference fix to `web/tests/lab-solutions.mjs`.
 3. From `web/`:
 
 ```bash
 npm run export:curriculum
 ```
+
+This rewrites `backend/src/curriculum.json` and `web/lib/curriculum/catalog.generated.ts`, the
+listing the app uses so that no page has to load every lab.
 
 ```bash
 npm run test:labs && npm run lint && npm run build
@@ -21,13 +24,15 @@ npm run test:labs && npm run lint && npm run build
 4. Play it at `/lab/<slug>`. Redeploy the backend (`backend/README.md`) so the API knows the id
    and its XP; until then `PUT /progress/<slug>` returns 404.
 
-A new unit also needs an entry in `units.ts` (`track` is `embedded`, `iot` or `firmware-rf`).
+A new unit also needs an entry in `units.ts` (`track` is `embedded`, `iot` or `firmware-rf`), a
+line in `load-lab.ts` and one in `all-labs.ts`.
 
 ## Fields
 
 | Field | Notes |
 | --- | --- |
 | `slug` | URL and progress key. Never rename a published one. |
+| `tags` | Protocols and hardware, such as `UART`, `MQTT` or `OTA`, for search and filters. |
 | `xp` | Existing labs use 100 (intro), 150 (core), 250 (boss). Ranks are in `progression.ts`. |
 | `brief` | `context`, `attack`, `defense`, and the node to inspect first. |
 | `nodes`, `edges` | Topology. `kind`: `arduino`, `raspberry-pi`, `mac-mini`, `router`, `host`, `service`, `logic-probe`. Start vulnerable things as `status: "vulnerable"`. Space nodes about 420px apart. |

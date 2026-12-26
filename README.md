@@ -6,7 +6,7 @@ WireCross is a hands-on offensive and defensive hardware and IoT security lab th
 
 ## Curriculum
 
-18 labs in 6 units, each a JSON spec with a topology, attack actions, a flag or PIN, a patch checker, a three-tier coach and a debrief.
+42 labs in 8 units, each a JSON spec with a topology, attack actions, a flag or PIN, a patch checker, a three-tier coach and a debrief.
 
 | Unit | Labs |
 | --- | --- |
@@ -73,7 +73,7 @@ cd pi-bridge && .venv/bin/python -m unittest test_bridge -v
 
 **Works now (browser simulation):**
 
-- The 18 labs, played at `/lab/<slug>`: run the actions, submit the flag, patch the code and see each security property pass or fail
+- The 42 labs, played at `/lab/<slug>`: run the actions, submit the flag, patch the code and see each security property pass or fail
 - Onboarding at `/onboarding`, the skill map at `/learn`, XP, ranks and streaks
 - Guest progress in `localStorage`; old `/lab?scenario=` links redirect
 - Light and dark themes
