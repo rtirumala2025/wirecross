@@ -5,6 +5,7 @@ import { ArrowRight, Flame } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { KIND } from "@/components/path/kinds";
 import { getCognitoConfig } from "@/lib/auth/cognito";
+import { UNITS } from "@/lib/curriculum/units";
 import type { Lesson } from "@/lib/path/build-lesson";
 import { slugOf } from "@/lib/path/load-drills";
 import { CHECK_PASS, findStep, nextStep } from "@/lib/path/steps";
@@ -31,20 +32,28 @@ export function LessonResult({
   const missed = lesson.questions.filter((question) => !results[question.id]);
   const right = lesson.questions.length - missed.length;
   const score = Math.round((right / lesson.questions.length) * 100);
-  const retry = findStep(id)?.kind === "check" && score < CHECK_PASS;
+  const step = findStep(id);
+  const retry = step?.kind === "check" && score < CHECK_PASS;
   const next = nextStep(progress, accountsAvailable && authState !== "signed-in");
+  const finished = step?.kind === "check" && !retry ? UNITS.find((unit) => unit.id === step.unitId) : undefined;
   // A failed check points back to the drills behind the missed questions.
   const again = retry ? [...new Set(missed.map((question) => slugOf(question.id)))].flatMap((slug) => findStep(`drill-${slug}`) ?? []) : [];
 
   return (
     <div className="panel-enter flex flex-1 flex-col">
       <h2 ref={heading} tabIndex={-1} className="mt-3 text-[28px] leading-9 font-semibold tracking-tight outline-none">
-        {retry ? "Close. Go again" : missed.length === 0 ? "All right, first try" : "Lesson done"}
+        {retry ? "Close. Go again" : finished ? `Unit ${finished.order} complete` : missed.length === 0 ? "All right, first try" : "Lesson done"}
       </h2>
       <p className="mt-1 text-[15px] text-muted tabular-nums">
         {right} of {lesson.questions.length} right on the first try
         {retry && `. ${CHECK_PASS}% passes`}
       </p>
+
+      {finished && (
+        <p className="mt-4 text-[15px] leading-[22px]">
+          You finished {finished.title}, unit {finished.order} of {UNITS.length}.
+        </p>
+      )}
 
       <p className="mt-5 flex items-center gap-2 rounded-lg border border-line-hover bg-panel px-4 py-3 text-[15px] font-semibold tabular-nums">
         <Flame className="size-5 text-copper" aria-hidden />
