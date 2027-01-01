@@ -29,7 +29,7 @@ export function FinishChapter({ chapter, course, next, lab }: { chapter: string;
           </p>
           {lab && (
             <Link href={`/lesson/drill-${lab}`} className={PRIMARY}>
-              Practice it: 4 questions
+              Practice it with a short drill
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           )}
