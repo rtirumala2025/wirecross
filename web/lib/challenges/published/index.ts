@@ -14,6 +14,9 @@ import silentPump from "./silent-pump";
 import fanSpeedLimit from "./fan-speed-limit";
 import numberedUnlock from "./numbered-unlock";
 import pinWithLockout from "./pin-with-lockout";
+import oneSlotTooFar from "./one-slot-too-far";
+import anyoneCanChangeIt from "./anyone-can-change-it";
+import overTheTop from "./over-the-top";
 
 /** Keyed by slug, in the order they are listed. */
 export const PUBLISHED: Record<string, Challenge> = {
@@ -31,4 +34,7 @@ export const PUBLISHED: Record<string, Challenge> = {
   "fan-speed-limit": fanSpeedLimit,
   "numbered-unlock": numberedUnlock,
   "pin-with-lockout": pinWithLockout,
+  "one-slot-too-far": oneSlotTooFar,
+  "anyone-can-change-it": anyoneCanChangeIt,
+  "over-the-top": overTheTop,
 };

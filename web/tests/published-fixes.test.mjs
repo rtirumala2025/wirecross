@@ -11,6 +11,7 @@ const HALF_FIXES = {
   "numbered-unlock": [["number <= lastNumber", "number == lastNumber"], ["number <= lastNumber", "number < lastNumber"]],
   "silent-pump": [["  if (millis() - lastWord > TIMEOUT_MS) running = false;\n", ""]],
   "pin-with-lockout": [["wrong = EEPROM.read(0);", "wrong = 0;"], ["if (millis() < lockedUntil)", "if (wrong > 99)"]],
+  "anyone-can-change-it": [[" || !rest.startsWith(pin + \" \")", ""], ["rest.length() != 9 || ", ""]],
   "forgetful-alarm": [["      EEPROM.update(0, 0);\n", ""], ["alarm = EEPROM.read(0) == 1;", "alarm = EEPROM.read(0);"]],
 };
 
