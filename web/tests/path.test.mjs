@@ -174,3 +174,12 @@ test("minutes today add up the steps finished that day", async () => {
   assert.equal(minutesOn(progress, "2027-01-01", dayOf), 14);
   assert.equal(minutesOn(progress, "2027-01-02", dayOf), 0);
 });
+
+test("weak topics are ranked by misses and drop once learned", async () => {
+  const { weakTopics } = await import("../lib/path/record.ts");
+  const { emptyProgress } = await import("../lib/storage/clean.ts");
+  const progress = emptyProgress();
+  const card = (box, missed) => ({ box, due: "2027-01-02", missed });
+  progress.path.cards = { "uart-snooping.1": card(1, 1), "baud-rate-mismatch.1": card(1, 3), "jtag-nothing.1": card(1, 9), "uart-snooping.2": card(4, 5), "word:hardware-basics.bit": card(1, 7) };
+  assert.deepEqual(weakTopics(progress).map((step) => step.id), ["drill-baud-rate-mismatch", "drill-uart-snooping"]);
+});

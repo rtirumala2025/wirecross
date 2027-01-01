@@ -1,6 +1,6 @@
 /** What someone has done so far, worked out from their saved progress. */
 import type { UserProgress } from "@/lib/engine/types";
-import { PATH, stepDone } from "@/lib/path/steps";
+import { PATH, stepDone, type PathStep } from "@/lib/path/steps";
 import { addDays } from "@/lib/path/session";
 
 /** The longest run of days, forgiving one missed day the same way the streak does. */
@@ -25,6 +25,20 @@ export function minutesOn(progress: UserProgress, day: string, dayOf: (iso: stri
     const at = step.kind === "lab" ? progress.labs[step.slugs[0]]?.completedAt : progress.path.steps[step.id]?.doneAt;
     return at && dayOf(at) === day ? total + step.minutes : total;
   }, 0);
+}
+
+/** The topics whose questions are still going wrong, worst first. Word cards are left to the word games. */
+export function weakTopics(progress: UserProgress, limit = 3): PathStep[] {
+  const misses = new Map<string, number>();
+  for (const [id, card] of Object.entries(progress.path.cards)) {
+    if (card.missed === 0 || card.box >= 3) continue;
+    const slug = id.slice(0, id.lastIndexOf("."));
+    misses.set(slug, (misses.get(slug) ?? 0) + card.missed);
+  }
+  return [...misses]
+    .sort((a, b) => b[1] - a[1])
+    .flatMap(([slug]) => PATH.find((step) => step.id === `drill-${slug}`) ?? [])
+    .slice(0, limit);
 }
 
 export function record(progress: UserProgress) {
