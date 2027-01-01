@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Cpu } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { ArduinoIcon, RaspberryPiIcon } from "@/components/icons/HardwareIcons";
+import { BreakThis } from "@/components/landing/BreakThis";
 import { AccountLink } from "@/components/account/AccountLink";
 import { DeletedNotice } from "@/components/account/DeletedNotice";
 import { CATALOG, labsInUnit } from "@/lib/curriculum/catalog";
@@ -89,66 +89,33 @@ function Nav() {
   );
 }
 
-function Board() {
-  const device = "flex items-center gap-3 rounded-lg border border-line-hover bg-panel px-3 py-2.5";
-  return (
-    <figure aria-label="Example: a logic probe reads a debug PIN from the serial link between an Arduino and a Raspberry Pi" className="m-0 overflow-hidden rounded-lg border border-line-hover bg-terminal">
-      <div className="flex items-stretch p-4">
-        <div className={`${device} min-w-0`}>
-          <ArduinoIcon status="vulnerable" className="size-9 shrink-0 text-muted" />
-          <p className="min-w-0 text-[13px] leading-4 font-semibold">
-            Arduino Uno<span className="block pt-1 font-mono text-xs font-normal text-muted">TX</span>
-          </p>
-        </div>
-        <div aria-hidden className="relative flex min-w-12 flex-1 items-center">
-          <span className="h-px w-full bg-copper" />
-          <span className="absolute left-1/2 -translate-x-1/2 rounded-md border border-copper bg-terminal px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-copper">
-            115200
-          </span>
-        </div>
-        <div className={`${device} min-w-0`}>
-          <RaspberryPiIcon className="size-9 shrink-0 text-muted" />
-          <p className="min-w-0 text-[13px] leading-4 font-semibold">
-            Raspberry Pi<span className="block pt-1 font-mono text-xs font-normal text-muted">RX</span>
-          </p>
-        </div>
-      </div>
-      <pre className="border-t border-line px-4 py-3 font-mono text-xs leading-5 whitespace-pre-wrap text-muted">
-        <span className="block">RX  1234</span>
-        <span className="block text-fg">TX  [DEBUG] comparing 1234 with ****</span>
-        <span className="block">Your job: read the PIN, then stop the leak.</span>
-      </pre>
-    </figure>
-  );
-}
-
 function Hero() {
   return (
-    <section className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:py-20 lg:grid-cols-[1fr_1.05fr] lg:items-center">
+    <section className="mx-auto grid max-w-6xl gap-8 px-5 py-8 md:py-20 lg:grid-cols-[1fr_1.05fr] lg:items-center">
       <div>
         <h1 className="text-[40px] leading-[1.02] font-semibold tracking-[-0.035em] md:text-[56px]">
           TryHackMe for Hardware.
         </h1>
-        <p className="mt-5 max-w-lg text-[17px] leading-7 text-muted">
-          Intercept UART signals, exploit weak SSH configs and replay serial frames against simulated devices.
-          Then patch the firmware and watch the fix hold.
+        <p className="mt-4 max-w-lg text-[17px] leading-7 text-muted">
+          Learn how hardware gets hacked, and how to fix it, in about 10 minutes a day. Break the safe on this page to
+          see how it works.
         </p>
         <Link
           href="/path"
-          className="mt-8 inline-flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:bg-copper-hover"
+          className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:bg-copper-hover"
         >
           Start learning
           <ArrowRight className="size-4" aria-hidden />
         </Link>
-        <p className="mt-4 flex flex-wrap gap-x-5 text-[13px] text-muted">
+        <p className="mt-2 flex flex-wrap gap-x-5 text-[13px] text-muted">
           <Link href="/onboarding" className="py-2 underline hover:text-fg">Find your level</Link>
           <a href={REPO} target="_blank" rel="noopener noreferrer" className="py-2 underline hover:text-fg">
             View source<span className="sr-only"> (opens in a new tab)</span>
           </a>
-          <span className="py-2">Runs in your browser. No hardware needed.</span>
+          <span className="py-2">Free. No hardware or sign-in needed.</span>
         </p>
       </div>
-      <Board />
+      <BreakThis />
     </section>
   );
 }
