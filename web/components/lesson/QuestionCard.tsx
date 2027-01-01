@@ -133,6 +133,14 @@ export function QuestionCard({
             >
               Continue
             </button>
+            <a
+              href={`https://github.com/rtirumala2025/wirecross/issues/new?title=${encodeURIComponent(`Question ${question.id}: `)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 flex min-h-8 items-center justify-center text-xs text-muted underline underline-offset-2 hover:text-fg"
+            >
+              Something wrong here? Report it on GitHub<span className="sr-only"> (opens in a new tab)</span>
+            </a>
           </div>
         )}
       </div>
