@@ -21,6 +21,8 @@ import nothingIsZero from "./nothing-is-zero";
 import trustingTheBadge from "./trusting-the-badge";
 import leftOpen from "./left-open";
 import closeEnough from "./close-enough";
+import pressedReadsLow from "./pressed-reads-low";
+import stillThere from "./still-there";
 
 /** Keyed by slug, in the order they are listed. */
 export const PUBLISHED: Record<string, Challenge> = {
@@ -45,4 +47,6 @@ export const PUBLISHED: Record<string, Challenge> = {
   "trusting-the-badge": trustingTheBadge,
   "left-open": leftOpen,
   "close-enough": closeEnough,
+  "pressed-reads-low": pressedReadsLow,
+  "still-there": stillThere,
 };
