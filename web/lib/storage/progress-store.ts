@@ -153,10 +153,16 @@ function subscribe(listener: () => void) {
   const onStorage = (event: StorageEvent) => {
     if (event.key === KEY) publish(read());
   };
+  // A tab left open overnight must not keep showing yesterday's streak.
+  const onReturn = () => {
+    if (document.visibilityState === "visible" && snapshot.hydrated && snapshot.today !== localDay()) publish(snapshot.progress);
+  };
   window.addEventListener("storage", onStorage);
+  document.addEventListener("visibilitychange", onReturn);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);
+    document.removeEventListener("visibilitychange", onReturn);
   };
 }
 
@@ -182,7 +188,9 @@ export function updateLab(slug: string, change: (current: LabProgress) => Partia
 export function recordActivity(): void {
   updateProgress((progress) => {
     const today = localDay();
-    if (progress.lastActiveOn === today) return progress;
+    // A clock set back a day or two must not count the same days again.
+    const last = progress.lastActiveOn;
+    if (last !== null && last >= today && last <= localDay(2)) return progress;
     const streakDays = streakAlive(progress.lastActiveOn) ? progress.streakDays + 1 : 1;
     const activeDays = [...progress.path.activeDays, today].slice(-MAX_ACTIVE_DAYS);
     return { ...progress, streakDays, lastActiveOn: today, path: { ...progress.path, activeDays } };

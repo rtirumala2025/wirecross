@@ -71,3 +71,16 @@ test("odd keys are dropped instead of changing what the object is", async () => 
   assert.equal(steps.doneAt, undefined);
   assert.deepEqual(Object.keys(steps), []);
 });
+
+test("merging keeps project code and misses in either order", () => {
+  const mine = emptyProgress();
+  const theirs = emptyProgress();
+  mine.path.projects.door = { code: "my code", stage: 3 };
+  theirs.path.projects.door = { code: null, stage: 4 };
+  mine.path.cards.q = { box: 3, due: "2027-01-20", missed: 0 };
+  theirs.path.cards.q = { box: 0, due: "2027-01-02", missed: 2 };
+  for (const merged of [mergeProgress(mine, theirs), mergeProgress(theirs, mine)]) {
+    assert.deepEqual(merged.path.projects.door, { code: "my code", stage: 4 });
+    assert.equal(merged.path.cards.q.missed, 2);
+  }
+});

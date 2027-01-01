@@ -67,9 +67,12 @@ export function mergeProgress(mine: UserProgress, theirs: UserProgress): UserPro
     path: {
       steps: mergeRecords(mine.path.steps, theirs.path.steps, (x, y) => ({ doneAt: x.doneAt < y.doneAt ? x.doneAt : y.doneAt, best: Math.max(x.best, y.best) })),
       // The side used last knows best what has been forgotten.
-      cards: mergeRecords(mine.path.cards, theirs.path.cards, (x, y) => (theirsNewer ? y : x)),
+      cards: mergeRecords(mine.path.cards, theirs.path.cards, (x, y) => ({ ...(theirsNewer ? y : x), missed: Math.max(x.missed, y.missed) })),
       activeDays: [...new Set([...mine.path.activeDays, ...theirs.path.activeDays])].sort().slice(-MAX_ACTIVE_DAYS),
-      projects: mergeRecords(mine.path.projects, theirs.path.projects, (x, y) => (y.stage > x.stage ? y : { ...x, code: x.code ?? y.code })),
+      projects: mergeRecords(mine.path.projects, theirs.path.projects, (x, y) => {
+        const [further, other] = y.stage > x.stage ? [y, x] : [x, y];
+        return { ...further, code: further.code ?? other.code };
+      }),
     },
   };
 }
