@@ -5,6 +5,8 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { buildLesson, type Lesson } from "@/lib/path/build-lesson";
 import { findStep } from "@/lib/path/steps";
+import { findLab } from "@/lib/curriculum/catalog";
+import { UNITS } from "@/lib/curriculum/units";
 import type { Question } from "@/lib/path/types";
 import { finishLesson, hydrateProgress, localDay, recordAnswer } from "@/lib/storage/progress-store";
 import { LessonResult } from "./LessonResult";
@@ -49,6 +51,8 @@ export function LessonPlayer({ id }: { id: string }) {
   }, [id, round]);
 
   const title = findStep(id)?.title ?? "Practice";
+  const lab = id.startsWith("drill-") ? findLab(id.slice(6)) : undefined;
+  const unit = UNITS.find((item) => item.id === lab?.unitId);
 
   function answer(question: Question, correct: boolean) {
     if (!run || question.id in run.results) return;
@@ -114,7 +118,7 @@ export function LessonPlayer({ id }: { id: string }) {
               </Link>
             </div>
           ) : run.stage === "primer" && run.lesson.primer ? (
-            <PrimerCard primer={run.lesson.primer} onStart={() => setRun({ ...run, stage: "questions" })} />
+            <PrimerCard primer={run.lesson.primer} more={lab && unit ? `/courses/${unit.slug}/${lab.slug}` : undefined} onStart={() => setRun({ ...run, stage: "questions" })} />
           ) : run.stage === "questions" ? (
             <QuestionCard
               key={run.turn}
