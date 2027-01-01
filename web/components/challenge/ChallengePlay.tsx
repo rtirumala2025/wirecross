@@ -85,6 +85,7 @@ function Brief({ challenge, solved, reward, children }: { challenge: Challenge; 
 }
 
 type Reward = (sent: number) => React.ReactNode;
+type Others = { slug: string; title: string }[];
 
 function OnBoard({ challenge, solved, code, reward, onCode, onSolved }: { challenge: BreakChallenge | FixChallenge; solved: boolean; code: string; reward?: Reward; onCode: (code: string) => void; onSolved: () => void }) {
   const { kind, parts } = challenge;
@@ -219,13 +220,13 @@ function OnBoard({ challenge, solved, code, reward, onCode, onSolved }: { challe
   );
 }
 
-function OnBench({ challenge, solved, onSolved }: { challenge: HardwareChallenge; solved: boolean; onSolved: () => void }) {
+function OnBench({ challenge, solved, reward, onSolved }: { challenge: HardwareChallenge; solved: boolean; reward?: React.ReactNode; onSolved: () => void }) {
   const [answer, setAnswer] = useState("");
   const [wrong, setWrong] = useState(false);
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-xl">
-        <Brief challenge={challenge} solved={solved}>
+        <Brief challenge={challenge} solved={solved} reward={reward}>
           <h2 className="mt-6 text-[15px] font-semibold">You need</h2>
           <ul className="mt-2 list-disc pl-5 text-[15px] leading-[22px] marker:text-muted">
             {challenge.needs.map((item, index) => (
@@ -270,12 +271,18 @@ function OnBench({ challenge, solved, onSolved }: { challenge: HardwareChallenge
 }
 
 /** Plays one challenge. Without a slug it came from a link, so nothing about it is saved. */
-export function ChallengePlay({ challenge, slug, banner, reward }: { challenge: Challenge; slug: string | null; banner?: React.ReactNode; reward?: Reward }) {
+export function ChallengePlay({ challenge, slug, banner, reward, others }: { challenge: Challenge; slug: string | null; banner?: React.ReactNode; reward?: Reward; others?: Others }) {
   const { progress } = useProgress();
   const [local, setLocal] = useState<{ solved: boolean; code: string | null }>({ solved: false, code: null });
   const starter = challenge.kind === "hardware" ? "" : challenge.code;
   const code = (slug && challenge.kind === "fix" ? progress.path.projects[challengeCodeKey(slug)]?.code : local.code) ?? starter;
   const solved = local.solved;
+  const next = others?.find((other) => !progress.path.steps[challengeStepId(other.slug)]);
+  const onward = next && (
+    <Link href={`/challenges/${next.slug}`} className={`mt-4 ${PRIMARY}`}>
+      Next: {next.title}
+    </Link>
+  );
 
   const [onSolved] = useState(() => () => {
     setLocal((now) => (now.solved ? now : { ...now, solved: true }));
@@ -296,13 +303,13 @@ export function ChallengePlay({ challenge, slug, banner, reward }: { challenge: 
       </header>
       {banner}
       {challenge.kind === "hardware" ? (
-        <OnBench challenge={challenge} solved={solved} onSolved={onSolved} />
+        <OnBench challenge={challenge} solved={solved} reward={onward} onSolved={onSolved} />
       ) : (
         <OnBoard
           challenge={challenge}
           solved={solved}
           code={code}
-          reward={reward}
+          reward={reward ?? (onward ? () => onward : undefined)}
           onCode={(next) => (slug ? updateProject(challengeCodeKey(slug), { code: next }) : setLocal((now) => ({ ...now, code: next })))}
           onSolved={onSolved}
         />

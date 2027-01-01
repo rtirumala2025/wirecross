@@ -21,5 +21,8 @@ export default async function ChallengePage({ params }: PageProps<"/challenges/[
   const { slug } = await params;
   const challenge = find(slug);
   if (!challenge) notFound();
-  return <ChallengePlay challenge={challenge} slug={slug} />;
+  // The rest of the list, starting after this one.
+  const all = Object.entries(PUBLISHED).map(([other, { title }]) => ({ slug: other, title }));
+  const at = all.findIndex((entry) => entry.slug === slug);
+  return <ChallengePlay challenge={challenge} slug={slug} others={[...all.slice(at + 1), ...all.slice(0, at)]} />;
 }
