@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BoardControls } from "@/components/board/BoardControls";
+import { Parts } from "@/components/board/Parts";
 import { SerialMonitor } from "@/components/board/SerialMonitor";
 import { useBoard } from "@/components/board/useBoard";
 import { CodeEditor } from "@/components/CodeEditor";
@@ -100,17 +101,7 @@ function Workspace({ project }: { project: Project }) {
               onPower={() => runner.powerCycle()}
               onErase={() => runner.eraseMemory()}
             />
-            {project.parts.map(({ pin, label, on, off }) => {
-              const high = state.pins[pin] > 0;
-              return (
-                <p key={pin} className="flex items-center gap-2 text-[13px]">
-                  <span aria-hidden className={`size-4 rounded-full border-2 ${high ? "border-gold bg-gold" : "border-line-hover"}`} />
-                  <span className="font-medium">{label}</span>
-                  <span className="text-muted">{high ? on : off}</span>
-                  <span className="ml-auto font-mono text-xs text-muted">pin {pin}</span>
-                </p>
-              );
-            })}
+            <Parts parts={project.parts} state={state} onInput={runner.setInput} />
             {fault && <Problem {...fault} />}
           </div>
           <SerialMonitor state={state} onSend={(line) => runner.send(line)} tryLines={project.tryLines} />

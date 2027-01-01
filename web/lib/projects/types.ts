@@ -1,5 +1,6 @@
 /** A guided build: one sketch that grows through stages, each proven by running it. */
 import type { Line } from "@/lib/engine/types";
+import type { Part } from "@/lib/sim/parts";
 
 export interface CheckResult {
   label: string;
@@ -48,8 +49,7 @@ export interface ProjectSummary {
 export interface Project extends ProjectSummary {
   file: string;
   starter: string;
-  /** Named parts on the board, by pin. */
-  parts: { pin: number; label: string; on: string; off: string }[];
+  parts: Part[];
   /** Lines worth trying in the serial monitor. */
   tryLines: string[];
   stages: Stage[];

@@ -277,7 +277,7 @@ void loop() {
   }
 }
 `,
-  parts: [{ pin: LOCK, label: "Door", on: "Open", off: "Locked" }],
+  parts: [{ kind: "led", pin: LOCK, label: "Door" }],
   tryLines: [CODE, "1234", "HELLO"],
   hardware: ["Arduino Uno", "USB cable", "LED and 220 Ω resistor on pin 8, standing in for the lock", "Never switch a real lock or a motor straight from a pin"],
   stages: [

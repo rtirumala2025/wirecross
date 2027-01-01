@@ -133,6 +133,7 @@ export class Machine {
   now = 0;
   fault: Fault | null = null;
   readonly eeprom: Uint8Array;
+  /** What each pin is driven to, 0 to 255. HIGH is 255. */
   readonly pins = new Array<number>(PINS).fill(0);
 
   private readonly program: Program;
@@ -781,7 +782,7 @@ export class Machine {
         takes(2);
         const pin = this.pin(values[0], line);
         if (this.modes[pin] !== 1) this.fail(`Pin ${pin} is not an output. Call pinMode(${pin}, OUTPUT) in setup().`, line);
-        this.writePin(pin, n(1) ? 1 : 0);
+        this.writePin(pin, n(1) ? 255 : 0);
         return VOID;
       }
       case "analogWrite": {

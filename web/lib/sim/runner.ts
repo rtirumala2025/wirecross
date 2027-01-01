@@ -100,10 +100,11 @@ export class BoardRunner {
     this.tick();
   }
 
-  setInput(pin: number, value: number | null) {
+  /** An arrow, so parts can be handed it directly. */
+  setInput = (pin: number, value: number | null) => {
     this.inputs.set(pin, value);
     this.machine?.setInput(pin, value);
-  }
+  };
 
   /** Stops the clock. Call when the board leaves the page. */
   halt = () => clearInterval(this.timer);
