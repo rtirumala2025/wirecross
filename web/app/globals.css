@@ -199,3 +199,15 @@
     }
   }
 }
+
+/* Paper is white and browsers drop backgrounds, so dark-theme text would vanish. */
+@media print {
+  :root,
+  :root[data-theme="light"] {
+    --color-canvas: #ffffff;
+    --color-fg: #1b1a14;
+    --color-muted: #46433a;
+    --color-line: #bcb095;
+    --color-line-hover: #938568;
+  }
+}
