@@ -20,7 +20,14 @@ export function ChallengeList({ rows }: { rows: ChallengeRow[] }) {
           <Icon className="size-4 text-copper" aria-hidden />
           {KINDS[kind].label}
         </h2>
-        <p className="mt-0.5 text-[13px] text-muted">{KINDS[kind].about}</p>
+        <p className="mt-0.5 text-[13px] text-muted tabular-nums">
+          {KINDS[kind].about}
+          {(() => {
+            const mine = rows.filter((row) => row.kind === kind);
+            const solved = mine.filter((row) => progress.path.steps[challengeStepId(row.slug)]).length;
+            return solved > 0 ? ` · ${solved} of ${mine.length} solved` : "";
+          })()}
+        </p>
         <ul className="mt-2 border-t border-line-hover">
           {rows
             .filter((row) => row.kind === kind)
