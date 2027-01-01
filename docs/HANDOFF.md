@@ -16,6 +16,7 @@ Read this with `CLAUDE.md`, which holds the architecture, design system and rule
 
 ## Open items
 
+- **Owner decision:** on the live site guests are stopped after Unit 1 (`padStates` in `web/lib/curriculum/progression.ts`), so the path past it, all three projects and Units 2 to 8 need sign-in. Daily locks, challenges, words, courses and the workshop stay open.
 - The backend streak rule (`next_streak` in `backend/src/handler.py`) still resets after one missed day. The browser forgives one.
 - Path, drill, project, workshop and challenge data stay in the browser (there is a file backup). Syncing them needs a schema change and a backend deploy.
 - A signed-in save of a Unit 7 or 8 lab has not been tested.
