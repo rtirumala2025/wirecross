@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Layers } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ReadMark } from "@/components/course/CourseProgress";
 import { COURSES, findCourse } from "@/lib/courses/catalog";
@@ -43,6 +43,10 @@ export default async function CoursePage({ params }: PageProps<"/courses/[course
             </li>
           ))}
         </ol>
+        <Link href={`/words/${course.slug}`} className="mt-5 flex h-11 items-center justify-center gap-2 rounded-lg border border-line-hover text-[15px] font-semibold hover:border-muted">
+          <Layers className="size-4" aria-hidden />
+          Practice the words
+        </Link>
       </main>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { getCognitoConfig } from "@/lib/auth/cognito";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { TRACKS } from "@/lib/curriculum/units";
@@ -22,7 +23,7 @@ export const STEPS: Step[] = [
     options: [
       { value: "beginner", label: "Total Beginner", note: "Start at Unit 1, lab 1." },
       { value: "basics", label: "Know the Basics", note: "Start at Unit 1 and move quickly." },
-      { value: "vet", label: "CTF & Hardware Vet", note: "Units 1 and 2 open so you can test out." },
+      { value: "vet", label: "CTF & Hardware Vet", note: getCognitoConfig() ? "All of Unit 1 opens at once. So does Unit 2 when you sign in." : "Units 1 and 2 open so you can test out." },
     ],
   },
   {

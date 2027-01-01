@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/path", label: "Path" },
   { href: "/learn", label: "Labs" },
-  { href: "/courses", label: "Courses" },
+  { href: "/courses", label: "Courses", also: "/words" },
   { href: "/challenges", label: "Challenges" },
   { href: "/build", label: "Build" },
 ];
@@ -16,8 +16,8 @@ export function SiteNav({ className }: { className: string }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Sections" className={className}>
-      {LINKS.map(({ href, label }) => {
-        const active = pathname === href || pathname.startsWith(`${href}/`);
+      {LINKS.map(({ href, label, also }) => {
+        const active = pathname === href || pathname.startsWith(`${href}/`) || (also !== undefined && pathname.startsWith(also));
         return (
           <Link
             key={href}

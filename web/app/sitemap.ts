@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/path",
     "/learn",
     "/courses",
+    "/words",
     "/build",
     "/challenges",
     "/challenges/daily",
@@ -20,6 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...LAB_SLUGS.map((slug) => `/lab/${slug}`),
     ...PROJECTS.map(({ slug }) => `/project/${slug}`),
     ...Object.keys(PUBLISHED).map((slug) => `/challenges/${slug}`),
+    ...COURSES.map(({ slug }) => `/words/${slug}`),
     ...COURSES.flatMap(({ slug, chapters }) => [`/courses/${slug}`, ...chapters.map((chapter) => `/courses/${slug}/${chapter.slug}`)]),
   ];
   return paths.map((path) => ({ url: `${SITE_URL}${path === "/" ? "" : path}` }));

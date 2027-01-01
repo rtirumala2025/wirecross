@@ -115,3 +115,26 @@ test("lessons ask the right questions, and shuffling keeps the answer", async ()
   assert.deepEqual((await buildLesson("practice", path, today, dice())).questions.map((q) => q.id), ["uart-snooping.1"]);
   assert.deepEqual(await loadQuestions(["nope.1"]), []);
 });
+
+test("words become questions with one right answer, and come back in practice", async () => {
+  const { COURSES } = await import("@/lib/courses/catalog");
+  const { alike, loadWords, pickDistinct, wordQuestion } = await import("@/lib/path/words");
+  for (const { slug } of COURSES) {
+    const words = await loadWords(slug);
+    assert.ok(words.length >= 12, slug);
+    assert.equal(new Set(words.map(({ id }) => id)).size, words.length);
+    assert.equal(pickDistinct(words, 6).length, 6, slug);
+    for (const word of words) {
+      const question = wordQuestion(word, words);
+      assert.equal(question.options.length, 4, word.id);
+      assert.equal(question.options[question.answer], word.term);
+      for (const option of question.options.slice(1)) assert.ok(!alike(option, word.term), `${word.term} / ${option}`);
+      assert.ok(!word.meaning.toLowerCase().startsWith(word.term.toLowerCase()), `${word.id} names itself`);
+    }
+  }
+  const [word] = await loadWords("serial-physical");
+  const path = { ...emptyPath(), cards: { [word.id]: { box: 0, due: "2027-01-01", missed: 1 }, "uart-snooping.1": { box: 1, due: "2027-01-01", missed: 0 } } };
+  const { questions } = await buildLesson("practice", path, "2027-01-02", dice());
+  assert.deepEqual(questions.map(({ id }) => id).sort(), ["uart-snooping.1", word.id].sort());
+  assert.equal(questions.find(({ id }) => id === word.id).options.length, 4);
+});

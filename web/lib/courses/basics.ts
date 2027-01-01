@@ -28,6 +28,14 @@ void loop() {
       },
       { k: "h", text: "Why this matters for security" },
       { k: "p", text: "Pins are physical. Anyone holding the board can touch a wire to one, measure it, or connect it to something else. If a lock opens when pin 8 goes HIGH, then 5 volts on the wire it drives opens it too, and no password was involved." },
+      {
+        k: "terms",
+        terms: [
+          { term: "Microcontroller", meaning: "A whole small computer on one chip, with a processor, memory and pins." },
+          { term: "Digital pin", meaning: "A contact on the chip that is either HIGH or LOW." },
+          { term: "Ground", meaning: "The 0 volt reference that every other voltage is measured against." },
+        ],
+      },
       { k: "remember", text: "A pin is a door to the chip. Ask who can touch it." },
       {
         k: "ask",
@@ -71,6 +79,15 @@ void loop() {
       },
       { k: "h", text: "Encoding is not encryption" },
       { k: "p", text: "Hex, ASCII and Base64 are encodings: different ways to write the same bytes. Anyone can turn them back, because there is no key. Encryption needs a key, and without the key the bytes stay meaningless." },
+      {
+        k: "terms",
+        terms: [
+          { term: "Byte", meaning: "Eight bits, which can hold a value from 0 to 255." },
+          { term: "Hexadecimal", meaning: "Counting with sixteen digits, 0 to 9 and A to F, so that two digits make one byte." },
+          { term: "ASCII", meaning: "A table that gives each letter, digit and sign a number." },
+          { term: "Encoding", meaning: "A different way to write the same data, which anyone can undo without a key." },
+        ],
+      },
       { k: "remember", text: "If you can undo it without a key, it hides nothing." },
       {
         k: "ask",
@@ -124,6 +141,14 @@ void loop() {
       },
       { k: "h", text: "How to read code for flaws" },
       { k: "list", items: ["Find where input comes in: serial, radio, buttons, files.", "Find what is precious: the code, the key, the pin that opens the door.", "Follow the input to the precious thing, and ask at each step: what if this is wrong, too long, or repeated?"] },
+      {
+        k: "terms",
+        terms: [
+          { term: "Sketch", meaning: "The Arduino name for a program." },
+          { term: "Variable", meaning: "A named place in memory that holds a value and can change while the program runs." },
+          { term: "Condition", meaning: "A test that is true or false and decides which code runs next." },
+        ],
+      },
       { k: "remember", text: "Start where the input comes in, and follow it." },
       {
         k: "ask",
@@ -164,6 +189,13 @@ void loop() {
         tryLines: ["TEMP", "HELP", "DEBUG"],
       },
       { k: "p", text: "DEBUG was not in the help text, but it was in the firmware, and the firmware answers whoever asks. UART has no login of its own and no encryption. Whoever reaches the pins is in the conversation." },
+      {
+        k: "terms",
+        terms: [
+          { term: "TX", meaning: "The pin a device sends its serial data from." },
+          { term: "RX", meaning: "The pin a device receives serial data on." },
+        ],
+      },
       { k: "remember", text: "A wire does not know who is listening." },
       {
         k: "ask",
@@ -209,6 +241,14 @@ void loop() {
       },
       { k: "h", text: "A sensor can lie" },
       { k: "p", text: "You just set the temperature with your finger. So can anyone who reaches the sensor's wire, or warms the sensor with a hair dryer. The chip has no way to know. Good designs check a second sensor, reject impossible jumps, and choose what happens when the wire is cut." },
+      {
+        k: "terms",
+        terms: [
+          { term: "Floating pin", meaning: "An input connected to nothing, which picks up noise and reads HIGH or LOW at random." },
+          { term: "Pull-up", meaning: "A weak link to the supply voltage that holds an input HIGH until something pulls it LOW." },
+          { term: "Analog input", meaning: "A pin that measures how high a voltage is, instead of only HIGH or LOW." },
+        ],
+      },
       { k: "remember", text: "Input is a claim, not a fact." },
       {
         k: "ask",
@@ -259,6 +299,14 @@ void loop() {
       },
       { k: "h", text: "Two lessons for security" },
       { k: "list", items: ["Anything kept only in RAM can be reset by pulling the plug. That includes a count of wrong passwords.", "Anything in flash or EEPROM can often be read by someone holding the chip, unless the chip is locked. That includes a password typed into the sketch."] },
+      {
+        k: "terms",
+        terms: [
+          { term: "Flash", meaning: "Memory that holds the program and keeps it with the power off." },
+          { term: "SRAM", meaning: "Fast working memory for variables, which is lost when the power goes off." },
+          { term: "EEPROM", meaning: "Small memory for settings that a sketch can change and that survives a power cut." },
+        ],
+      },
       { k: "remember", text: "Power cuts erase RAM. Thieves read flash." },
       {
         k: "ask",
@@ -291,6 +339,13 @@ void loop() {
       { k: "h", text: "The rules that keep this legal and kind" },
       { k: "list", items: ["Only test what you own, or what the owner has allowed in writing.", "Stop if you meet other people's data.", "Found a flaw in a real product? Tell the maker privately and give them time to fix it. This is called responsible disclosure.", "Never test on something that keeps people safe or alive."] },
       { k: "p", text: "Everything on WireCross is simulated, so you can break anything here. The habits carry over." },
+      {
+        k: "terms",
+        terms: [
+          { term: "Threat model", meaning: "A short answer to who might attack a device, how they would get in and what they want." },
+          { term: "Attack surface", meaning: "Every place where someone outside can reach a device: pins, radio, network and updates." },
+        ],
+      },
       { k: "remember", text: "Ask what it trusts, then ask whether it should." },
       {
         k: "ask",
