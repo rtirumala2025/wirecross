@@ -1,0 +1,105 @@
+{
+  "ble-open-gatt": [
+    {
+      "q": "A smart doorbell lets any phone in range read its battery level without pairing. What is the main risk of an open BLE characteristic?",
+      "options": ["Anyone nearby can read or write it without proving who they are", "Only the manufacturer's cloud can reach the data", "The phone's battery drains while the link is open", "Bluetooth only works when the device is touched"],
+      "answer": 0,
+      "why": "BLE has no built-in owner check. If a characteristic lacks authentication, any nearby device that connects can use it."
+    },
+    {
+      "q": "Read this doorbell log. Which line shows the device accepted a connection without asking who was connecting?",
+      "code": "scan: DoorBell-7F  RSSI -58\nconnect: no pairing requested\nread battery_level -> 87",
+      "options": ["scan: DoorBell-7F  RSSI -58", "connect: no pairing requested", "read battery_level -> 87", "RSSI -58"],
+      "answer": 1,
+      "why": "Accepting a link with no pairing means the device never checked the caller. The scan line only shows the device is visible."
+    },
+    {
+      "q": "Which setting best protects a sensitive characteristic, such as a door-unlock value?",
+      "options": ["Leave it readable so users can debug the lock", "Change its name every week so scanners miss it", "Allow writes only when the battery is low", "Require an authenticated, encrypted link before any read or write"],
+      "answer": 3,
+      "why": "An authenticated, encrypted link proves the caller's identity and protects the traffic. Hiding or timing access does not."
+    }
+  ],
+  "wifi-default-ap": [
+    {
+      "q": "A thermostat's setup network uses a passphrase printed in its quick-start booklet. Why is that a weak defense?",
+      "options": ["Printed passphrases are always too long to type", "Every buyer learns the same passphrase, so it protects nothing", "Wi-Fi encryption cannot use a passphrase from a booklet", "Routers refuse passphrases shorter than 20 characters"],
+      "answer": 1,
+      "why": "A secret shared by every copy of a product is public to anyone who owns one. Each device needs its own strong secret."
+    },
+    {
+      "q": "Read this thermostat config. Which line is a second, weaker way to join that skips the main passphrase?",
+      "code": "ssid: Thermo-Setup-3A\nsecurity: WPA2-PSK\nWPS push button: enabled\nmanagement frames: optional",
+      "options": ["ssid: Thermo-Setup-3A", "security: WPA2-PSK", "WPS push button: enabled", "management frames: optional"],
+      "answer": 2,
+      "why": "WPS lets a device join by a button or short PIN, which gives an attacker a route around the passphrase. Turning it off closes that route."
+    },
+    {
+      "q": "Why should a Wi-Fi network protect its management frames?",
+      "options": ["They stop anyone faking disconnect messages to kick devices off", "They compress traffic so video streams load faster", "They hide the network name from nearby scanners", "They replace the need for a passphrase"],
+      "answer": 0,
+      "why": "Management frames control joining and leaving. If they are not protected, anyone nearby can forge a disconnect."
+    }
+  ],
+  "ble-just-works": [
+    {
+      "q": "A smart garage hub says it has no screen or keypad, so it pairs with Just Works. Why is that risky?",
+      "options": ["The link is unencrypted, so anyone can read the radio traffic", "The battery drains faster during pairing", "Nobody confirms who is on the far end, so a man in the middle can pair", "Pairing codes are printed on the box"],
+      "answer": 2,
+      "why": "Just Works gives no way to confirm the other party, so an attacker sitting between two devices can pair with both."
+    },
+    {
+      "q": "Which pairing method makes both sides confirm a number or type a code, so a man in the middle is detected?",
+      "options": ["Just Works", "Legacy pairing with a fixed code printed on the box", "Open pairing with no bonding", "Passkey entry or numeric comparison"],
+      "answer": 3,
+      "why": "Passkey entry and numeric comparison put a human check into pairing, so a relay that cannot see the code is caught."
+    },
+    {
+      "q": "Why does encryption alone not stop a man in the middle during pairing?",
+      "options": ["Encryption only hides data; it cannot confirm who holds the other end", "Encryption is switched off during pairing by design", "Encryption keys are always published before pairing", "Encryption only works on wired links"],
+      "answer": 0,
+      "why": "Encryption protects a link between two parties, but if one party is an impostor, the link is encrypted to the impostor."
+    }
+  ],
+  "wifi-deauth": [
+    {
+      "q": "A baby monitor keeps dropping off Wi-Fi whenever someone nearby sends forged disconnect messages. What is this attack called?",
+      "options": ["Evil twin", "Deauthentication flood", "DNS hijacking", "PIN brute-forcing"],
+      "answer": 1,
+      "why": "A deauthentication flood sends many forged disconnect frames so clients keep dropping. It works when those frames are not protected."
+    },
+    {
+      "q": "Why can a captured WPA2-Personal handshake be guessed offline, and what helps?",
+      "options": ["It cannot; handshakes are never useful to attackers", "Offline guessing only works on open networks", "Guesses run offline; a strong passphrase or WPA3 SAE is what resists them", "The router sends the passphrase in plain text every minute"],
+      "answer": 2,
+      "why": "The handshake lets an attacker test passphrase guesses on their own computer. A strong passphrase or the SAE exchange in WPA3 makes that hard."
+    },
+    {
+      "q": "Read this smart plug config. Which setting decides whether disconnect messages must carry a signature?",
+      "code": "smart plug config\nsecurity: WPA2-PSK\nmgmt_frames: optional\ncipher: CCMP\nchannel: 11",
+      "options": ["security: WPA2-PSK", "mgmt_frames: optional", "cipher: CCMP", "channel: 11"],
+      "answer": 1,
+      "why": "When management frame protection is optional, clients that do not require it still accept unsigned disconnects. It has to be required."
+    }
+  ],
+  "mac-allowlist-bypass": [
+    {
+      "q": "A warehouse scanner is allowed in only when its MAC address is on a list. Why is a MAC list not real authentication?",
+      "options": ["MAC addresses are public and can be changed in software", "MAC addresses are encrypted, so they cannot be read", "MAC lists are checked only by a cloud service", "MAC lists only work on wired networks"],
+      "answer": 0,
+      "why": "Anyone nearby can read a MAC address from the air and set their own adapter to use it. A name tag is not a password."
+    },
+    {
+      "q": "Which wireless setting stops one compromised device from reaching every other device on the same access point?",
+      "options": ["A longer passphrase", "A hidden network name", "Higher transmit power", "Client isolation"],
+      "answer": 3,
+      "why": "Client isolation stops associated devices from talking to each other, so one foothold does not reach the rest."
+    },
+    {
+      "q": "An access point has no encryption at all. What can a nearby listener see?",
+      "options": ["Nothing, because Wi-Fi hides traffic by default", "Frames in the clear, including device addresses and payloads", "Only the network name", "Only the router's login page"],
+      "answer": 1,
+      "why": "Without encryption, frame contents and the addresses in each frame can be read by anyone in range."
+    }
+  ]
+}

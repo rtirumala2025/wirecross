@@ -1,0 +1,179 @@
+{
+  "can-bus-spoofing": [
+    {
+      "q": "A power window module obeys 'move down' frames from any node on the CAN bus. Why can't it tell who sent a frame?",
+      "options": [
+        "CAN frames are encrypted with a key shared by all cars",
+        "The bus gives each sender a unique MAC address",
+        "CAN frames carry an ID and data but no sender identity or signature",
+        "Only the dashboard is physically allowed to transmit"
+      ],
+      "answer": 2,
+      "why": "CAN has no source address or signature. Any node can send any ID, so the receiver has to check something it can verify itself."
+    },
+    {
+      "q": "Three identical frames appear on a CAN log. What weakness does this capture hint at?",
+      "code": "can1  2A0  [2]  03 01\ncan1  2A0  [2]  03 01\ncan1  2A0  [2]  03 01",
+      "options": [
+        "Frame ID 2A0 is too high for CAN",
+        "The bus speed is too fast",
+        "Frames carry no changing counter, so an old one looks new",
+        "Two data bytes is always an error"
+      ],
+      "answer": 2,
+      "why": "Nothing in the frame changes between repeats, so a receiver cannot tell a captured frame from a fresh one. A counter or nonce solves this."
+    },
+    {
+      "q": "Which addition best stops a recorded, valid frame from being sent again later?",
+      "options": [
+        "Making the frame ID longer",
+        "Sending the frame twice for safety",
+        "Increasing the bus speed to 1 Mbit/s",
+        "A keyed code over the data plus a counter that must always advance"
+      ],
+      "answer": 3,
+      "why": "A keyed code proves the sender knows the secret, and a counter that must advance makes any old frame useless."
+    }
+  ],
+  "modbus-coil-injection": [
+    {
+      "q": "Modbus TCP has no login. What usually decides who may read or write registers on a plant network?",
+      "options": [
+        "A password stored in each register",
+        "Modbus's built-in encryption",
+        "The speed of the cable",
+        "The network around it: who may reach the port, allowlists, segmentation"
+      ],
+      "answer": 3,
+      "why": "Modbus trusts whoever connects, so the surrounding network has to limit which hosts can reach it and what they can do."
+    },
+    {
+      "q": "Which Modbus function code writes a single output, changing equipment state rather than just reading it?",
+      "options": [
+        "FC01 read coils",
+        "FC03 read holding registers",
+        "FC05 write single coil",
+        "FC04 read input registers"
+      ],
+      "answer": 2,
+      "why": "FC05 writes one coil, which can switch a relay or pump on or off. The other three codes only read values."
+    },
+    {
+      "q": "Why should the ability to read process values and the ability to write commands be granted separately?",
+      "options": [
+        "Reads are slower, so they need a separate port",
+        "Reading only observes, but writing can start pumps, so the risks differ",
+        "Writes are encrypted and reads are not",
+        "Only the HMI can read, while any host may write"
+      ],
+      "answer": 1,
+      "why": "Observing a process is a far smaller risk than changing it, so good designs give write access to fewer hosts."
+    }
+  ],
+  "uds-seed-key": [
+    {
+      "q": "A diagnostic tool asks a car for a seed and answers with a key. Why is a seed that never changes dangerous?",
+      "options": [
+        "The car rejects any key longer than its seed",
+        "Seeds must be public so tools can read them",
+        "A fixed seed makes the CAN bus run faster",
+        "A recording of one successful exchange can be replayed to unlock later"
+      ],
+      "answer": 3,
+      "why": "If the seed is always the same, the key is always the same. One captured exchange is enough to repeat it."
+    },
+    {
+      "q": "Why is a key made by XOR with a fixed constant a weak design?",
+      "options": [
+        "XOR is slower than addition, so it is unsafe",
+        "XOR with a known constant is easy to reverse, so keys become predictable",
+        "XOR only works on even-length seeds",
+        "CAN standards ban XOR in all diagnostics"
+      ],
+      "answer": 1,
+      "why": "Anyone who sees one seed and key pair can recover the constant, and then compute the key for any seed."
+    },
+    {
+      "q": "Which combination best resists someone guessing or replaying a seed-key challenge?",
+      "options": [
+        "A longer fixed seed stored in the controller",
+        "A seed that counts up by one each request",
+        "A fresh random seed, a keyed MAC over it, and a delay after wrong keys",
+        "Unlimited attempts so a technician can retry"
+      ],
+      "answer": 2,
+      "why": "A new random seed stops replay, a keyed MAC means only a holder of the secret can answer, and a delay slows guessing."
+    }
+  ],
+  "fail-safe-heater": [
+    {
+      "q": "A conveyor motor keeps running at full speed after its supervisor stops sending commands. What is the design flaw?",
+      "options": [
+        "The motor is too powerful for its controller",
+        "The CAN bus is too fast for a motor",
+        "It keeps the last command forever instead of falling back to a safe state",
+        "The supervisor should send commands more often"
+      ],
+      "answer": 2,
+      "why": "A safe design decides what happens on communication loss, usually stopping or holding a safe state, rather than inheriting the last command."
+    },
+    {
+      "q": "Read this controller loop. What happens if no message arrives for ten seconds?",
+      "code": "if (canRead(cmd)) {\n  motorOn = cmd.run;\n}\ndigitalWrite(MOTOR_PIN, motorOn ? HIGH : LOW);",
+      "options": [
+        "Turns the motor off after a timeout",
+        "Keeps the motor in its last commanded state",
+        "Reverses the motor direction",
+        "Stops the motor and locks it off for good"
+      ],
+      "answer": 1,
+      "why": "The output is only updated when a message arrives, so silence leaves the motor in whatever state the last command set."
+    },
+    {
+      "q": "Which hardware feature restarts a controller whose main loop has stopped responding?",
+      "options": [
+        "A pull-up resistor",
+        "A bus terminator",
+        "A crystal oscillator",
+        "A watchdog timer"
+      ],
+      "answer": 3,
+      "why": "A watchdog resets the chip unless the program checks in regularly, so a frozen loop cannot hold its outputs forever."
+    }
+  ],
+  "smart-relay-lockout": [
+    {
+      "q": "A networked relay accepts a token of 'user' and allows unlimited guesses. Why is a short, common token a problem?",
+      "options": [
+        "Tokens must be 64 characters or the relay will not boot",
+        "A common token disables the relay's LAN port",
+        "It can be guessed quickly, especially with no limit on attempts",
+        "Tokens are checked only after the relay has switched"
+      ],
+      "answer": 2,
+      "why": "A guessable secret with no attempt limit can be found by trying values until one works."
+    },
+    {
+      "q": "A relay obeys 40 on and off commands in one second. What physical damage is the main concern?",
+      "options": [
+        "Overheating of the network cable",
+        "Contact wear and arcing from switching faster than rated",
+        "The token resets after each command",
+        "Faster boot time for the controller"
+      ],
+      "answer": 1,
+      "why": "Relay contacts have a rated number of switching cycles, and rapid switching wears them and causes arcing."
+    },
+    {
+      "q": "To enforce a cooldown between switches, what must the relay keep between calls?",
+      "options": [
+        "The firmware version string",
+        "The brand name of the relay",
+        "The IP address of the laptop",
+        "The time of the last switch"
+      ],
+      "answer": 3,
+      "why": "A cooldown needs a memory of when the last switch happened. Without stored state, each command looks like the first one."
+    }
+  ]
+}

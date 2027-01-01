@@ -1,0 +1,106 @@
+{
+  "secrets-in-rodata": [
+    {
+      "q": "One thermostat firmware image ships to a million homes. Why is a password compiled into it dangerous?",
+      "options": ["Anyone who buys one unit can recover the same password from all", "Compiled code runs about ten percent slower", "Passwords must be stored in the reset vector", "Flash memory wears out faster with text in it"],
+      "answer": 0,
+      "why": "Every copy of the image contains the same secret, so extracting it once compromises the whole fleet."
+    },
+    {
+      "q": "What is the weakness in this line of firmware?",
+      "code": "const char* MQTT_PASS = \"example-pass-123\";",
+      "options": ["The string is too short to be a password", "The compiler encrypts string literals automatically", "Its text sits in the binary and is readable with strings", "Only the device's CPU can read the string"],
+      "answer": 2,
+      "why": "Compiled string literals are stored in the image as plain bytes, so anyone who dumps the flash can read them."
+    },
+    {
+      "q": "Which design stops one stolen device from exposing the whole fleet?",
+      "options": ["A shared key in every image, with a longer name", "A per-device credential provisioned at manufacture, kept in protected storage", "Hiding the key in a code comment", "Sending the key inside every reading"],
+      "answer": 1,
+      "why": "Unique credentials limit the damage to one device, and they can be revoked individually. Protected storage keeps them out of the shared image."
+    }
+  ],
+  "serial-buffer-overflow": [
+    {
+      "q": "A serial reader fills an 8-byte array until a newline, and a 12-byte line arrives. What happens if nothing checks the count?",
+      "options": ["Bytes past the end overwrite neighbouring memory", "The UART drops the extra bytes automatically", "The array grows to fit the line", "The baud rate changes to suit the input"],
+      "answer": 0,
+      "why": "C arrays have no bounds checking. Writes beyond the end land in whatever variable sits next in memory."
+    },
+    {
+      "q": "What is missing from this loop?",
+      "code": "char name[8];\nint n = 0;\nwhile (Serial.available()) name[n++] = Serial.read();",
+      "options": ["A call to Serial.begin() before the loop", "A delay between reads", "A larger baud rate", "A check that n stays below the buffer size"],
+      "answer": 3,
+      "why": "The index increases for every byte with no limit, so a long input writes past name. The loop needs a bound tied to the array's size."
+    },
+    {
+      "q": "Why should a C string stored in an N-byte buffer hold at most N minus one characters?",
+      "options": ["The UART reserves the last byte", "Strings must be an odd length", "Room is needed for the terminating zero byte", "Compilers pad every array by one byte"],
+      "answer": 2,
+      "why": "C strings end at a zero byte, so one slot must be kept for it. Without that slot, the terminator is written outside the buffer."
+    }
+  ],
+  "format-string-console": [
+    {
+      "q": "A device prints typed text with printf(text) instead of a fixed format. Typing %x %x makes it print numbers. What is leaking?",
+      "options": ["Nothing; %x is just text", "Values read from the stack as the function runs", "The device's serial number", "The baud rate setting"],
+      "answer": 1,
+      "why": "printf reads one argument per specifier. With no matching arguments, it takes whatever values sit where it expects them on the stack."
+    },
+    {
+      "q": "What is the weakness in this line?",
+      "code": "printf(msg);   // msg was typed by a technician",
+      "options": ["The buffer is too small to hold a name", "printf is too slow for a meter", "The call never returns", "The typed text is used as the format string"],
+      "answer": 3,
+      "why": "Whatever the technician types becomes the template printf interprets, including any format specifiers it contains."
+    },
+    {
+      "q": "A firmware update prints typed text after a fixed label. Why is that safe?",
+      "options": ["The baud rate is lower than before", "Typed text can no longer reach the device", "The fixed label is the format, and typed text is only data", "The compiler removes printf from the build"],
+      "answer": 2,
+      "why": "The format comes from the programmer and never changes, so specifiers typed by a user are printed as ordinary characters."
+    }
+  ],
+  "length-wraparound": [
+    {
+      "q": "An 8-bit variable holds 200, and 100 is added to it. What value does it store?",
+      "options": ["300", "Overflow halts the processor", "44", "255"],
+      "answer": 2,
+      "why": "An 8-bit type keeps only the low eight bits, so 300 wraps to 300 minus 256, which is 44."
+    },
+    {
+      "q": "For a payload of 254, what does total hold after this line, and why is the check dangerous?",
+      "code": "uint8_t total = payload + 2;   // payload is 0 to 255\nif (total <= sizeof(buf)) memcpy(buf, data, payload);",
+      "options": ["0, so the check passes and memcpy copies 254 bytes", "254, so the check fails safely", "256, so the check rejects the packet", "2, so memcpy copies only two bytes"],
+      "answer": 0,
+      "why": "The sum 256 wraps to 0 in a uint8_t. The check then compares 0 and passes, but the copy still uses the full 254 bytes."
+    },
+    {
+      "q": "Which check is safe for a length field that an attacker controls?",
+      "options": ["Add the header first, then compare in an 8-bit variable", "Check only that the length is not zero", "Trust the sender's checksum byte", "Compare the length with the room left, before any addition"],
+      "answer": 3,
+      "why": "Comparing against the remaining room never performs arithmetic that can overflow the type. Checking for zero or trusting a checksum does not bound the copy."
+    }
+  ],
+  "unsigned-ota-update": [
+    {
+      "q": "A smart bulb downloads firmware over plain HTTP. Why can someone on the same network swap in their own file?",
+      "options": ["Nothing proves the bytes came from the vendor", "HTTP encrypts the file, so swaps are impossible", "Bulbs never check file sizes", "Routers always block port 80"],
+      "answer": 0,
+      "why": "Without authentication of the server or the image, anyone who can reach the download path can substitute a file."
+    },
+    {
+      "q": "Before installing firmware, which proof should the device check, and with which key?",
+      "options": ["The file name ends in .bin", "A signature from the vendor's private key, checked with a stored public key", "A password typed by the installer", "The download speed is above a threshold"],
+      "answer": 1,
+      "why": "Only the vendor holds the private key, so a valid signature proves the vendor approved the image. The public key on the device can verify it without exposing the secret."
+    },
+    {
+      "q": "The device runs version 7. A validly signed version 5 image arrives. What should the device do?",
+      "options": ["Install it, since the signature is valid", "Install it only when the device is idle", "Ask the user to pick a version", "Refuse it, since signed old versions can reintroduce known bugs"],
+      "answer": 3,
+      "why": "A signature proves origin, not freshness. Refusing older versions stops an attacker from reinstalling a release with known flaws."
+    }
+  ]
+}

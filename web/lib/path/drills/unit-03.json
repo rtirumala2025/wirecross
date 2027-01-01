@@ -1,0 +1,103 @@
+{
+  "signal-replay": [
+    {
+      "q": "A smart plug accepts the frame ON;ID:7731 from its app. An eavesdropper records it and sends it again later. What attack is this?",
+      "options": ["Replay attack", "Brute-force PIN guessing", "Side-channel timing analysis", "Buffer overflow"],
+      "answer": 0,
+      "why": "Resending a captured, valid message is a replay. The plug accepted it because nothing showed the message was new."
+    },
+    {
+      "q": "Which change makes a recorded frame worthless to an attacker?",
+      "options": ["Encrypting with the same fixed key every time", "A counter or nonce the device checks is new each time", "Sending the frame twice to be sure", "Changing the device's Wi-Fi channel"],
+      "answer": 1,
+      "why": "A device that refuses anything it has already accepted defeats replay. A fixed key alone still lets the same bytes work again."
+    },
+    {
+      "q": "The device last accepted counter 88. Which incoming frame must it refuse under any window policy?",
+      "options": ["Counter 89, the next in order", "Counter 90, one skipped", "Counter 91, two skipped", "Counter 88, sent again"],
+      "answer": 3,
+      "why": "A frame that repeats the last accepted counter is not new, so it is refused. Higher counters may be accepted depending on the window."
+    }
+  ],
+  "missing-crc-integrity": [
+    {
+      "q": "A frame carries a checksum that the receiver never compares with one it calculates. What is the real risk?",
+      "options": ["The frame is encrypted twice", "Line noise can corrupt values and go unnoticed", "The baud rate slowly drifts", "The device runs out of RAM"],
+      "answer": 1,
+      "why": "A checksum exists to catch random bit errors. If nobody checks it, corrupted values reach the actuator as if they were valid."
+    },
+    {
+      "q": "The firmware reads CK:3A into a variable and never uses it. What should it do before acting on VAL?",
+      "code": "HEAT:SET;VAL:75;CK:3A",
+      "options": ["Recompute the check over the same bytes and drop the frame on mismatch", "Print the check byte to the log", "Multiply VAL by two for safety", "Raise the baud rate so frames arrive faster"],
+      "answer": 0,
+      "why": "The receiver must recalculate the check over the bytes the sender covered and reject any frame whose value differs. Printing it stops nothing."
+    },
+    {
+      "q": "A frame passes its checksum but asks the heater for 250 percent power. Which check is still missing?",
+      "options": ["A second checksum byte", "A faster serial read loop", "A range check against the heater's physical limits", "A longer cable between the boards"],
+      "answer": 2,
+      "why": "A correct checksum only proves the frame arrived unchanged. The value still has to make sense for the hardware, which needs its own limits."
+    }
+  ],
+  "timing-side-channel": [
+    {
+      "q": "A keypad lock stops comparing as soon as one digit is wrong. What extra information can an attacker gather from the reply time?",
+      "options": ["How many leading digits matched", "The lock's firmware version", "The keypad's wiring colours", "The room temperature"],
+      "answer": 0,
+      "why": "Early exit makes guesses with more correct leading digits take longer, so timing reveals progress one digit at a time. No digit is ever printed."
+    },
+    {
+      "q": "A bike lock checks its 3-digit code and returns at the first wrong digit. Which wrong guess is rejected most slowly?",
+      "options": ["Wrong first digit, since it is checked first", "They all take exactly the same time", "Depends on the room temperature", "Wrong last digit, since more digits matched first"],
+      "answer": 3,
+      "why": "A guess that matches more leading digits runs more loop steps before it fails. A wrong last digit therefore takes the longest."
+    },
+    {
+      "q": "Which change stops the timing leak without changing which codes are accepted?",
+      "options": ["Add a delay only after correct guesses", "Compare every digit, combine the results, decide once at the end", "Print the reason for each failure", "Shorten the code to two digits"],
+      "answer": 1,
+      "why": "Doing the same work for every guess and judging once makes right and wrong guesses take similar time. A delay only after successes just moves the leak."
+    }
+  ],
+  "static-nonce": [
+    {
+      "q": "A sensor encrypts every reading with AES-GCM and the same nonce each time. What does an eavesdropper gain from two of those messages?",
+      "options": ["The AES key, after a single message", "The XOR of the two plaintexts", "A faster radio link", "Nothing, nonces are public"],
+      "answer": 1,
+      "why": "Same key and nonce give the same keystream, so combining the two ciphertexts cancels it and leaks the XOR of the plaintexts. Public nonces do not make reuse safe."
+    },
+    {
+      "q": "Which value can safely be sent in the clear next to each ciphertext?",
+      "options": ["The AES key", "The device's private password", "A fresh random nonce for each message", "The derived keystream"],
+      "answer": 2,
+      "why": "A nonce does not need to be secret; it needs to be unique per message under a key. The receiver needs it to decrypt."
+    },
+    {
+      "q": "A water meter derives its nonce from a counter held only in RAM, so it restarts at 0 after every power cut. What goes wrong?",
+      "options": ["Nonces repeat after a reboot, so keystreams repeat", "Messages become too short to encrypt", "The meter loses its radio band", "The gateway rejects every odd-numbered frame"],
+      "answer": 0,
+      "why": "A counter that forgets its place reuses old nonces. Saving the counter across power loss avoids that."
+    }
+  ],
+  "rolling-code-desync": [
+    {
+      "q": "A receiver has already accepted a newer press than one an attacker recorded. Why should the old recording now be refused?",
+      "options": ["Its counter is not newer than the last one accepted", "The remote's battery has drained", "Radio waves fade with age", "The receiver forgets the remote's range"],
+      "answer": 0,
+      "why": "A rolling code only works if the receiver moves forward. Any counter it has already passed is stale and must be rejected."
+    },
+    {
+      "q": "Which is the best way to make a forward-only counter safer against a recorded code?",
+      "options": ["Accept any counter larger than zero", "Store the counter in RAM only", "Accept only a small window ahead, plus a keyed tag check", "Make the window as wide as the counter type allows"],
+      "answer": 2,
+      "why": "A small look-ahead limits how many future counters are acceptable, and a keyed tag stops anyone inventing one. Both are needed."
+    },
+    {
+      "q": "Why must a receiver save its last accepted counter in non-volatile memory?",
+      "options": ["To make the radio link faster", "Without it, a power cycle resets the counter so old codes look new", "Because AES needs EEPROM to run", "To show the counter on a display"],
+      "answer": 1,
+      "why": "If the counter resets after power loss, codes the receiver already refused become valid again. Saved state keeps its place."
+    }
+  ]
+}
