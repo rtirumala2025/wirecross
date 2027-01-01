@@ -262,7 +262,134 @@ function clockCode(dice: Dice): Puzzle {
   };
 }
 
-const MAKERS = [tellsTooMuch, simpleSum, leftInside, wrapAround, countingBadges, shifted, tooHighTooLow, openCounter, checkDigit, clockCode];
+function factoryPassword(dice: Dice): Puzzle {
+  const model = `k${dice(2, 9)}${dice(0, 9)}`;
+  const password = `${model}admin`;
+  return {
+    title: "Nobody changed it",
+    goal: "It wants LOGIN and a password. It was installed last week, straight out of the box.",
+    top: `const String PASSWORD = "${password}";`,
+    greet: `Serial.println("HELP for help");`,
+    loop: `  if (line == "HELP") Serial.println("LOGIN <password>, INFO, MANUAL");
+  else if (line == "INFO") Serial.println("Model ${model.toUpperCase()}, setup not finished");
+  else if (line == "MANUAL") Serial.println("New locks: password is the model in small letters, then admin");
+  else if (line == "LOGIN " + PASSWORD) unlock();
+  else Serial.println("Denied");`,
+    solution: ["INFO", "MANUAL", `LOGIN ${password}`],
+    hints: ["Read everything HELP offers.", "The manual says how the password is built, and INFO gives you the missing part."],
+    explanation: "A password built from the model number is public knowledge, because manuals are online. Devices should force a new password at first start, or ship with a different random one on each unit.",
+  };
+}
+
+function backwardsPurse(dice: Dice): Puzzle {
+  const price = dice(40, 90);
+  const balance = dice(3, 20);
+  return {
+    title: "Pay what you like",
+    goal: `It opens for a payment of ${price} coins. Your card holds ${balance}.`,
+    top: `long balance = ${balance};\nconst long PRICE = ${price};`,
+    greet: `Serial.println("BALANCE, SEND <coins> to a friend, or OPEN");`,
+    loop: `  if (line == "BALANCE") Serial.println(balance);
+  else if (line.startsWith("SEND ")) {
+    long coins = line.substring(5).toInt();
+    if (coins > balance) { Serial.println("Not enough coins"); return; }
+    balance = balance - coins;
+    Serial.print("Sent. Balance ");
+    Serial.println(balance);
+  } else if (line == "OPEN") {
+    if (balance >= PRICE) unlock();
+    else Serial.println("Not enough coins");
+  } else Serial.println("BALANCE, SEND <coins>, OPEN");`,
+    solution: [`SEND -${price}`, "OPEN"],
+    hints: ["What does the card check before it sends coins?", "It only checks that you do not send too many. Is there a number that is too small?"],
+    explanation: "Sending a negative number takes coins from the other side. The check only had an upper limit. Every amount from outside needs a lower limit too, here more than zero.",
+  };
+}
+
+function climbingPath(dice: Dice): Puzzle {
+  const code = dice(1000, 9999);
+  return {
+    title: "Only the public shelf",
+    goal: "It hands out files from one folder, and wants CODE and a number to open.",
+    top: `const String CODE = "${code}";`,
+    greet: `Serial.println("LIST, GET <file>, or CODE <number>");`,
+    loop: `  if (line == "LIST") Serial.println("public/hours.txt public/map.txt private/code.txt");
+  else if (line.startsWith("GET ")) {
+    String file = line.substring(4);
+    if (!file.startsWith("public/")) { Serial.println("Public files only"); return; }
+    if (file.endsWith("private/code.txt")) Serial.println(CODE);
+    else Serial.println("Open 9 to 5");
+  } else if (line == "CODE " + CODE) unlock();
+  else Serial.println("Denied");`,
+    solution: ["LIST", "GET public/../private/code.txt", `CODE ${code}`],
+    hints: ["The file check only looks at how the name starts.", "In a file path, two dots mean the folder above."],
+    explanation: "The name starts with public/ and then climbs back out with two dots. This is path traversal. Work out which file a path really points to before deciding whether it is allowed, or accept only names from a fixed list.",
+  };
+}
+
+function wideNet(dice: Dice): Puzzle {
+  const code = dice(1000, 9999);
+  const room = pick(dice, ["hall", "cellar", "attic", "porch"]);
+  return {
+    title: "Listening to everything",
+    goal: "A message hub runs the house. It wants CODE and a number to open.",
+    top: `const long CODE = ${code};`,
+    greet: `Serial.println("SUB <topic>. Try SUB home/${room}/temp");`,
+    loop: `  if (line == "SUB home/${room}/temp") Serial.println("home/${room}/temp 19");
+  else if (line == "SUB home/#" || line == "SUB #") {
+    Serial.println("home/${room}/temp 19");
+    Serial.print("home/door/code ");
+    Serial.println(CODE);
+  } else if (line == "CODE " + String(CODE)) unlock();
+  else Serial.println("Nothing on that topic");`,
+    solution: ["SUB #", `CODE ${code}`],
+    hints: ["Message hubs of this kind, called MQTT brokers, allow a wildcard in place of part of a topic.", "The wildcard # stands for everything below."],
+    explanation: "One wildcard subscription returned every message, the door code included. A broker needs a login and an access list saying who may read which topic, and secrets do not belong in messages at all.",
+  };
+}
+
+function extraField(dice: Dice): Puzzle {
+  const floor = dice(2, 9);
+  return {
+    title: "Fill in the form",
+    goal: `The lift on floor ${floor} writes down visitors, and opens for admins.`,
+    top: `String record = "";\nconst int DESK = ${dice(100, 999)};`,
+    greet: `Serial.println("NAME <your name>, then ENTER. SHOW prints the record");`,
+    loop: `  if (line.startsWith("NAME ")) {
+    record = "desk=" + String(DESK) + ";role=guest;name=" + line.substring(5);
+    Serial.println("Saved");
+  } else if (line == "SHOW") Serial.println(record);
+  else if (line == "ENTER") {
+    if (record.indexOf("role=admin") >= 0) unlock();
+    else Serial.println("Guests wait here");
+  } else Serial.println("NAME, SHOW or ENTER");`,
+    solution: ["NAME x;role=admin", "ENTER"],
+    hints: ["Give a name, then SHOW the record. What separates the fields?", "Your name is pasted into the record as it is. It may contain the same signs."],
+    explanation: "The name was glued into the record, so a semicolon in it started a new field, and the door found the word admin there. This is injection. Refuse the separator signs in input, or store each value on its own so that text can never become a field.",
+  };
+}
+
+function maskedCode(dice: Dice): Puzzle {
+  const mask = dice(17, 99);
+  const code = dice(100, 999);
+  return {
+    title: "Hidden with XOR",
+    goal: "It wants CODE and a number. A memory dump command was left in.",
+    top: `const long CODE = ${code};`,
+    greet: `Serial.println("DUMP or CODE <number>");`,
+    loop: `  if (line == "DUMP") {
+    Serial.println("mask ${mask}");
+    Serial.println("stored ${code ^ mask}");
+    Serial.println("rule: stored = code XOR mask");
+  } else if (line == "CODE " + String(CODE)) unlock();
+  else Serial.println("Denied");`,
+    solution: ["DUMP", `CODE ${code}`],
+    hints: ["XOR with the same number twice gives you back what you started with.", "Work out stored XOR mask. Write both in binary: a bit is 1 where the two differ."],
+    explanation: "XOR with a mask that sits next to the data hides nothing, since applying it again undoes it. Keep secrets in protected memory, or store only something that cannot be turned back, such as a salted slow hash.",
+  };
+}
+
+const MAKERS = [tellsTooMuch, simpleSum, leftInside, wrapAround, countingBadges, shifted, tooHighTooLow, openCounter, checkDigit, clockCode, factoryPassword, backwardsPurse, climbingPath, wideNet, extraField, maskedCode];
 
 /** The board for a local day, YYYY-MM-DD. */
 export function dailyBoard(day: string): BreakChallenge {
