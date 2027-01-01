@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ConnectionNotice } from "@/components/ConnectionNotice";
 import { getCognitoConfig } from "@/lib/auth/cognito";
 import { UNITS } from "@/lib/curriculum/units";
@@ -33,6 +34,12 @@ export function DailyPath() {
           <UnitSteps key={unit.id} unit={unit} states={states} progress={progress} startOpen={unit.id === currentUnit} />
         ))}
       </div>
+      <p className="mt-4 text-center text-[13px] text-muted">
+        Your path is saved in this browser only.{" "}
+        <Link href="/account#backup" className="inline-flex min-h-10 items-center underline hover:text-fg">
+          Back it up
+        </Link>
+      </p>
     </div>
   );
 }

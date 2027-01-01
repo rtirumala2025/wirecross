@@ -2,7 +2,7 @@
 
 /** Boards the learner made. Kept in this browser; sharing happens through links. */
 import { useEffect, useSyncExternalStore } from "react";
-import { cleanBoard } from "./board-data";
+import { cleanCreations } from "./board-data";
 import { MAX_CREATIONS, type Creation, type SharedBoard } from "./types";
 
 export const WORKSHOP_KEY = "wirecross.workshop.v1";
@@ -24,13 +24,7 @@ function publish(creations: Creation[]) {
 
 function read(): Creation[] {
   try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(WORKSHOP_KEY) ?? "[]");
-    if (!Array.isArray(saved)) return [];
-    return saved.flatMap((item): Creation[] => {
-      const board = cleanBoard(item);
-      if (!board || typeof item.id !== "string") return [];
-      return [{ ...board, id: item.id, from: typeof item.from === "string" ? item.from : null, updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : "" }];
-    });
+    return cleanCreations(JSON.parse(window.localStorage.getItem(WORKSHOP_KEY) ?? "[]"));
   } catch {
     return [];
   }
@@ -83,6 +77,15 @@ export function useWorkshop(): Snapshot {
   const value = useSyncExternalStore(subscribe, () => snapshot, () => SERVER);
   useEffect(() => void hydrate(), []);
   return value;
+}
+
+export const savedCreations = () => hydrate();
+
+/** Adds boards from a backup. A board that is already here stays as it is. */
+export function restoreCreations(boards: Creation[]): boolean {
+  const mine = hydrate();
+  const ids = new Set(mine.map(({ id }) => id));
+  return save([...mine, ...boards.filter(({ id }) => !ids.has(id))].slice(0, MAX_CREATIONS));
 }
 
 /** After the saved copy is erased elsewhere. */

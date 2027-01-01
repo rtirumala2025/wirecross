@@ -42,6 +42,12 @@ export function saveDraft(draft: Challenge | null): boolean {
   }
 }
 
+/** The draft right now. Call from an event handler. */
+export function currentDraft(): Challenge | null {
+  hydrate();
+  return snapshot.draft;
+}
+
 /** After the saved copy is erased elsewhere. */
 export const forgetDraft = () => publish(null);
 

@@ -10,22 +10,12 @@ import { useAuth } from "@/lib/auth/useAuth";
 import { CATALOG, findLab } from "@/lib/curriculum/catalog";
 import { DRAFT_KEY, forgetDraft } from "@/lib/challenges/draft";
 import type { CoachTier, LabProgress, Profile, UserProgress } from "@/lib/engine/types";
-import { emptyPath, gradeCard } from "@/lib/path/session";
-import type { PathProgress } from "@/lib/path/types";
+import { gradeCard } from "@/lib/path/session";
 import type { ProjectProgress } from "@/lib/projects/types";
 import { forgetWorkshop, WORKSHOP_KEY } from "@/lib/workshop/store";
+import { emptyProgress, isRecord, MAX_ACTIVE_DAYS, parseProgress } from "./clean";
 
 const KEY = "wirecross.progress.v2";
-
-export const emptyProgress = (): UserProgress => ({
-  version: 2,
-  ownerSub: null,
-  profile: null,
-  labs: {},
-  streakDays: 0,
-  lastActiveOn: null,
-  path: emptyPath(),
-});
 
 const emptyLab = (): LabProgress => ({
   status: "in_progress",
@@ -82,8 +72,6 @@ function publish(progress: UserProgress) {
   listeners.forEach((listener) => listener());
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
-
 /** Progress from the three-scenario release, carried into the new lab slugs. */
 function migrateLegacy(): UserProgress {
   const progress = emptyProgress();
@@ -116,70 +104,11 @@ function migrateLegacy(): UserProgress {
   return progress;
 }
 
-const text = (value: unknown) => (typeof value === "string" ? value : null);
-const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
-
-const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
-
-function sanitizePath(saved: unknown): PathProgress {
-  const path = emptyPath();
-  if (!isRecord(saved)) return path;
-  for (const [id, step] of Object.entries(isRecord(saved.steps) ? saved.steps : {})) {
-    if (isRecord(step) && typeof step.doneAt === "string") path.steps[id] = { doneAt: step.doneAt, best: Math.min(100, count(step.best)) };
-  }
-  for (const [id, card] of Object.entries(isRecord(saved.cards) ? saved.cards : {})) {
-    if (isRecord(card) && isDay(card.due)) path.cards[id] = { box: Math.min(5, Math.floor(count(card.box))), due: card.due, missed: count(card.missed) };
-  }
-  if (Array.isArray(saved.activeDays)) path.activeDays = saved.activeDays.filter(isDay).slice(-120);
-  for (const [slug, project] of Object.entries(isRecord(saved.projects) ? saved.projects : {})) {
-    if (isRecord(project)) path.projects[slug] = { code: text(project.code), stage: Math.floor(count(project.stage)) };
-  }
-  return path;
-}
-
-/** Saved data can be hand-edited or out of date, so every field is checked before use. */
-function sanitize(saved: Record<string, unknown>): UserProgress {
-  const progress = emptyProgress();
-  for (const [slug, entry] of Object.entries(saved.labs as Record<string, unknown>)) {
-    if (!findLab(slug) || !isRecord(entry)) continue;
-    progress.labs[slug] = {
-      status: entry.status === "completed" ? "completed" : "in_progress",
-      attempts: count(entry.attempts),
-      coachTier: Math.min(3, Math.floor(count(entry.coachTier))) as LabProgress["coachTier"],
-      xpEarned: count(entry.xpEarned),
-      bestPatchCode: text(entry.bestPatchCode),
-      draft: text(entry.draft),
-      deployedCode: text(entry.deployedCode),
-      flagCaptured: entry.flagCaptured === true,
-      completedAt: text(entry.completedAt),
-      updatedAt: text(entry.updatedAt) ?? new Date(0).toISOString(),
-    };
-  }
-  const { profile } = saved;
-  if (
-    isRecord(profile) &&
-    ["beginner", "basics", "vet"].includes(profile.skillLevel as string) &&
-    ["embedded", "iot", "firmware-rf", "all"].includes(profile.focusTrack as string) &&
-    ["browser", "arduino", "raspberry-pi", "mac-mini"].includes(profile.hardwareSetup as string)
-  ) {
-    progress.profile = profile as unknown as UserProgress["profile"];
-  }
-  return {
-    ...progress,
-    ownerSub: text(saved.ownerSub),
-    streakDays: count(saved.streakDays),
-    lastActiveOn: isDay(saved.lastActiveOn) ? saved.lastActiveOn : null,
-    path: sanitizePath(saved.path),
-  };
-}
-
 function read(): UserProgress {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw === null) return migrateLegacy();
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || parsed.version !== 2 || !isRecord(parsed.labs)) return emptyProgress();
-    return sanitize(parsed);
+    return parseProgress(JSON.parse(raw)) ?? emptyProgress();
   } catch {
     return emptyProgress();
   }
@@ -244,8 +173,6 @@ export function updateLab(slug: string, change: (current: LabProgress) => Partia
     return { ...progress, labs: { ...progress.labs, [slug]: next } };
   });
 }
-
-const MAX_ACTIVE_DAYS = 120;
 
 /** Counts today towards the streak. */
 export function recordActivity(): void {
