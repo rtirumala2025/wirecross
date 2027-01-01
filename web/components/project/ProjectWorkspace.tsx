@@ -146,7 +146,7 @@ export function ProjectWorkspace({ summary }: { summary: ProjectSummary }) {
         <Assistant code={progress.path.projects[summary.slug]?.code ?? project?.starter} />
         <ThemeToggle />
       </header>
-      {hydrated && project ? <Workspace project={project} /> : <p className="py-16 text-center text-[13px] text-muted">Loading the project…</p>}
+      {hydrated && project ? <Workspace key={project.slug} project={project} /> : <p className="py-16 text-center text-[13px] text-muted">Loading the project…</p>}
     </div>
   );
 }
