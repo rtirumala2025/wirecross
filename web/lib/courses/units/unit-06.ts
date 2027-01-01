@@ -180,7 +180,7 @@ export const chapters: Record<string, LabChapter> = {
     ],
     myth: {
       claim: "A long enough token means no lockout is needed.",
-      truth: "A long token makes each guess less likely to succeed, but it does not stop a device that never limits attempts from being probed forever. A leaked, reused or default token still fails. Failure limits and token strength are separate controls.",
+      truth: "A long token makes each guess less likely to succeed, but it does not stop a device that never limits attempts from being probed forever. A leaked, reused or default token still opens the relay, so each device needs its own secret token as well as a failure limit.",
     },
     terms: [
       {

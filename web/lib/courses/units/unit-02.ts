@@ -225,7 +225,7 @@ export const chapters: Record<string, LabChapter> = {
     ],
     attack: [
       "An attacker on the network connects without credentials and subscribes to a broad filter. The broker returns a steady stream of readings and status messages, which maps the site and its control topics. The attacker then publishes a message to a control topic, and any device that acts on it responds. The broker treats each step as ordinary traffic.",
-      "The cost is a client library and a short scan to find the broker port. No exploit is needed, and the attack depends only on reaching the network. Because the broker keeps no record of who connected, the owner has no way to tell the attacker's session from a real sensor's.",
+      "The cost is a client library and a short scan to find the broker port. No exploit is needed, and the attack depends only on reaching the network. Because the broker logs only an anonymous client ID, the owner cannot tell the attacker's session from a real sensor's.",
     ],
     sample: {
       caption: "Broker log for an anonymous client on a supermarket cold-room network",
