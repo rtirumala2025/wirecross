@@ -119,6 +119,9 @@ export function TodayCard({
           <Link href="/login" className="mt-3 flex h-11 items-center justify-center rounded-lg bg-copper text-[15px] font-semibold text-canvas hover:bg-copper-hover">
             Sign in to continue
           </Link>
+          <Link href="/challenges" className="mt-2 flex min-h-11 items-center justify-center rounded-lg border border-line-hover px-3 text-[13px] font-medium hover:border-muted">
+            Keep going without one: challenges
+          </Link>
         </div>
       )}
       {seen > 0 && (
