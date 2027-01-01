@@ -228,8 +228,9 @@ class XpTests(ApiTest):
             self.call("PUT", LAB, now=when, body={"status": "in_progress"})
             return self.call("GET", "/profile", now=when)[1]["profile"]["streakDays"]
 
-        self.assertEqual([streak(0), streak(0), streak(1), streak(2), streak(5)], [1, 1, 2, 3, 1])
-        stale = self.call("GET", "/profile", now=NOW + timedelta(days=9))[1]["profile"]
+        # One missed day (2 to 4) carries on; two missed days (4 to 7) start again.
+        self.assertEqual([streak(0), streak(0), streak(1), streak(2), streak(4), streak(7)], [1, 1, 2, 3, 4, 1])
+        stale = self.call("GET", "/profile", now=NOW + timedelta(days=10))[1]["profile"]
         self.assertEqual(stale["streakDays"], 0)
 
 

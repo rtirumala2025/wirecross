@@ -406,14 +406,18 @@ def xp_for(reward: int, tier: int) -> int:
     return (reward * TIER_PERCENT[tier] + 50) // 100
 
 
+# One missed day is forgiven, as in the browser, so learning every other day keeps a streak going.
+STREAK_GAP = timedelta(days=2)
+
+
 def next_streak(streak: int, last_active: datetime | None, now: datetime) -> int:
-    """Consecutive UTC days with progress."""
+    """UTC days with progress, none more than STREAK_GAP after the one before."""
     if last_active is None:
         return 1
     last_day = last_active.astimezone(timezone.utc).date()
     if last_day == now.date():
         return max(streak, 1)
-    return streak + 1 if last_day == now.date() - timedelta(days=1) else 1
+    return streak + 1 if last_day >= now.date() - STREAK_GAP else 1
 
 
 def _new_profile(now: datetime) -> Row:
@@ -422,7 +426,7 @@ def _new_profile(now: datetime) -> Row:
 
 def _profile_json(row: Row, now: datetime) -> Row:
     last = row["last_active_at"]
-    alive = last is not None and last.astimezone(timezone.utc).date() >= now.date() - timedelta(days=1)
+    alive = last is not None and last.astimezone(timezone.utc).date() >= now.date() - STREAK_GAP
     return {
         "handle": row["handle"],
         "skillLevel": row["skill_level"],
