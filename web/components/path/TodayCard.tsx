@@ -3,6 +3,7 @@ import { ArrowRight, Check, Flame, RotateCcw } from "lucide-react";
 import type { UserProgress } from "@/lib/engine/types";
 import { addDays, dueCards } from "@/lib/path/session";
 import type { PathStep } from "@/lib/path/steps";
+import { DailyLink } from "@/components/challenge/DailyLink";
 import { KIND } from "./kinds";
 
 /** Two weeks, so every-other-day learning is visible as a pattern. */
@@ -113,6 +114,7 @@ export function TodayCard({
           <span className="text-xs text-muted">{due > 0 ? "3 min" : "Keeps your streak"}</span>
         </Link>
       )}
+      <DailyLink />
     </section>
   );
 }

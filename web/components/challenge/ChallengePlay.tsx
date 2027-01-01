@@ -54,7 +54,7 @@ function Hints({ hints }: { hints: string[] }) {
   );
 }
 
-function Brief({ challenge, solved, children }: { challenge: Challenge; solved: boolean; children?: React.ReactNode }) {
+function Brief({ challenge, solved, reward, children }: { challenge: Challenge; solved: boolean; reward?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="p-4">
       <p className="text-xs text-muted">
@@ -72,6 +72,7 @@ function Brief({ challenge, solved, children }: { challenge: Challenge; solved: 
               Solved
             </h2>
             <Prose text={challenge.explanation} />
+            {reward}
             <Link href="/challenges" className="mt-4 flex h-11 items-center justify-center rounded-lg border border-line-hover text-[15px] font-semibold hover:border-muted">
               More challenges
             </Link>
@@ -83,11 +84,15 @@ function Brief({ challenge, solved, children }: { challenge: Challenge; solved: 
   );
 }
 
-function OnBoard({ challenge, solved, code, onCode, onSolved }: { challenge: BreakChallenge | FixChallenge; solved: boolean; code: string; onCode: (code: string) => void; onSolved: () => void }) {
+type Reward = (sent: number) => React.ReactNode;
+
+function OnBoard({ challenge, solved, code, reward, onCode, onSolved }: { challenge: BreakChallenge | FixChallenge; solved: boolean; code: string; reward?: Reward; onCode: (code: string) => void; onSolved: () => void }) {
   const { kind, parts } = challenge;
   const { runner, state } = useBoard();
   const [view, setView] = useState("Brief");
   const [ran, setRan] = useState("");
+  /** Messages sent before it was solved. */
+  const [sent, setSent] = useState(0);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ source: string; checks?: CheckResult[]; problem?: { message: string; line?: number } } | null>(null);
   const sealed = kind === "break" && challenge.hidden;
@@ -140,7 +145,7 @@ function OnBoard({ challenge, solved, code, onCode, onSolved }: { challenge: Bre
       </div>
       <main className={`flex min-h-0 flex-1 lg:grid ${sealed ? "lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)_minmax(18rem,22rem)]"}`}>
         <section aria-label="Brief" className={`${pane("Brief")} min-w-0 flex-1 flex-col overflow-y-auto border-line lg:border-r`}>
-          <Brief challenge={challenge} solved={solved}>
+          <Brief challenge={challenge} solved={solved} reward={reward?.(sent)}>
             {sealed && (
               <p className="mt-4 flex items-center gap-2 text-[13px] text-muted">
                 <EyeOff className="size-4 shrink-0" aria-hidden />
@@ -201,7 +206,13 @@ function OnBoard({ challenge, solved, code, onCode, onSolved }: { challenge: Bre
               </p>
             )}
           </div>
-          <SerialMonitor state={state} onSend={(line) => runner.send(line)} />
+          <SerialMonitor
+            state={state}
+            onSend={(line) => {
+              if (!solved && state.status === "running") setSent(sent + 1);
+              runner.send(line);
+            }}
+          />
         </section>
       </main>
     </>
@@ -259,7 +270,7 @@ function OnBench({ challenge, solved, onSolved }: { challenge: HardwareChallenge
 }
 
 /** Plays one challenge. Without a slug it came from a link, so nothing about it is saved. */
-export function ChallengePlay({ challenge, slug, banner }: { challenge: Challenge; slug: string | null; banner?: React.ReactNode }) {
+export function ChallengePlay({ challenge, slug, banner, reward }: { challenge: Challenge; slug: string | null; banner?: React.ReactNode; reward?: Reward }) {
   const { progress } = useProgress();
   const [local, setLocal] = useState<{ solved: boolean; code: string | null }>({ solved: false, code: null });
   const starter = challenge.kind === "hardware" ? "" : challenge.code;
@@ -291,6 +302,7 @@ export function ChallengePlay({ challenge, slug, banner }: { challenge: Challeng
           challenge={challenge}
           solved={solved}
           code={code}
+          reward={reward}
           onCode={(next) => (slug ? updateProject(challengeCodeKey(slug), { code: next }) : setLocal((now) => ({ ...now, code: next })))}
           onSolved={onSolved}
         />
