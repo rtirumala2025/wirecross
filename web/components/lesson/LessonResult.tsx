@@ -51,7 +51,11 @@ export function LessonResult({
 
       {finished && (
         <p className="mt-4 text-[15px] leading-[22px]">
-          You finished {finished.title}, unit {finished.order} of {UNITS.length}.
+          You finished {finished.title}, unit {finished.order} of {UNITS.length}. For something with no walkthrough,{" "}
+          <Link href="/challenges" className="underline underline-offset-2">
+            try a challenge
+          </Link>
+          .
         </p>
       )}
 
