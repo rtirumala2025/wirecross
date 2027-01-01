@@ -61,3 +61,11 @@ cd backend && python3 -m unittest discover -s tests
 - `uart-snooping` accepts weak protection such as `sha256(ADMIN_PIN)`, although a 4-digit PIN is easy to brute-force.
 - Live Hardware mode has never been run.
 - The offline worker keeps only pages a learner has already opened.
+
+## Notes from 2027-01-01
+
+- Undeployed: the backend streak fix (one missed day forgiven) needs `sam deploy`.
+- Untested: saving a Unit 7 or 8 lab while signed in.
+- Path, word, project and workshop progress stays in one browser; the backup file is the only way to move it.
+- Open decision: a paid assistant needs a provider, a budget and a privacy choice.
+- 42 review questions were added and checked by models only; a human spot check is worthwhile.
