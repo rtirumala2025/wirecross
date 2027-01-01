@@ -17,6 +17,8 @@ import pinWithLockout from "./pin-with-lockout";
 import oneSlotTooFar from "./one-slot-too-far";
 import anyoneCanChangeIt from "./anyone-can-change-it";
 import overTheTop from "./over-the-top";
+import nothingIsZero from "./nothing-is-zero";
+import trustingTheBadge from "./trusting-the-badge";
 
 /** Keyed by slug, in the order they are listed. */
 export const PUBLISHED: Record<string, Challenge> = {
@@ -37,4 +39,6 @@ export const PUBLISHED: Record<string, Challenge> = {
   "one-slot-too-far": oneSlotTooFar,
   "anyone-can-change-it": anyoneCanChangeIt,
   "over-the-top": overTheTop,
+  "nothing-is-zero": nothingIsZero,
+  "trusting-the-badge": trustingTheBadge,
 };
