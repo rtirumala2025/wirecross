@@ -29,6 +29,15 @@ export function dueCards(path: PathProgress, today: string): string[] {
     .map(([id]) => id);
 }
 
+/** When the next cards come due after today, and how many. */
+export function nextDue(path: PathProgress, today: string): { inDays: number; count: number } | null {
+  const later = Object.values(path.cards).filter((card) => card.due > today);
+  if (later.length === 0) return null;
+  const day = later.reduce((soonest, card) => (card.due < soonest ? card.due : soonest), later[0].due);
+  const inDays = Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000);
+  return { inDays, count: later.filter((card) => card.due === day).length };
+}
+
 /** Cards for a practice session: everything due, then the shakiest of the rest. */
 export function practiceCards(path: PathProgress, today: string, size: number): string[] {
   const due = dueCards(path, today);

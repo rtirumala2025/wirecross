@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Flame, RotateCcw } from "lucide-react";
 import type { UserProgress } from "@/lib/engine/types";
-import { addDays, dueCards } from "@/lib/path/session";
+import { addDays, dueCards, nextDue } from "@/lib/path/session";
 import type { PathStep } from "@/lib/path/steps";
 import { DailyLink } from "@/components/challenge/DailyLink";
 import { KIND } from "./kinds";
@@ -70,6 +70,8 @@ export function TodayCard({
 }) {
   const due = dueCards(progress.path, today).length;
   const seen = Object.keys(progress.path.cards).length;
+  const coming = due > 0 ? null : nextDue(progress.path, today);
+  const when = coming && (coming.inDays === 1 ? "tomorrow" : `in ${coming.inDays} days`);
   const doneToday = progress.lastActiveOn === today;
 
   return (
@@ -109,7 +111,7 @@ export function TodayCard({
         <Link href="/lesson/practice" className="flex min-h-11 items-center gap-3 px-4 py-2.5 hover:bg-elevated">
           {due > 0 ? <RotateCcw className="size-4 text-copper" aria-hidden /> : <Check className="size-4 text-muted" aria-hidden />}
           <span className="flex-1 text-[13px] font-medium">
-            {due > 0 ? `${due} ${due === 1 ? "question is" : "questions are"} due for review` : "Nothing due. Practice anyway"}
+            {due > 0 ? `${due} ${due === 1 ? "question is" : "questions are"} due for review` : coming ? `Nothing due. ${coming.count} ${coming.count === 1 ? "question comes" : "questions come"} back ${when}` : "Nothing due. Practice anyway"}
           </span>
           <span className="text-xs text-muted">{due > 0 ? "3 min" : "Keeps your streak"}</span>
         </Link>

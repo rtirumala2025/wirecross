@@ -5,7 +5,7 @@ import "./loader.mjs";
 
 const { CATALOG } = await import("@/lib/curriculum/catalog");
 const { loadDrill, loadQuestions } = await import("@/lib/path/load-drills");
-const { addDays, dueCards, emptyPath, gradeCard, mix, practiceCards, shuffleOptions } = await import("@/lib/path/session");
+const { addDays, dueCards, emptyPath, gradeCard, mix, nextDue, practiceCards, shuffleOptions } = await import("@/lib/path/session");
 const { PATH, nextStep, stepStates } = await import("@/lib/path/steps");
 const { buildLesson } = await import("@/lib/path/build-lesson");
 
@@ -137,4 +137,12 @@ test("words become questions with one right answer, and come back in practice", 
   const { questions } = await buildLesson("practice", path, "2027-01-02", dice());
   assert.deepEqual(questions.map(({ id }) => id).sort(), ["uart-snooping.1", word.id].sort());
   assert.equal(questions.find(({ id }) => id === word.id).options.length, 4);
+});
+
+test("the next review day and its size are found", () => {
+  const card = (due) => ({ box: 1, due, missed: 0 });
+  const path = { ...emptyPath(), cards: { a: card("2027-01-05"), b: card("2027-01-03"), c: card("2027-01-03"), d: card("2026-12-30") } };
+  assert.deepEqual(nextDue(path, "2027-01-01"), { inDays: 2, count: 2 });
+  assert.equal(nextDue(emptyPath(), "2027-01-01"), null);
+  assert.equal(nextDue(path, "2027-02-01"), null);
 });
