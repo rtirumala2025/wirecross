@@ -46,6 +46,7 @@ export default function PrivacyPage() {
               Your lab progress, code, drill answers, review dates, onboarding answers, streak and light or dark theme are saved in your
               browser&apos;s local storage. They are not sent to us. Clearing your browser&apos;s site data
               removes them. You can save a copy as a file on the <Link href="/account#backup" className="underline">account page</Link>. That file stays with you.
+              Pages you open are also kept there, so that they work without a connection.
             </p>
             <p>
               The site is hosted by Vercel, which, like any web host, keeps standard request logs such as IP

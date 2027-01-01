@@ -141,6 +141,12 @@ test("app code never pulls every lab spec into a bundle", () => {
   }
 });
 
+/** Processor time, not wall time, so a busy machine does not fail the limit. */
+function cpuMs(since) {
+  const { user, system } = process.cpuUsage(since);
+  return (user + system) / 1000;
+}
+
 test("no rule backtracks badly on a long, hostile file", () => {
   const words = ["MAX", "key", "fail", "speed", "token", "window", "verify", "if not ", "listener 1883 ", "a ", "(", "\n"];
   const rules = (rule) => [rule, ...(rule.rules ?? []).flatMap(rules)];
@@ -148,9 +154,9 @@ test("no rule backtracks badly on a long, hostile file", () => {
     const code = word.repeat(Math.floor(19_900 / word.length));
     for (const lab of LABS) {
       for (const rule of lab.patch.rules.flatMap(rules)) {
-        const started = performance.now();
+        const started = process.cpuUsage();
         verifyPatch({ ...lab.patch, rules: [rule] }, code);
-        const took = performance.now() - started;
+        const took = cpuMs(started);
         assert.ok(took < 750, `${lab.slug} ${rule.id} took ${Math.round(took)} ms on repeated ${JSON.stringify(word)}`);
       }
     }
@@ -171,9 +177,9 @@ test("no rule backtracks badly on the shape of ordinary code", () => {
   for (const code of shapes) {
     for (const lab of LABS) {
       for (const rule of lab.patch.rules.flatMap(rules)) {
-        const started = performance.now();
+        const started = process.cpuUsage();
         verifyPatch({ ...lab.patch, rules: [rule] }, code);
-        const took = performance.now() - started;
+        const took = cpuMs(started);
         assert.ok(took < 750, `${lab.slug} ${rule.id} took ${Math.round(took)} ms on ${JSON.stringify(code.slice(0, 60))}`);
       }
     }
