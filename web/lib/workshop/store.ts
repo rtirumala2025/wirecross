@@ -81,11 +81,12 @@ export function useWorkshop(): Snapshot {
 
 export const savedCreations = () => hydrate();
 
-/** Adds boards from a backup. A board that is already here stays as it is. */
-export function restoreCreations(boards: Creation[]): boolean {
+/** Adds boards from a backup. A board that is already here stays as it is. `left` counts those with no room. */
+export function restoreCreations(boards: Creation[]): { stored: boolean; left: number } {
   const mine = hydrate();
   const ids = new Set(mine.map(({ id }) => id));
-  return save([...mine, ...boards.filter(({ id }) => !ids.has(id))].slice(0, MAX_CREATIONS));
+  const all = [...mine, ...boards.filter(({ id }) => !ids.has(id))];
+  return { stored: save(all.slice(0, MAX_CREATIONS)), left: Math.max(0, all.length - MAX_CREATIONS) };
 }
 
 /** After the saved copy is erased elsewhere. */

@@ -42,6 +42,7 @@ function mergeLab(mine: LabProgress, theirs: LabProgress): LabProgress {
     flagCaptured: mine.flagCaptured || theirs.flagCaptured,
     bestPatchCode: ahead.bestPatchCode ?? mine.bestPatchCode ?? theirs.bestPatchCode,
     draft: mine.draft ?? theirs.draft,
+    deployedCode: ahead.deployedCode ?? mine.deployedCode ?? theirs.deployedCode,
   };
 }
 

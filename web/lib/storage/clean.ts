@@ -5,7 +5,7 @@ import { emptyPath } from "@/lib/path/session";
 import type { PathProgress } from "@/lib/path/types";
 
 /** Days of activity that are kept. */
-export const MAX_ACTIVE_DAYS = 120;
+export const MAX_ACTIVE_DAYS = 3660;
 
 export const emptyProgress = (): UserProgress => ({
   version: 2,
