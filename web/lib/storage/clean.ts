@@ -24,18 +24,26 @@ const count = (value: unknown) => (typeof value === "number" && Number.isFinite(
 
 const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
+/** Far more than the course can produce. A file beyond this was not written by us. */
+const MAX_ENTRIES = 5000;
+const MAX_PROJECT_CHARS = 50_000;
+
+/** `__proto__` as a key would set the object's prototype rather than add an entry. */
+const entries = (value: unknown): [string, unknown][] =>
+  Object.entries(isRecord(value) ? value : {}).filter(([key]) => key !== "__proto__").slice(0, MAX_ENTRIES);
+
 function sanitizePath(saved: unknown): PathProgress {
   const path = emptyPath();
   if (!isRecord(saved)) return path;
-  for (const [id, step] of Object.entries(isRecord(saved.steps) ? saved.steps : {})) {
+  for (const [id, step] of entries(saved.steps)) {
     if (isRecord(step) && typeof step.doneAt === "string") path.steps[id] = { doneAt: step.doneAt, best: Math.min(100, count(step.best)) };
   }
-  for (const [id, card] of Object.entries(isRecord(saved.cards) ? saved.cards : {})) {
+  for (const [id, card] of entries(saved.cards)) {
     if (isRecord(card) && isDay(card.due)) path.cards[id] = { box: Math.min(5, Math.floor(count(card.box))), due: card.due, missed: count(card.missed) };
   }
   if (Array.isArray(saved.activeDays)) path.activeDays = saved.activeDays.filter(isDay).slice(-MAX_ACTIVE_DAYS);
-  for (const [slug, project] of Object.entries(isRecord(saved.projects) ? saved.projects : {})) {
-    if (isRecord(project)) path.projects[slug] = { code: text(project.code), stage: Math.floor(count(project.stage)) };
+  for (const [slug, project] of entries(saved.projects)) {
+    if (isRecord(project)) path.projects[slug] = { code: text(project.code)?.slice(0, MAX_PROJECT_CHARS) ?? null, stage: Math.floor(count(project.stage)) };
   }
   return path;
 }

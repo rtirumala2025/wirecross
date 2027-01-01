@@ -23,10 +23,10 @@ function download() {
 async function restore(file: File): Promise<string> {
   const backup = file.size <= MAX_BACKUP_BYTES ? readBackup(await file.text()) : null;
   if (!backup) return "That is not a WireCross backup. Nothing was changed.";
-  updateProgress((mine) => mergeProgress(mine, backup.progress));
+  const kept = updateProgress((mine) => mergeProgress(mine, backup.progress));
   const { stored, left } = restoreCreations(backup.boards);
   if (backup.challengeDraft && !currentDraft()) saveDraft(backup.challengeDraft);
-  if (!stored) return "This browser is out of space, so some of it may be gone after you close the page.";
+  if (!kept || !stored) return "This browser is out of space, so some of it may be gone after you close the page.";
   if (left > 0) return `Done, except for ${left} ${left === 1 ? "board" : "boards"}. The workshop is full: delete some, then open the file again.`;
   return "Done. Your backup was added to what was already here.";
 }

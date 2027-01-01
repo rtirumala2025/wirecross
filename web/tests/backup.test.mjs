@@ -63,3 +63,11 @@ test("a strange or damaged file is refused or cleaned", () => {
   assert.equal(odd.progress.labs["uart-snooping"].xpEarned, 0);
   assert.deepEqual([odd.progress.path.cards, odd.boards, odd.challengeDraft], [{}, [], null]);
 });
+
+test("odd keys are dropped instead of changing what the object is", async () => {
+  const { parseProgress } = await import("../lib/storage/clean.ts");
+  const saved = JSON.parse('{"version":2,"labs":{},"path":{"steps":{"__proto__":{"doneAt":"2027-01-01","best":100}}}}');
+  const { steps } = parseProgress(saved).path;
+  assert.equal(steps.doneAt, undefined);
+  assert.deepEqual(Object.keys(steps), []);
+});

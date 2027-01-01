@@ -133,14 +133,18 @@ export function hydrateProgress(): UserProgress {
   return snapshot.progress;
 }
 
-export function updateProgress(change: (current: UserProgress) => UserProgress): void {
+/** False when the browser would not store it. */
+export function updateProgress(change: (current: UserProgress) => UserProgress): boolean {
   const next = change(hydrateProgress());
+  let stored = true;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // Storage full or blocked: progress lasts for this session only.
+    stored = false;
   }
   publish(next);
+  return stored;
 }
 
 function subscribe(listener: () => void) {
