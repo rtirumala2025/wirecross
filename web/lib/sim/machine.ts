@@ -73,7 +73,7 @@ const common = (a: NumType, b: NumType): NumType => RANK[Math.max(RANK.indexOf(p
 export type BoardEvent =
   | { kind: "tx"; text: string; at: number }
   | { kind: "pin"; pin: number; value: number; at: number }
-  | { kind: "tone"; pin: number; hz: number; at: number }
+  | { kind: "tone"; pin: number; hz: number; /** 0 plays until noTone(). */ ms: number; at: number }
   | { kind: "eeprom"; address: number; value: number; at: number };
 
 export interface Fault {
@@ -85,7 +85,7 @@ export interface MachineOptions {
   onEvent?: (event: BoardEvent) => void;
   /** Survives a reset, like the real part. 1024 bytes, erased to 255. */
   eeprom?: Uint8Array;
-  /** Makes `random()` repeatable. */
+  /** Makes the noise on unconnected pins repeatable. */
   seed?: number;
 }
 
@@ -149,8 +149,10 @@ export class Machine {
   private memory = 0;
   private until = 0;
   private line = 1;
-  private seed: number;
-  private readonly firstSeed: number;
+  /** Electrical noise on unconnected pins: different after every boot. */
+  private noise: number;
+  /** `random()` starts from the same place at every boot, exactly as on a real Uno. */
+  private seed = 1;
   private process: Run<void>;
   private idle = false;
 
@@ -158,7 +160,7 @@ export class Machine {
     this.program = typeof source === "string" ? parseSketch(source) : source;
     this.emit = options.onEvent ?? (() => {});
     this.eeprom = options.eeprom ?? new Uint8Array(1024).fill(255);
-    this.firstSeed = this.seed = options.seed ?? 1;
+    this.noise = options.seed ?? 1;
     this.process = this.main();
   }
 
@@ -174,8 +176,7 @@ export class Machine {
     this.serialOpen = false;
     this.timeout = 1000;
     this.memory = 0;
-    // A real chip's noise differs at each boot, but the same run of events must repeat.
-    this.seed = (this.seed * 31 + 7) >>> 0;
+    this.seed = 1;
     this.modes.fill(0);
     this.pins.forEach((value, pin) => {
       if (value) this.emit({ kind: "pin", pin, value: 0, at: 0 });
@@ -213,11 +214,6 @@ export class Machine {
 
   setInput(pin: number, value: number | null) {
     this.inputs[pin] = value;
-  }
-
-  /** Lets a caller start again from the first power-on. */
-  get powerOnSeed() {
-    return this.firstSeed;
   }
 
   /* ---------- Running ---------- */
@@ -640,7 +636,7 @@ export class Machine {
   private compareCost(a: string, b: string) {
     let same = 0;
     while (same < a.length && a[same] === b[same]) same++;
-    this.now += 2 + same * 2;
+    this.now += 2 + same * 8;
   }
 
   private operate(op: string, left: Value, right: Value, line: number): Value {
@@ -742,14 +738,14 @@ export class Machine {
     this.emit({ kind: "pin", pin, value, at: this.now });
   }
 
-  private next(): number {
-    // xorshift32
-    let x = this.seed || 0x9e3779b9;
-    x ^= x << 13;
-    x ^= x >>> 17;
-    x ^= x << 5;
-    this.seed = x >>> 0;
+  private nextRandom(): number {
+    this.seed = xorshift(this.seed);
     return this.seed;
+  }
+
+  private nextNoise(): number {
+    this.noise = xorshift(this.noise);
+    return this.noise;
   }
 
   private *call(name: string, args: Expr[], line: number): Run<Value> {
@@ -799,7 +795,7 @@ export class Machine {
         if (this.modes[pin] === 1) return num("int", this.pins[pin] ? 1 : 0);
         const wired = this.inputs[pin];
         // Nothing connected: pulled up, or floating.
-        return num("int", wired !== null ? (wired ? 1 : 0) : this.modes[pin] === 2 ? 1 : this.next() & 1);
+        return num("int", wired !== null ? (wired ? 1 : 0) : this.modes[pin] === 2 ? 1 : this.nextNoise() & 1);
       }
       case "analogRead": {
         takes(1);
@@ -807,15 +803,15 @@ export class Machine {
         const pin = index < 6 ? index + 14 : index;
         if (pin < 14 || pin >= PINS) this.fail(`Pin ${index} cannot read analog values. Use A0 to A5.`, line);
         yield* this.spend(100);
-        return num("int", this.inputs[pin] ?? 300 + (this.next() % 40));
+        return num("int", this.inputs[pin] ?? 300 + (this.nextNoise() % 40));
       }
       case "tone":
         takes(2, 3);
-        this.emit({ kind: "tone", pin: this.pin(values[0], line), hz: n(1), at: this.now });
+        this.emit({ kind: "tone", pin: this.pin(values[0], line), hz: n(1), ms: values.length > 2 ? n(2) : 0, at: this.now });
         return VOID;
       case "noTone":
         takes(1);
-        this.emit({ kind: "tone", pin: this.pin(values[0], line), hz: 0, at: this.now });
+        this.emit({ kind: "tone", pin: this.pin(values[0], line), hz: 0, ms: 0, at: this.now });
         return VOID;
       case "delay":
         takes(1);
@@ -835,7 +831,7 @@ export class Machine {
       case "random": {
         takes(1, 2);
         const [low, high] = values.length === 2 ? [n(0), n(1)] : [0, n(0)];
-        return num("long", high <= low ? low : low + (this.next() % (high - low)));
+        return num("long", high <= low ? low : low + (this.nextRandom() % (high - low)));
       }
       case "randomSeed":
         takes(1);
@@ -1187,6 +1183,14 @@ export class Machine {
     else view.setInt32(0, v | 0, true);
     return Array.from({ length: SIZES[type] }, (_, i) => view.getUint8(i));
   }
+}
+
+function xorshift(state: number): number {
+  let x = state || 0x9e3779b9;
+  x ^= x << 13;
+  x ^= x >>> 17;
+  x ^= x << 5;
+  return x >>> 0;
 }
 
 /** FNV-1a over key and number. Shows how a keyed answer works; it is not real cryptography. */

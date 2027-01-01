@@ -10,7 +10,7 @@ export const instant = false;
 const PRACTICE = "practice";
 
 export function generateStaticParams() {
-  return [PRACTICE, ...PATH.filter((step) => step.kind !== "lab").map((step) => step.id)].map((id) => ({ id }));
+  return [PRACTICE, ...PATH.filter((step) => step.href.startsWith("/lesson/")).map((step) => step.id)].map((id) => ({ id }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/lesson/[id]">): Promise<Metadata> {
@@ -23,6 +23,6 @@ export async function generateMetadata({ params }: PageProps<"/lesson/[id]">): P
 export default async function LessonPage({ params }: PageProps<"/lesson/[id]">) {
   const { id } = await params;
   const step = findStep(id);
-  if (id !== PRACTICE && (!step || step.kind === "lab")) notFound();
+  if (id !== PRACTICE && (!step || !step.href.startsWith("/lesson/"))) notFound();
   return <LessonPlayer key={id} id={id} />;
 }

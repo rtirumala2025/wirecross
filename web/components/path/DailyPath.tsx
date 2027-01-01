@@ -21,12 +21,13 @@ export function DailyPath() {
   const guest = accountsAvailable && authState === "signed-out";
   const states = stepStates(progress, guest);
   const next = PATH.find((step) => states.get(step.id)!.state === "next");
+  const instead = next?.kind === "project" ? PATH.find((step) => step.kind === "drill" && states.get(step.id)!.state === "open") : undefined;
   const currentUnit = next?.unitId ?? UNITS[0].id;
 
   return (
     <div>
       <ConnectionNotice className="mb-6 rounded-lg border" />
-      <TodayCard progress={progress} streak={streak} today={today} next={next} askToSignIn={guest && !next} />
+      <TodayCard progress={progress} streak={streak} today={today} next={next} instead={instead} askToSignIn={guest && !next} />
       <div className="mt-6 border-b border-line-hover">
         {UNITS.map((unit) => (
           <UnitSteps key={unit.id} unit={unit} states={states} progress={progress} startOpen={unit.id === currentUnit} />

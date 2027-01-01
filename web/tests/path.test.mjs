@@ -50,10 +50,10 @@ test("no drill gives away a lab's answer", async () => {
   for (const lab of LABS) assert.ok(!text.includes(lab.challenge.answer), lab.slug);
 });
 
-test("the path runs drill, lab, a review every two labs, then a check", () => {
+test("the path runs drill, lab, a review every two labs, a check, then any project", () => {
   assert.deepEqual(
     PATH.filter((s) => s.unitId === "u3").map((s) => s.kind),
-    ["drill", "lab", "drill", "lab", "review", "drill", "lab", "drill", "lab", "review", "drill", "lab", "check"],
+    ["drill", "lab", "drill", "lab", "review", "drill", "lab", "drill", "lab", "review", "drill", "lab", "check", "project"],
   );
   assert.equal(new Set(PATH.map((s) => s.id)).size, PATH.length);
 });

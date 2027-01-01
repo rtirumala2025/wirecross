@@ -13,9 +13,11 @@ function status(step: PathStep, info: StepInfo, progress: UserProgress): string 
   const best = progress.path.steps[step.id]?.best;
   if (info.state === "locked") return `${label} · ${info.reason}`;
   if (info.state === "done") {
+    if (step.kind === "project") return `${label} · Built and secured`;
     return step.kind === "lab" ? `${label} · Patched · +${progress.labs[step.slugs[0]]?.xpEarned ?? 0} XP` : `${label} · Done · ${best}% first try`;
   }
   if (step.kind === "check" && best !== undefined) return `${label} · Best ${best}%, ${CHECK_PASS}% passes`;
+  if (step.kind === "project") return `${label} · ${step.minutes} min, in stages`;
   return `${label} · ${step.minutes} min`;
 }
 
@@ -24,7 +26,7 @@ function Row({ step, info, progress, last }: { step: PathStep; info: StepInfo; p
   const { state } = info;
   const locked = state === "locked";
   // Labs are the square parts on the board; everything else is a round via.
-  const big = step.kind === "lab" || step.kind === "check";
+  const big = step.kind === "lab" || step.kind === "check" || step.kind === "project";
   const tone = state === "done" ? "border-hardened text-hardened" : state === "next" ? "border-copper text-copper" : locked ? "border-line text-subtle" : "border-line-hover text-muted";
   const Mark = state === "done" ? Check : locked ? Lock : Icon;
 

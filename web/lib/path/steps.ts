@@ -2,13 +2,14 @@
 import { CATALOG, labsInUnit } from "@/lib/curriculum/catalog";
 import { padStates } from "@/lib/curriculum/progression";
 import { UNITS } from "@/lib/curriculum/units";
+import { PROJECTS } from "@/lib/projects/catalog";
 import type { LabSummary, UserProgress } from "@/lib/engine/types";
 
-export type StepKind = "drill" | "lab" | "review" | "check";
+export type StepKind = "drill" | "lab" | "review" | "check" | "project";
 export type StepState = "done" | "next" | "open" | "locked";
 
 export interface PathStep {
-  /** Also the lesson's address, `/lesson/<id>`, for every kind except labs. */
+  /** Also the lesson's address, `/lesson/<id>`, for every kind except labs and projects. */
   id: string;
   kind: StepKind;
   unitId: string;
@@ -23,6 +24,8 @@ export interface PathStep {
 export const CHECK_PASS = 80;
 
 const MINUTES: Record<LabSummary["difficulty"], number> = { intro: 10, core: 15, boss: 20 };
+
+export const projectStepId = (slug: string) => `project-${slug}`;
 
 function unitSteps(unitId: string, order: number): PathStep[] {
   const labs = labsInUnit(unitId);
@@ -56,6 +59,15 @@ function unitSteps(unitId: string, order: number): PathStep[] {
       ];
     }),
     lesson(`check-${unitId}`, "check", `Unit ${order} check`, 6, labs.map((lab) => lab.slug)),
+    ...PROJECTS.filter((project) => project.afterUnit === unitId).map((project) => ({
+      id: projectStepId(project.slug),
+      kind: "project" as const,
+      unitId,
+      title: project.title,
+      minutes: project.minutes,
+      slugs: labs.map((lab) => lab.slug),
+      href: `/project/${project.slug}`,
+    })),
   ];
 }
 
@@ -79,7 +91,7 @@ export interface StepInfo {
 }
 
 /**
- * A drill opens with its lab. A review or check opens once each of its labs has been drilled or
+ * A drill opens with its lab. A review, check or project opens once each of its labs has been drilled or
  * solved. "next" is the first open step, passing over warm-ups for labs already solved.
  */
 export function stepStates(progress: UserProgress, signInRequired: boolean): Map<string, StepInfo> {
@@ -98,7 +110,7 @@ export function stepStates(progress: UserProgress, signInRequired: boolean): Map
       continue;
     }
     const unmet =
-      step.kind === "review" || step.kind === "check"
+      step.kind === "review" || step.kind === "check" || step.kind === "project"
         ? step.slugs.find((slug) => !labDone(progress, slug) && !progress.path.steps[`drill-${slug}`])
         : undefined;
     if (unmet) {

@@ -4,7 +4,7 @@ import type { CardProgress, PathProgress, Question } from "./types";
 /** Days until a card returns, by box. */
 const GAPS = [1, 3, 7, 16, 35, 90];
 
-export const emptyPath = (): PathProgress => ({ steps: {}, cards: {}, activeDays: [] });
+export const emptyPath = (): PathProgress => ({ steps: {}, cards: {}, activeDays: [], projects: {} });
 
 /** A YYYY-MM-DD day shifted by whole days. */
 export function addDays(day: string, days: number): string {

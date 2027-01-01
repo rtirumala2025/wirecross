@@ -11,6 +11,7 @@ import { CATALOG, findLab } from "@/lib/curriculum/catalog";
 import type { CoachTier, LabProgress, Profile, UserProgress } from "@/lib/engine/types";
 import { emptyPath, gradeCard } from "@/lib/path/session";
 import type { PathProgress } from "@/lib/path/types";
+import type { ProjectProgress } from "@/lib/projects/types";
 
 const KEY = "wirecross.progress.v2";
 
@@ -128,6 +129,9 @@ function sanitizePath(saved: unknown): PathProgress {
     if (isRecord(card) && isDay(card.due)) path.cards[id] = { box: Math.min(5, Math.floor(count(card.box))), due: card.due, missed: count(card.missed) };
   }
   if (Array.isArray(saved.activeDays)) path.activeDays = saved.activeDays.filter(isDay).slice(-120);
+  for (const [slug, project] of Object.entries(isRecord(saved.projects) ? saved.projects : {})) {
+    if (isRecord(project)) path.projects[slug] = { code: text(project.code), stage: Math.floor(count(project.stage)) };
+  }
   return path;
 }
 
@@ -267,6 +271,13 @@ export function finishLesson(stepId: string, score: number): void {
     return { ...progress, path: { ...progress.path, steps: { ...steps, [stepId]: step } } };
   });
   recordActivity();
+}
+
+export function updateProject(slug: string, change: Partial<ProjectProgress>): void {
+  updateProgress((progress) => {
+    const current = progress.path.projects[slug] ?? { code: null, stage: 0 };
+    return { ...progress, path: { ...progress.path, projects: { ...progress.path.projects, [slug]: { ...current, ...change } } } };
+  });
 }
 
 export const saveProfile = (profile: Profile) => updateProgress((progress) => ({ ...progress, profile }));

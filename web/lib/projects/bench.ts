@@ -1,0 +1,59 @@
+/** A test bench around one sketch: types on its serial port, watches its pins, pulls its plug. */
+import { Machine, type BoardEvent } from "@/lib/sim/machine";
+import { SketchError } from "@/lib/sim/parse";
+
+const MS = 1000;
+
+export class Bench {
+  readonly machine: Machine;
+  private events: BoardEvent[] = [];
+
+  constructor(source: string, eeprom?: Uint8Array) {
+    this.machine = new Machine(source, { eeprom, onEvent: (event) => this.events.push(event) });
+    this.machine.settle();
+  }
+
+  /** Sends one line and waits. `micros` is the time from the line to the first byte of the reply. */
+  enter(line: string, waitMs = 300) {
+    this.machine.settle();
+    const from = this.machine.now;
+    this.events = [];
+    this.machine.send(`${line}\n`);
+    this.machine.advance(waitMs * MS);
+    return { ...this.seen(), micros: (this.events.find((event) => event.kind === "tx")?.at ?? this.machine.now) - from };
+  }
+
+  wait(ms: number) {
+    this.events = [];
+    this.machine.advance(ms * MS);
+    return this.seen();
+  }
+
+  powerCycle() {
+    this.events = [];
+    this.machine.reset();
+    this.machine.settle();
+    return this.seen();
+  }
+
+  private seen() {
+    const text = this.events.flatMap((event) => (event.kind === "tx" ? event.text : [])).join("");
+    return { reply: text.replaceAll("\r", "").trim(), raised: (pin: number) => this.events.some((event) => event.kind === "pin" && event.pin === pin && event.value > 0) };
+  }
+
+  get fault() {
+    return this.machine.fault;
+  }
+}
+
+/** Why a sketch cannot be tested at all, or null. */
+export function problemWith(source: string): { message: string; line: number } | null {
+  try {
+    const bench = new Bench(source);
+    bench.wait(50);
+    return bench.fault;
+  } catch (error) {
+    if (error instanceof SketchError) return { message: error.message, line: error.line };
+    throw error;
+  }
+}

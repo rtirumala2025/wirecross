@@ -26,6 +26,7 @@ Simulation Mode must keep working with no network and no environment variables.
 - `lib/engine/` — `types.ts` (`LabSpec`), `verifier.ts`, `coach.ts`, `simulator.ts`.
 - `lib/path/` — the daily path (`/path`, `/lesson/<id>`): `steps.ts` (order and unlocking), `session.ts` (spaced review), `drills/unit-0N.ts` (questions as data; see `docs/DRILL_AUTHORING_GUIDE.md`). Saved in the browser only.
 - `lib/sim/` — a small Arduino C++ interpreter with its own clock (`parse.ts`, `machine.ts`). Learner code is interpreted, never turned into JavaScript.
+- `lib/projects/` — guided builds (`/project/<slug>`): stages as data plus checks and attacks that run the learner's sketch (`bench.ts`) in a Web Worker.
 - `lib/types.ts` — graph, log frame and WebSocket contracts.
 - `lib/storage/progress-store.ts` — SSR-safe `localStorage` progress and cloud sync.
 - `lib/frames.ts` — builds every `PacketFrame`. Call it from handlers and timers only.

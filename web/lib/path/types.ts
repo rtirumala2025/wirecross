@@ -1,4 +1,5 @@
 /** Short lessons around the labs: a primer, a few questions, and when to ask them again. */
+import type { ProjectProgress } from "@/lib/projects/types";
 
 interface QuestionBase {
   /** Never reuse or renumber: saved review dates are kept by this id. */
@@ -64,4 +65,6 @@ export interface PathProgress {
   cards: Record<string, CardProgress>;
   /** Recent local days with any learning, oldest first. */
   activeDays: string[];
+  /** Guided builds, by slug. */
+  projects: Record<string, ProjectProgress>;
 }

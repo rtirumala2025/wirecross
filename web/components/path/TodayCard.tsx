@@ -55,12 +55,15 @@ export function TodayCard({
   streak,
   today,
   next,
+  instead,
   askToSignIn,
 }: {
   progress: UserProgress;
   streak: number;
   today: string;
   next: PathStep | undefined;
+  /** A short lesson, when `next` is a long project. */
+  instead: PathStep | undefined;
   /** A guest who has finished everything open to guests. */
   askToSignIn: boolean;
 }) {
@@ -85,6 +88,11 @@ export function TodayCard({
             {doneToday ? "Keep going" : "Start today’s lesson"}
             <ArrowRight className="size-4" aria-hidden />
           </Link>
+          {instead && (
+            <Link href={instead.href} className="mt-2 flex min-h-11 items-center justify-center rounded-lg border border-line-hover px-3 text-[13px] font-medium hover:border-muted">
+              Short on time? {instead.title}, {instead.minutes} min
+            </Link>
+          )}
         </div>
       )}
       {askToSignIn && (

@@ -17,7 +17,7 @@ const SIZE = { review: 7, check: 10 };
 export async function buildLesson(id: string, path: PathProgress, today: string, random: () => number): Promise<Lesson> {
   const ready = (questions: Question[]) => questions.map((question) => shuffleOptions(question, random));
   const step = findStep(id);
-  if (!step || step.kind === "lab") {
+  if (!step || step.kind === "lab" || step.kind === "project") {
     return { primer: null, questions: ready(await loadQuestions(practiceCards(path, today, PRACTICE_SIZE))) };
   }
   const drills = (await Promise.all(step.slugs.map(loadDrill))).flatMap((drill) => drill ?? []);
