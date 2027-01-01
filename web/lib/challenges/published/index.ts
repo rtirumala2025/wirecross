@@ -19,6 +19,8 @@ import anyoneCanChangeIt from "./anyone-can-change-it";
 import overTheTop from "./over-the-top";
 import nothingIsZero from "./nothing-is-zero";
 import trustingTheBadge from "./trusting-the-badge";
+import leftOpen from "./left-open";
+import closeEnough from "./close-enough";
 
 /** Keyed by slug, in the order they are listed. */
 export const PUBLISHED: Record<string, Challenge> = {
@@ -41,4 +43,6 @@ export const PUBLISHED: Record<string, Challenge> = {
   "over-the-top": overTheTop,
   "nothing-is-zero": nothingIsZero,
   "trusting-the-badge": trustingTheBadge,
+  "left-open": leftOpen,
+  "close-enough": closeEnough,
 };

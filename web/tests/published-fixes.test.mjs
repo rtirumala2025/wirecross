@@ -13,6 +13,8 @@ const HALF_FIXES = {
   "pin-with-lockout": [["wrong = EEPROM.read(0);", "wrong = 0;"], ["if (millis() < lockedUntil)", "if (wrong > 99)"]],
   "anyone-can-change-it": [[" || !rest.startsWith(pin + \" \")", ""], ["rest.length() != 9 || ", ""]],
   "trusting-the-badge": [["number == 2041 || number == 7718", "(number == 2041 || number == 7718) && level >= 3"], ["number == 2041 || number == 7718", "number > 2000"]],
+  "left-open": [["  if (open && millis() - openedAt >= OPEN_MS) shut();\n", ""], ["    openedAt = millis();\n", ""]],
+  "close-enough": [["name == \"sam\"", "name.startsWith(\"sam\")"]],
   "forgetful-alarm": [["      EEPROM.update(0, 0);\n", ""], ["alarm = EEPROM.read(0) == 1;", "alarm = EEPROM.read(0);"]],
 };
 
