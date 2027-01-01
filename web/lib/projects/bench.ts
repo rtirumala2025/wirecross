@@ -42,6 +42,19 @@ export class Bench {
     return this.seen();
   }
 
+  /** Runs until the sketch has written this many EEPROM bytes, then cuts the power. False if it never does. */
+  cutPowerAfter(writes: number, limitMs = 10_000): boolean {
+    this.events = [];
+    for (let ms = 0; ms < limitMs; ms++) {
+      if (this.events.filter(({ kind }) => kind === "eeprom").length >= writes) {
+        this.powerCycle();
+        return true;
+      }
+      this.machine.advance(MS);
+    }
+    return false;
+  }
+
   private seen() {
     const text = this.events.flatMap((event) => (event.kind === "tx" ? event.text : [])).join("");
     return { reply: text.replaceAll("\r", "").trim(), raised: (pin: number) => this.events.some((event) => event.kind === "pin" && event.pin === pin && event.value > 0) };
