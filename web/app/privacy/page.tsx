@@ -69,6 +69,7 @@ export default function PrivacyPage() {
               Your browser also keeps a sign-in token, which expires after about an hour, and the sign-in page
               sets its own cookies. The local copy of your progress stays in the browser after you sign out.
               Drill answers and review dates stay in the browser even when you are signed in.
+              So do the boards you build. A shared board travels inside its link, in a part that is never sent to us.
               AWS keeps service logs, which can include errors from requests you make.
             </p>
           </Section>

@@ -7,12 +7,14 @@ interface ConfirmPopoverProps {
   title: string;
   message: string;
   onConfirm: () => void;
+  /** What the confirming button says. */
+  action?: string;
   /** Where the popover sits on screen. */
   className: string;
 }
 
 /** Asks before discarding work. Open it with `showPopover()` or `popoverTarget`. */
-export function ConfirmPopover({ id, title, message, onConfirm, className }: ConfirmPopoverProps) {
+export function ConfirmPopover({ id, title, message, onConfirm, action = "Reset", className }: ConfirmPopoverProps) {
   const cancel = useRef<HTMLButtonElement>(null);
   return (
     <div
@@ -46,7 +48,7 @@ export function ConfirmPopover({ id, title, message, onConfirm, className }: Con
           onClick={onConfirm}
           className="rounded-md border border-line-hover px-3 py-1.5 text-[13px] font-semibold hover:border-muted"
         >
-          Reset
+          {action}
         </button>
       </div>
     </div>

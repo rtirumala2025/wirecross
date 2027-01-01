@@ -12,6 +12,7 @@ import type { CoachTier, LabProgress, Profile, UserProgress } from "@/lib/engine
 import { emptyPath, gradeCard } from "@/lib/path/session";
 import type { PathProgress } from "@/lib/path/types";
 import type { ProjectProgress } from "@/lib/projects/types";
+import { forgetWorkshop, WORKSHOP_KEY } from "@/lib/workshop/store";
 
 const KEY = "wirecross.progress.v2";
 
@@ -187,11 +188,12 @@ function read(): UserProgress {
 export function resetProgress(): void {
   try {
     const legacy = ["uart-snooping", "ssh-credentials", "lock-replay"].map((id) => `wirecross:code:${id}`);
-    for (const key of [KEY, "wirecross.completedScenarios", ...legacy]) window.localStorage.removeItem(key);
+    for (const key of [KEY, WORKSHOP_KEY, "wirecross.completedScenarios", ...legacy]) window.localStorage.removeItem(key);
   } catch {
     // Storage blocked: there is nothing saved to remove.
   }
   publish(emptyProgress());
+  forgetWorkshop();
 }
 
 /** Loads saved progress once. Call from an effect or event handler. */

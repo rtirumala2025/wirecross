@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/path", label: "Path" },
   { href: "/learn", label: "Labs" },
+  { href: "/courses", label: "Courses" },
+  { href: "/build", label: "Build" },
 ];
 
 /** The app's sections. Sits in the header, and in a row below it on phones. */
