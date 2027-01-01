@@ -16,6 +16,16 @@ WireCross is a hands-on offensive and defensive hardware and IoT security lab th
 | 4 Firmware & Memory | secrets in rodata, serial buffer overflow, unsigned OTA update |
 | 5 RF, BLE & Wireless | open BLE GATT, Wi-Fi default AP, MAC allowlist bypass |
 | 6 Automotive & Industrial | CAN bus spoofing, Modbus coil injection, smart relay lockout |
+| 7 Supply Chain & Hardware Forensics | debug pin enumeration, bootloader downgrade, flash dump forensics, tamper switch bypass, signed boot chain |
+| 8 Cloud-to-Edge IoT Security | device shadow injection, shared fleet certificate, OTA interception, edge API IDOR, zero trust fleet |
+
+Around the labs:
+
+- **Path** (`/path`): short drills, spaced review, unit checks and a streak.
+- **Projects** (`/project/<slug>`): guided builds after Units 3, 6 and 8, on a simulated Arduino.
+- **Courses and words** (`/courses`, `/words`): reading chapters, flashcards and a matching game.
+- **Challenges** (`/challenges`): puzzles to break or fix, a new daily lock, and a maker with review before publishing ([docs/CHALLENGE_GUIDE.md](docs/CHALLENGE_GUIDE.md)).
+- **Build** (`/build`): your own boards, shared by link.
 
 Add more with [docs/LAB_AUTHORING_GUIDE.md](docs/LAB_AUTHORING_GUIDE.md).
 
@@ -24,7 +34,7 @@ Add more with [docs/LAB_AUTHORING_GUIDE.md](docs/LAB_AUTHORING_GUIDE.md).
 - **`web/`**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 and a React Flow (`@xyflow/react`) topology canvas. This is the browser simulation. Labs are data in `web/lib/curriculum/`, the engine is `web/lib/engine/`, and lab state is a single reducer in `web/context/LabContext.tsx`.
 - **`pi-bridge/`**: FastAPI and WebSocket bridge that reads an Arduino Uno over USB serial at 115200 baud. It runs on a Raspberry Pi 3B+ (Linux) or a Mac mini (macOS), and in simulation mode when no hardware is attached.
 - **`firmware/`**: Arduino sketches, one folder per scenario: `scenario1_serial/` and `scenario3_replay/`. They are not compiled or flashed in this repo yet.
-- **`backend/`**: optional cloud sync (Cognito, HTTP API, Lambda, Aurora DSQL). Scaffolded and tested locally, not deployed. See [backend/README.md](backend/README.md).
+- **`backend/`**: optional cloud sync (Cognito, HTTP API, Lambda, Aurora DSQL). Deployed for the live demo. See [backend/README.md](backend/README.md).
 - **`docs/`**: project documentation and handoff notes.
 
 ## Quickstart

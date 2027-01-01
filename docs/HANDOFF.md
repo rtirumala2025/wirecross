@@ -1,20 +1,26 @@
-# WireCross handoff (2026-12-25)
+# WireCross handoff (2027-01-01)
 
 Read this with `CLAUDE.md`, which holds the architecture, design system and rules.
 
 ## Where things stand
 
-`main` is the working branch. Run `git log -n 1` for the latest commit.
+`main` is the working branch and deploys to https://wirecross.vercel.app. Run `git log -n 1` for the latest commit.
 
 | Item | State |
 | --- | --- |
-| Landing, `/onboarding`, `/learn`, `/lab/<slug>`, `/login` | Done |
-| 42 labs, engine, coach, progress in `localStorage` | Done |
-| `backend/` (SAM, Lambda, DSQL schema and role) | Written, unit tested. Never deployed |
-| Google and email sign-in | Waits on deploying `backend/` and setting the web variables |
+| Labs (42), path, drills, courses, words, projects (3), challenges, daily lock, workshop, help panel, offline support | Done |
+| `backend/` (SAM, Lambda, DSQL) and sign-in | Deployed 2026-12-26. Deploys are manual (`sam deploy`) |
 | `pi-bridge/` FastAPI bridge | Done, with unit tests. Not run against a real Arduino |
 | `firmware/` Arduino sketches | Written. Not compiled or flashed |
-| Live Hardware mode in the web app | Not wired. No WebSocket client yet |
+| Live Hardware mode in the web app | Hidden until the WebSocket client is written |
+
+## Open items
+
+- The backend streak rule (`next_streak` in `backend/src/handler.py`) still resets after one missed day. The browser forgives one.
+- Path, drill, project, workshop and challenge data stay in the browser (there is a file backup). Syncing them needs a schema change and a backend deploy.
+- A signed-in save of a Unit 7 or 8 lab has not been tested.
+- Challenge submissions arrive as public GitHub issues. Review each with `npm run review:challenge`.
+- The paid assistant in `docs/ASSISTANT_DESIGN.md` needs a provider, budget, deploy and privacy decision.
 
 ## Setup
 
@@ -52,3 +58,4 @@ cd backend && python3 -m unittest discover -s tests
 - Completion is reported by the client. The server computes XP but does not re-check patches.
 - `uart-snooping` accepts weak protection such as `sha256(ADMIN_PIN)`, although a 4-digit PIN is easy to brute-force.
 - Live Hardware mode has never been run.
+- The offline worker keeps only pages a learner has already opened.
