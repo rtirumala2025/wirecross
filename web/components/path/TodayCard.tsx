@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, Check, Flame, RotateCcw } from "lucide-react";
 import type { UserProgress } from "@/lib/engine/types";
+import { minutesOn, SESSION_MINUTES } from "@/lib/path/record";
+import { localDay } from "@/lib/storage/progress-store";
 import { addDays, dueCards, nextDue } from "@/lib/path/session";
 import type { PathStep } from "@/lib/path/steps";
 import { DailyLink } from "@/components/challenge/DailyLink";
@@ -15,8 +17,13 @@ function Streak({ progress, streak, today }: { progress: UserProgress; streak: n
   const days = Array.from({ length: DAYS }, (_, index) => addDays(today, index - DAYS + 1));
   const doneToday = active.has(today);
   const lastDay = progress.lastActiveOn === addDays(today, -2);
+  const minutes = minutesOn(progress, today, (iso) => localDay(0, new Date(iso)));
   const note = doneToday
-    ? "Today counts. See you tomorrow."
+    ? minutes >= SESSION_MINUTES
+      ? "A full session today. See you tomorrow."
+      : minutes > 0
+        ? `Today counts. About ${minutes} of ${SESSION_MINUTES} minutes so far.`
+        : "Today counts. See you tomorrow."
     : streak === 0
       ? progress.streakDays > 1
         ? `Your ${progress.streakDays}-day streak ended. One lesson starts a new one.`

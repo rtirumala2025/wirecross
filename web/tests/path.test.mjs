@@ -163,3 +163,14 @@ test("the reminder is a daily event at the chosen local time", async () => {
   assert.equal(reminderFile("", "2027-01-01", "x", "y"), "");
   assert.equal(reminderFile("25:00", "2027-01-01", "x", "y"), "");
 });
+
+test("minutes today add up the steps finished that day", async () => {
+  const { minutesOn } = await import("../lib/path/record.ts");
+  const { emptyProgress } = await import("../lib/storage/clean.ts");
+  const progress = emptyProgress();
+  progress.path.steps["drill-uart-snooping"] = { doneAt: "2027-01-01T10:00:00.000Z", best: 100 };
+  progress.labs["uart-snooping"] = { status: "completed", completedAt: "2027-01-01T11:00:00.000Z" };
+  const dayOf = (iso) => iso.slice(0, 10);
+  assert.equal(minutesOn(progress, "2027-01-01", dayOf), 14);
+  assert.equal(minutesOn(progress, "2027-01-02", dayOf), 0);
+});

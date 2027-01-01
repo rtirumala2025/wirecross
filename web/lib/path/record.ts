@@ -16,6 +16,17 @@ export function longestRun(days: string[]): number {
   return best;
 }
 
+/** What a good sitting looks like. */
+export const SESSION_MINUTES = 20;
+
+/** Rough minutes of path steps finished on `day`, going by each step's estimate. `dayOf` turns a saved time into a local day. */
+export function minutesOn(progress: UserProgress, day: string, dayOf: (iso: string) => string): number {
+  return PATH.reduce((total, step) => {
+    const at = step.kind === "lab" ? progress.labs[step.slugs[0]]?.completedAt : progress.path.steps[step.id]?.doneAt;
+    return at && dayOf(at) === day ? total + step.minutes : total;
+  }, 0);
+}
+
 export function record(progress: UserProgress) {
   const done = PATH.filter((step) => stepDone(progress, step));
   const count = (kind: string) => done.filter((step) => step.kind === kind).length;
