@@ -135,10 +135,15 @@ export function TopBar() {
 
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-line bg-panel px-3 lg:h-13 lg:flex-nowrap">
-      <Link href="/learn" className="flex h-12 shrink-0 items-center gap-1 rounded-md text-[13px] font-medium text-muted hover:text-fg">
-        <ChevronLeft className="size-4" aria-hidden />
-        Skill map
-      </Link>
+      <div className="flex shrink-0 items-center gap-3">
+        <Link href="/path" className="flex h-12 items-center gap-1 rounded-md text-[13px] font-medium text-muted hover:text-fg">
+          <ChevronLeft className="size-4" aria-hidden />
+          Path
+        </Link>
+        <Link href="/learn" className="flex h-12 items-center rounded-md text-[13px] font-medium text-muted hover:text-fg">
+          Skill map
+        </Link>
+      </div>
 
       <UnitTabs />
 

@@ -18,7 +18,9 @@ function Streak({ progress, streak, today }: { progress: UserProgress; streak: n
   const note = doneToday
     ? "Today counts. See you tomorrow."
     : streak === 0
-      ? "One lesson starts a streak."
+      ? progress.streakDays > 1
+        ? `Your ${progress.streakDays}-day streak ended. One lesson starts a new one.`
+        : "One lesson starts a streak."
       : lastDay
         ? "Learn today to keep it."
         : "One lesson today makes it longer.";

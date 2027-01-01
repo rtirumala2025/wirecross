@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { KIND } from "@/components/path/kinds";
 import { getCognitoConfig } from "@/lib/auth/cognito";
 import type { Lesson } from "@/lib/path/build-lesson";
+import { slugOf } from "@/lib/path/load-drills";
 import { CHECK_PASS, findStep, nextStep } from "@/lib/path/steps";
 import { useProgress, useProgressSync } from "@/lib/storage/progress-store";
 
@@ -32,6 +33,8 @@ export function LessonResult({
   const score = Math.round((right / lesson.questions.length) * 100);
   const retry = findStep(id)?.kind === "check" && score < CHECK_PASS;
   const next = nextStep(progress, accountsAvailable && authState !== "signed-in");
+  // A failed check points back to the drills behind the missed questions.
+  const again = retry ? [...new Set(missed.map((question) => slugOf(question.id)))].flatMap((slug) => findStep(`drill-${slug}`) ?? []) : [];
 
   return (
     <div className="panel-enter flex flex-1 flex-col">
@@ -62,6 +65,33 @@ export function LessonResult({
             ))}
           </ul>
         </section>
+      )}
+
+      {again.length > 0 && (
+        <section aria-labelledby="again-title" className="mt-6">
+          <h3 id="again-title" className="text-[13px] font-semibold text-muted">
+            Go over these first
+          </h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {again.map((step) => (
+              <li key={step.id}>
+                <Link href={step.href} className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-line-hover px-4 py-2 text-[13px] font-medium hover:border-muted">
+                  {step.title}
+                  <ArrowRight className="size-4 shrink-0" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {authState !== "signed-in" && (streak === 2 || (streak > 0 && streak % 7 === 0)) && (
+        <p className="mt-6 text-[13px] leading-5 text-muted">
+          Your streak lives in this browser only.{" "}
+          <Link href="/account#backup" className="underline underline-offset-2 hover:text-fg">
+            Save a backup
+          </Link>
+        </p>
       )}
 
       <div className="mt-auto flex flex-col gap-2 pt-8 sm:mt-0">
