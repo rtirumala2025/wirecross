@@ -14,7 +14,7 @@ function status(step: PathStep, info: StepInfo, progress: UserProgress): string 
   if (info.state === "locked") return `${label} · ${info.reason}`;
   if (info.state === "done") {
     if (step.kind === "project") return `${label} · Built and secured`;
-    return step.kind === "lab" ? `${label} · Patched · +${progress.labs[step.slugs[0]]?.xpEarned ?? 0} XP` : `${label} · Done · ${best}% first try`;
+    return step.kind === "lab" ? `${label} · Patched · +${progress.labs[step.slugs[0]]?.xpEarned ?? 0} XP` : `${label} · Done · ${(best ?? 0) < 50 ? "worth another go" : `${best}% first try`}`;
   }
   if (step.kind === "check" && best !== undefined) return `${label} · Best ${best}%, ${CHECK_PASS}% passes`;
   if (step.kind === "project") return `${label} · ${step.minutes} min, in stages`;
