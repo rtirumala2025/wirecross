@@ -148,6 +148,36 @@ function Curriculum() {
   );
 }
 
+const MORE = [
+  { href: "/challenges/daily", title: "Today’s lock", body: "One small puzzle a day, the same for everyone." },
+  { href: "/challenges", title: "Challenges", body: "Break or repair a board without a walkthrough. Make one for others." },
+  { href: "/build", title: "Build", body: "A simulated Arduino to wire, program and share with a link." },
+  { href: "/courses", title: "Courses", body: "Short chapters to read, from your first pin to cloud devices." },
+  { href: "/words", title: "Words", body: "Flashcards and a matching game for the terms." },
+];
+
+function MoreToDo() {
+  return (
+    <section aria-labelledby="more-title" className="border-t border-line">
+      <div className="mx-auto max-w-6xl px-5 py-14">
+        <h2 id="more-title" className="text-[28px] font-semibold tracking-tight">
+          When you want something else
+        </h2>
+        <ul className="mt-6 max-w-3xl border-t border-line-hover">
+          {MORE.map(({ href, title, body }) => (
+            <li key={href} className="border-b border-line">
+              <Link href={href} className="grid gap-x-6 gap-y-1 py-4 hover:bg-panel sm:grid-cols-[10rem_1fr] sm:items-baseline md:px-2">
+                <span className="text-[15px] font-semibold">{title}</span>
+                <span className="text-[15px] leading-[22px] text-muted">{body}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 function HowItWorks() {
   return (
     <section aria-labelledby="how-title" className="border-t border-line">
@@ -225,6 +255,7 @@ export default function Home() {
         <Hero />
         <Curriculum />
         <HowItWorks />
+        <MoreToDo />
         <Architecture />
       </main>
       <Footer />
