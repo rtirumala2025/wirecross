@@ -15,6 +15,9 @@ const MODES: { id: LabMode; label: string }[] = [
   { id: "hardware", label: "Live Hardware" },
 ];
 
+/** Turn on once the web client can talk to the bridge (Task 6). Until then the toggle would do nothing. */
+const LIVE_HARDWARE: boolean = false;
+
 const POPOVER_ID = "ws-settings";
 
 function ConnectionPill() {
@@ -142,7 +145,7 @@ export function TopBar() {
       <div className="flex min-w-0 items-center gap-2">
         {state.mode === "hardware" && <ConnectionPill />}
         <AccountControl />
-        <div role="group" aria-label="Engine mode" className="hidden h-9 rounded-md border border-line bg-canvas p-0.5 xl:flex">
+        {LIVE_HARDWARE && <div role="group" aria-label="Engine mode" className="hidden h-9 rounded-md border border-line bg-canvas p-0.5 xl:flex">
           {MODES.map((mode) => (
             <button
               key={mode.id}
@@ -154,7 +157,7 @@ export function TopBar() {
               {mode.label}
             </button>
           ))}
-        </div>
+        </div>}
         <ThemeToggle />
       </div>
     </header>
