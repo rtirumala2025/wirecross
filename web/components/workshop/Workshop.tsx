@@ -121,7 +121,7 @@ function SharedView({ packed }: { packed: string }) {
         <>
           <div className="min-w-24 flex-1 px-2">
             <h1 className="truncate text-[15px] font-semibold">{board.title}</h1>
-            <p className="text-xs text-muted">Shared with you. Made by a learner, not checked by us</p>
+            <p className="text-xs text-muted">By a learner, not checked by us. Keep a copy to save changes</p>
           </div>
           <button type="button" onClick={() => open(board, "a shared link")} className={BAR_BUTTON}>
             <Copy className="size-4" aria-hidden />
