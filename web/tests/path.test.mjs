@@ -153,3 +153,13 @@ test("the longest streak forgives one missed day and no more", async () => {
   assert.equal(longestRun(["2027-01-01", "2027-01-03", "2027-01-04"]), 3);
   assert.equal(longestRun(["2027-01-01", "2027-01-04", "2027-01-05", "2027-01-05"]), 2);
 });
+
+test("the reminder is a daily event at the chosen local time", async () => {
+  const { reminderFile } = await import("../lib/path/reminder.ts");
+  const file = reminderFile("07:05", "2027-01-01", "2027-01-01T20:00:00.000Z", "https://example.test/path");
+  assert.match(file, /DTSTART:20270101T070500\r\n/);
+  assert.match(file, /DTSTAMP:20270101T200000Z\r\n/);
+  assert.match(file, /RRULE:FREQ=DAILY/);
+  assert.equal(reminderFile("", "2027-01-01", "x", "y"), "");
+  assert.equal(reminderFile("25:00", "2027-01-01", "x", "y"), "");
+});

@@ -94,6 +94,15 @@ export function LessonResult({
         </section>
       )}
 
+      {streak === 1 && (
+        <p className="mt-6 text-[13px] leading-5 text-muted">
+          Want a nudge tomorrow?{" "}
+          <Link href="/account#reminder" className="underline underline-offset-2 hover:text-fg">
+            Add a daily reminder
+          </Link>
+        </p>
+      )}
+
       {authState !== "signed-in" && (streak === 2 || (streak > 0 && streak % 7 === 0)) && (
         <p className="mt-6 text-[13px] leading-5 text-muted">
           Your streak lives in this browser only.{" "}
