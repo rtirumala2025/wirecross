@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Copy, Link2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Assistant } from "@/components/assistant/Assistant";
 import { ConfirmPopover } from "@/components/ConfirmPopover";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -16,7 +17,7 @@ import { goToHash, useHash } from "./useHash";
 const BAR_BUTTON = "flex h-9 items-center gap-1.5 rounded-md border border-line-hover px-3 text-[13px] font-medium whitespace-nowrap hover:border-muted";
 const DELETE = "delete-board";
 
-function Shell({ bar, children }: { bar: React.ReactNode; children: React.ReactNode }) {
+function Shell({ bar, code, children }: { bar: React.ReactNode; code?: string; children: React.ReactNode }) {
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
@@ -24,6 +25,7 @@ function Shell({ bar, children }: { bar: React.ReactNode; children: React.ReactN
           <ArrowLeft className="size-5" aria-hidden />
         </button>
         {bar}
+        <Assistant code={code} />
         <ThemeToggle />
       </header>
       <main className="flex min-h-0 flex-1 flex-col">{children}</main>
@@ -55,6 +57,7 @@ function Editor({ creation }: { creation: Creation }) {
 
   return (
     <Shell
+      code={code}
       bar={
         <>
           <input
@@ -66,7 +69,7 @@ function Editor({ creation }: { creation: Creation }) {
           />
           <button type="button" onClick={share} className={BAR_BUTTON}>
             <Link2 className="size-4" aria-hidden />
-            Share
+            <span className="max-sm:sr-only">Share</span>
           </button>
           <button type="button" popoverTarget={DELETE} aria-label="Delete board" className="grid size-9 place-items-center rounded-md text-muted hover:text-fg">
             <Trash2 className="size-4" aria-hidden />
@@ -113,6 +116,7 @@ function SharedView({ packed }: { packed: string }) {
   }
   return (
     <Shell
+      code={board.code}
       bar={
         <>
           <div className="min-w-24 flex-1 px-2">

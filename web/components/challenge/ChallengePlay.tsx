@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Check, EyeOff, Lightbulb } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Assistant } from "@/components/assistant/Assistant";
 import { BoardControls } from "@/components/board/BoardControls";
 import { Parts, restingInputs } from "@/components/board/Parts";
 import { SerialMonitor } from "@/components/board/SerialMonitor";
@@ -279,6 +280,7 @@ export function ChallengePlay({ challenge, slug, banner }: { challenge: Challeng
           <ArrowLeft className="size-5" aria-hidden />
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{challenge.title || "Untitled challenge"}</h1>
+        <Assistant code={challenge.kind === "fix" ? code : undefined} puzzle />
         <ThemeToggle />
       </header>
       {banner}

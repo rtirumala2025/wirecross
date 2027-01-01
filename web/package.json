@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:labs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/labs.test.mjs tests/verifier.test.mjs tests/audit.test.mjs tests/review.test.mjs tests/sim.test.mjs tests/path.test.mjs tests/projects.test.mjs tests/courses.test.mjs tests/workshop.test.mjs tests/challenges.test.mjs",
+    "test:labs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/labs.test.mjs tests/verifier.test.mjs tests/audit.test.mjs tests/review.test.mjs tests/sim.test.mjs tests/path.test.mjs tests/projects.test.mjs tests/courses.test.mjs tests/workshop.test.mjs tests/challenges.test.mjs tests/assistant.test.mjs",
     "review:challenge": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/review-challenge.mjs",
     "export:curriculum": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/export-curriculum.mjs"
   },

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Assistant } from "@/components/assistant/Assistant";
 import { BoardControls } from "@/components/board/BoardControls";
 import { Parts } from "@/components/board/Parts";
 import { SerialMonitor } from "@/components/board/SerialMonitor";
@@ -125,7 +126,7 @@ function Workspace({ project }: { project: Project }) {
 }
 
 export function ProjectWorkspace({ summary }: { summary: ProjectSummary }) {
-  const { hydrated } = useProgress();
+  const { hydrated, progress } = useProgress();
   const [project, setProject] = useState<Project | null>(null);
   useEffect(() => {
     let current = true;
@@ -142,6 +143,7 @@ export function ProjectWorkspace({ summary }: { summary: ProjectSummary }) {
           <ArrowLeft className="size-5" aria-hidden />
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{summary.title}</h1>
+        <Assistant code={progress.path.projects[summary.slug]?.code ?? project?.starter} />
         <ThemeToggle />
       </header>
       {hydrated && project ? <Workspace project={project} /> : <p className="py-16 text-center text-[13px] text-muted">Loading the project…</p>}
