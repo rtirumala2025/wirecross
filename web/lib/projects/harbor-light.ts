@@ -354,7 +354,7 @@ void loop() {
         keepsSwitching(source),
         survivesInterruption(source),
       ],
-      done: "You built an update system with the same four ideas that protect phones and cars: check the size, check the signature, never go back, and never erase what works.",
+      done: "You built an update system with four ideas that protect real devices: check the size, check the tag, never go back, and never erase what works. Real products check a signature made with a private key, which this one does not.",
     },
   ],
 };

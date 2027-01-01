@@ -71,11 +71,11 @@ function tooHighTooLow(dice: Dice): Puzzle {
     loop: `  long guess = line.toInt();
   if (guess < 1 || guess > 9999) { Serial.println("Number from 1 to 9999?"); return; }
   if (guess == CODE) unlock();
-  else if (guess < CODE) Serial.println("Sensor fault: value below limit");
-  else Serial.println("Sensor fault: value above limit");`,
+  else if (guess < CODE) Serial.println("Too low");
+  else Serial.println("Too high");`,
     solution: [String(code)],
-    hints: ["Send 1, then 9999. The two error messages are not the same.", "Try the middle of what is left each time. Every answer halves it."],
-    explanation: "The error says whether the guess was too low or too high. Halving the range each time finds one number among 9,999 in 14 tries. Detailed errors help the developer and the attacker alike, so log them inside and show “denied” outside.",
+    hints: ["Send 1, then 9999. The two answers are not the same.", "Try the middle of what is left each time. Every answer halves it."],
+    explanation: "The answer says whether the guess was too low or too high. Halving the range each time finds one number among 9,999 in 14 tries. Detailed answers help an attacker, so show only “Denied” outside.",
   };
 }
 
@@ -148,7 +148,7 @@ function checkDigit(dice: Dice): Puzzle {
   else Serial.println("Ok, not my door");`,
     solution: [`${door} 1 ${sum(door, 1)}`],
     hints: ["The last number depends on the other two. Look for a rule that fits all three old frames.", "Add up all the single digits. What is left when the sum passes 9?", "There are only ten possible check digits."],
-    explanation: "The check is the sum of the digits, without the tens. It catches a typing mistake, but anyone can work it out, so it does not show who sent the frame. Only a tag made with a secret key does that.",
+    explanation: "The check is the two digits of the door plus the action, keeping only the last digit of the total. It catches a typing mistake, but anyone can work it out, so it does not show who sent the frame. Only a tag made with a secret key does that.",
   };
 }
 
@@ -171,8 +171,8 @@ function wrapAround(dice: Dice): Puzzle {
   if (count >= 10) unlock();
   else Serial.println("Here you go");`,
     solution: [String(wins[0])],
-    hints: ["Ask for 9, 10 and 11, and compare the prices.", "The price is kept in a byte, which goes back to 0 after 255.", `You need a count of 10 or more where ${price} times the count is just above a multiple of 256.`],
-    explanation: `The price is stored in a byte, which only holds 0 to 255. ${wins[0]} keys cost ${wins[0] * price}, and after dropping full rounds of 256 that leaves ${(wins[0] * price) % 256}. Do sums in a type that is large enough, and limit the count before you multiply.`,
+    hints: ["Ask for 9, 10 and 11, and compare the prices.", "The total is kept in a byte, which goes back to 0 after 255.", `You need a count of 10 or more where ${price} times the count is just above a multiple of 256.`],
+    explanation: `The total is stored in a byte, which only holds 0 to 255. ${wins[0]} keys cost ${wins[0] * price}, and after dropping full rounds of 256 that leaves ${(wins[0] * price) % 256}. Do sums in a type that is large enough, and limit the count before you multiply.`,
   };
 }
 
@@ -187,6 +187,7 @@ function openCounter(dice: Dice): Puzzle {
   long number = line.substring(5).toInt();
   if (number <= last) { Serial.println("Refused: old number"); return; }
   if (number > last + 20) { Serial.println("Refused: too far ahead"); return; }
+  last = number;
   unlock();`,
     solution: [`OPEN ${last + 1}`],
     hints: ["Replay what the remote sent, and read why it is refused.", "What would the remote send next?"],
@@ -302,7 +303,7 @@ function backwardsPurse(dice: Dice): Puzzle {
   } else Serial.println("BALANCE, SEND <coins>, OPEN");`,
     solution: [`SEND -${price}`, "OPEN"],
     hints: ["What does the card check before it sends coins?", "It only checks that you do not send too many. Is there a number that is too small?"],
-    explanation: "Sending a negative number takes coins from the other side. The check only had an upper limit. Every amount from outside needs a lower limit too, here more than zero.",
+    explanation: "Sending a negative amount makes the balance grow, so coins appear from nothing. The check only had an upper limit. Every amount from outside needs a lower limit too, here more than zero.",
   };
 }
 

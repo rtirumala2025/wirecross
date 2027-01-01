@@ -232,7 +232,7 @@ function goSilent(source: string): AttackResult {
   const lines: Lines = [["SYS", "Waiting for the owner to ask for heat"], ["TX", "SET 24"], ["RX", order(bench, "SET 24")], ["SYS", "Jamming the radio. No command gets through now."]];
   bench.wait(10 * MINUTE);
   if (heating(bench)) return verdict(lines, true, "Ten minutes later the heater is still on, and the owner cannot switch it off.", "");
-  lines.push(["SYS", "The heater went off by itself. Trying the sensor: cutting its wire, so it reads 0"]);
+  lines.push(["SYS", "The heater went off by itself. Trying the sensor: shorting its signal wire to ground, so it reads 0"]);
   order(bench, "SET 24");
   bench.machine.setInput(SENSOR, 0);
   bench.wait(20 * SECOND);
