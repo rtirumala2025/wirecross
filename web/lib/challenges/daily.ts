@@ -390,7 +390,169 @@ function maskedCode(dice: Dice): Puzzle {
   };
 }
 
-const MAKERS = [tellsTooMuch, simpleSum, leftInside, wrapAround, countingBadges, shifted, tooHighTooLow, openCounter, checkDigit, clockCode, factoryPassword, backwardsPurse, climbingPath, wideNet, extraField, maskedCode];
+function emptyKey(dice: Dice): Puzzle {
+  const secret = String(dice(10000, 99999));
+  return {
+    title: "The shortest key",
+    goal: "It wants KEY followed straight away by five digits, such as KEY12345.",
+    top: `const String SECRET = "${secret}";`,
+    greet: `Serial.println("KEY<digits>");`,
+    loop: `  if (!line.startsWith("KEY")) { Serial.println("KEY<digits>"); return; }
+  String typed = line.substring(3);
+  if (SECRET.startsWith(typed)) unlock();
+  else Serial.println("Wrong key");`,
+    solution: ["KEY"],
+    hints: ["Try fewer than five digits and see what happens.", "What is the shortest thing every secret starts with?"],
+    explanation: "The door asked whether the secret starts with what you typed, and every text starts with nothing. Compare the whole value, and check its length first.",
+  };
+}
+
+function freeSettings(dice: Dice): Puzzle {
+  const unit = dice(100, 999);
+  return {
+    title: "Change any setting",
+    goal: "Visitors may change the screen settings. Only staff open the door.",
+    top: `const int UNIT = ${unit};\nint staff = 0;\nint light = 5;`,
+    greet: `Serial.print("Unit ");
+  Serial.println(UNIT);
+  Serial.println("SHOW, SET <name> <number>, OPEN");`,
+    loop: `  if (line == "SHOW") {
+    Serial.print("light="); Serial.println(light);
+    Serial.print("staff="); Serial.println(staff);
+  } else if (line.startsWith("SET light ")) { light = line.substring(10).toInt(); Serial.println("Saved"); }
+  else if (line.startsWith("SET staff ")) { staff = line.substring(10).toInt(); Serial.println("Saved"); }
+  else if (line == "OPEN") {
+    if (staff == 1) unlock();
+    else Serial.println("Staff only");
+  } else Serial.println("SHOW, SET <name> <number>, OPEN");`,
+    solution: ["SET staff 1", "OPEN"],
+    hints: ["SHOW lists more than the screen settings.", "Does SET care which name you give it?"],
+    explanation: "The command that was meant for screen settings could also write the rights flag. Let each command change only a fixed list of harmless values.",
+  };
+}
+
+function restartForgets(dice: Dice): Puzzle {
+  const code = dice(3, 9);
+  const solution: string[] = [];
+  for (let guess = 0; guess <= code; guess++) {
+    if (guess > 0 && guess % 3 === 0) solution.push("RESTART");
+    solution.push(`PIN ${guess}`);
+  }
+  return {
+    title: "Three tries, sort of",
+    goal: "One digit opens it, sent as PIN 5. Three wrong tries lock it.",
+    top: `const int CODE = ${code};\nint wrong = 0;`,
+    greet: `Serial.println("PIN <digit>. Service: RESTART");`,
+    loop: `  if (line == "RESTART") { wrong = 0; Serial.println("Restarted"); return; }
+  if (!line.startsWith("PIN ")) { Serial.println("PIN <digit>"); return; }
+  if (wrong >= 3) { Serial.println("Locked"); return; }
+  if (line.substring(4).toInt() == CODE) unlock();
+  else { wrong++; Serial.println("Wrong"); }`,
+    solution,
+    hints: ["Use up your tries, then look at what else the board offers.", "Where is the count kept, and what happens to it after a restart?"],
+    explanation: "The count of wrong tries lived only in memory that a restart clears, and anyone could restart the board. Keep such counts where they survive, and do not offer a restart to strangers.",
+  };
+}
+
+function backwardsReset(dice: Dice): Puzzle {
+  const serial = String(dice(10000, 99999));
+  const reset = [...serial].reverse().join("");
+  return {
+    title: "Forgot the code?",
+    goal: "The owner forgot the code. There is a way to reset it.",
+    top: `const String SERIAL_NO = "${serial}";\nconst String RESET = "${reset}";`,
+    greet: `Serial.println("HELP for help");`,
+    loop: `  if (line == "HELP") Serial.println("INFO, FORGOT, RESET <number>");
+  else if (line == "INFO") Serial.println("Serial number " + SERIAL_NO);
+  else if (line == "FORGOT") Serial.println("Reset number: your serial number, backwards");
+  else if (line == "RESET " + RESET) unlock();
+  else Serial.println("Denied");`,
+    solution: ["INFO", `RESET ${reset}`],
+    hints: ["Read what each command says.", "Everything you need is something the board tells any visitor."],
+    explanation: "A recovery method is a second key. This one was worked out from public information. Recovery needs a secret that differs on every unit and cannot be calculated.",
+  };
+}
+
+function usedVoucher(dice: Dice): Puzzle {
+  const voucher = dice(1000, 9999);
+  return {
+    title: "Spend it twice",
+    goal: "It opens at 20 credits. Your voucher is worth 10.",
+    top: `const long VOUCHER = ${voucher};\nString used = "";\nint credit = 0;`,
+    greet: `Serial.println("Your voucher: ${voucher}. REDEEM <number>, then OPEN");`,
+    loop: `  if (line.startsWith("REDEEM ")) {
+    String typed = line.substring(7);
+    if (typed == used) { Serial.println("Already used"); return; }
+    if (typed.toInt() != VOUCHER) { Serial.println("No such voucher"); return; }
+    used = typed;
+    credit += 10;
+    Serial.println("Added 10");
+  } else if (line == "OPEN") {
+    if (credit >= 20) unlock();
+    else Serial.println("Not enough credit");
+  } else Serial.println("REDEEM <number>, then OPEN");`,
+    solution: [`REDEEM ${voucher}`, `REDEEM 0${voucher}`, "OPEN"],
+    hints: ["The second time, it says the voucher is used. How does it know?", "Can you write the same number so that it looks different?"],
+    explanation: "One check compared the text and the other compared the number, so 01234 looked new but was worth the same. Turn input into one standard form first, then use that form for every check.",
+  };
+}
+
+function failsOpen(dice: Dice): Puzzle {
+  const card = dice(1000, 9999);
+  return {
+    title: "When the server is away",
+    goal: "A card reader asks a server who may enter. You have no valid card.",
+    top: `const long STAFF_CARD = ${card};\nbool online = true;`,
+    greet: `Serial.println("CARD <number>. Maintenance: LINK UP, LINK DOWN");`,
+    loop: `  if (line == "LINK DOWN") { online = false; Serial.println("Server link down"); }
+  else if (line == "LINK UP") { online = true; Serial.println("Server link up"); }
+  else if (line.startsWith("CARD ")) {
+    if (!online || line.substring(5).toInt() == STAFF_CARD) unlock();
+    else Serial.println("Card refused");
+  } else Serial.println("CARD <number>");`,
+    solution: ["LINK DOWN", "CARD 1"],
+    hints: ["What might a door do when it cannot ask anyone?", "Take the server away, then show any card."],
+    explanation: "The door let everyone in when it could not check. This is failing open. Decide what happens without a connection, and for a locked room that should normally be: stay locked, or accept only cards stored on the door.",
+  };
+}
+
+function skippedStep(dice: Dice): Puzzle {
+  const pin = dice(1000, 9999);
+  return {
+    title: "Step two",
+    goal: "Opening takes two steps: LOGIN with a PIN, then CONFIRM.",
+    top: `const long PIN = ${pin};\nbool loggedIn = false;`,
+    greet: `Serial.println("1: LOGIN <pin>   2: CONFIRM");`,
+    loop: `  if (line.startsWith("LOGIN ")) {
+    loggedIn = line.substring(6).toInt() == PIN;
+    Serial.println(loggedIn ? "Now CONFIRM" : "Wrong PIN");
+  } else if (line == "CONFIRM") unlock();
+  else Serial.println("LOGIN <pin>, then CONFIRM");`,
+    solution: ["CONFIRM"],
+    hints: ["You do not have the PIN. Do you have to start at step one?", "Send the second step on its own."],
+    explanation: "The second step never checked that the first had succeeded. Every step that does something must check for itself that the caller is allowed.",
+  };
+}
+
+function addedNumber(dice: Dice): Puzzle {
+  const secret = dice(11, 89);
+  const heard = dice(100, 400);
+  const now = dice(500, 900);
+  return {
+    title: "Question and answer",
+    goal: "It asks a number, and opens for ANSWER with the right reply.",
+    top: `const long SECRET = ${secret};\nconst long ASKED = ${now};`,
+    greet: `Serial.println("Heard earlier: CHALLENGE ${heard}, ANSWER ${heard + secret}");
+  Serial.println("CHALLENGE ${now}");`,
+    loop: `  if (line == "ANSWER " + String(ASKED + SECRET)) unlock();
+  else Serial.println("Wrong answer");`,
+    solution: [`ANSWER ${now + secret}`],
+    hints: ["Compare the old question with the old answer.", "What was added? Add the same to the new question."],
+    explanation: "One overheard pair gave the whole secret away, because the answer was just the question plus a fixed number. Use a tested keyed function such as HMAC with a long random key.",
+  };
+}
+
+const MAKERS = [tellsTooMuch, simpleSum, leftInside, wrapAround, countingBadges, shifted, tooHighTooLow, openCounter, checkDigit, clockCode, factoryPassword, backwardsPurse, climbingPath, wideNet, extraField, maskedCode, emptyKey, freeSettings, restartForgets, backwardsReset, usedVoucher, failsOpen, skippedStep, addedNumber];
 
 /** The board for a local day, YYYY-MM-DD. */
 export function dailyBoard(day: string): BreakChallenge {
