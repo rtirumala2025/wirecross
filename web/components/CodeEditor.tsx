@@ -44,7 +44,8 @@ export function CodeEditor({
 }: {
   file: string;
   code: string;
-  onChange: (code: string) => void;
+  /** Left out, the code can be read and copied but not changed. */
+  onChange?: (code: string) => void;
   /** One-based line to mark in the margin. */
   errorLine?: number;
   hidden?: boolean;
@@ -61,7 +62,7 @@ export function CodeEditor({
     if (event.key === "Shift") return;
     const release = releaseTab.current;
     releaseTab.current = false;
-    if (event.key !== "Tab" || release || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!onChange || event.key !== "Tab" || release || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     applyTab(event.currentTarget, event.shiftKey);
     onChange(event.currentTarget.value);
@@ -96,10 +97,11 @@ export function CodeEditor({
               ))}
             </pre>
             <textarea
-              aria-label={`Edit ${file}`}
-              aria-describedby="editor-help"
+              aria-label={onChange ? `Edit ${file}` : file}
+              aria-describedby={onChange && "editor-help"}
+              readOnly={!onChange}
               value={code}
-              onChange={(event) => onChange(event.target.value)}
+              onChange={(event) => onChange?.(event.target.value)}
               onKeyDown={onKeyDown}
               spellCheck={false}
               maxLength={MAX_CODE_CHARS}
@@ -111,9 +113,9 @@ export function CodeEditor({
           </div>
         </div>
       </div>
-      <p id="editor-help" className="sr-only peer-focus-within:not-sr-only peer-focus-within:px-3 peer-focus-within:py-1 peer-focus-within:text-xs peer-focus-within:text-muted">
+      {onChange && <p id="editor-help" className="sr-only peer-focus-within:not-sr-only peer-focus-within:px-3 peer-focus-within:py-1 peer-focus-within:text-xs peer-focus-within:text-muted">
         Tab indents. Press Escape, then Tab, to move focus out of the editor.
-      </p>
+      </p>}
     </>
   );
 }

@@ -15,7 +15,8 @@ export function BoardControls({
   onRun: () => void;
   onStop: () => void;
   onPower: () => void;
-  onErase: () => void;
+  /** Left out where wiping the memory would be a shortcut. */
+  onErase?: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -31,7 +32,7 @@ export function BoardControls({
         <PlugZap className="size-4" aria-hidden />
         Cut power
       </button>
-      {state.saved && (
+      {state.saved && onErase && (
         <button type="button" onClick={onErase} className={BUTTON}>
           <Eraser className="size-4" aria-hidden />
           Erase EEPROM

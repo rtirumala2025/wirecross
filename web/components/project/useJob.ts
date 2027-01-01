@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import type { Job, JobResult } from "@/lib/projects/jobs";
+import type { JobResult, StageJob } from "@/lib/projects/jobs";
 import { runJobInWorker } from "@/lib/projects/run-job";
 
 export type Outcome = (JobResult | { kind: "failed"; message: string }) & { stage: number; source: string };
 
 /** Runs checks and attacks one at a time and remembers the last result. */
 export function useJob() {
-  const [busy, setBusy] = useState<Job["kind"] | null>(null);
+  const [busy, setBusy] = useState<StageJob["kind"] | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  async function start(job: Job): Promise<JobResult | null> {
+  async function start(job: StageJob): Promise<JobResult | null> {
     if (busy) return null;
     setBusy(job.kind);
     setOutcome(null);

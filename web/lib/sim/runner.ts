@@ -12,6 +12,8 @@ export interface BoardState {
   status: "off" | "running" | "stopped";
   lines: SerialLine[];
   pins: number[];
+  /** Pins that have gone high since the sketch was started. */
+  rose: ReadonlySet<number>;
   /** Frequency now sounding on each pin. */
   tones: Record<number, number>;
   fault: Fault | null;
@@ -25,7 +27,7 @@ const MAX_LINE = 400;
 const MAX_STEP_MS = 100;
 const TICK_MS = 33;
 
-const OFF: BoardState = { status: "off", lines: [], pins: new Array<number>(20).fill(0), tones: {}, fault: null, saved: false };
+const OFF: BoardState = { status: "off", lines: [], pins: new Array<number>(20).fill(0), rose: new Set(), tones: {}, fault: null, saved: false };
 
 export class BoardRunner {
   private state = OFF;
@@ -140,7 +142,9 @@ export class BoardRunner {
   private onEvent = (event: BoardEvent) => {
     this.dirty = true;
     if (event.kind === "tx") this.print(event.text);
-    else if (event.kind === "eeprom") this.state = { ...this.state, saved: true };
+    else if (event.kind === "pin") {
+      if (event.value > 0 && !this.state.rose.has(event.pin)) this.state = { ...this.state, rose: new Set(this.state.rose).add(event.pin) };
+    } else if (event.kind === "eeprom") this.state = { ...this.state, saved: true };
     else if (event.kind === "tone") {
       const tones = { ...this.state.tones };
       this.toneEnds.delete(event.pin);

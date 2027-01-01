@@ -29,6 +29,7 @@ Simulation Mode must keep working with no network and no environment variables.
 - `lib/projects/` — guided builds (`/project/<slug>`): stages as data plus checks and attacks that run the learner's sketch (`bench.ts`) in a Web Worker.
 - `lib/courses/` — reading chapters (`/courses`), plain data; see `docs/COURSE_AUTHORING_GUIDE.md`.
 - `lib/workshop/` — learners' own boards (`/build`), saved in this browser. Shared boards travel inside the link after `#`; clean anything that arrives with `cleanBoard`.
+- `lib/challenges/` — puzzles anyone can write (`/challenges`): plain data, a small test language (`script.ts`), `vet.ts` proves one is solvable, `published/` holds the reviewed ones. See `docs/CHALLENGE_GUIDE.md`.
 - `lib/types.ts` — graph, log frame and WebSocket contracts.
 - `lib/storage/progress-store.ts` — SSR-safe `localStorage` progress and cloud sync.
 - `lib/frames.ts` — builds every `PacketFrame`. Call it from handlers and timers only.

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { expireSession, readSession, removeSession, type AuthSession } from "@/lib/auth/session";
 import { useAuth } from "@/lib/auth/useAuth";
 import { CATALOG, findLab } from "@/lib/curriculum/catalog";
+import { DRAFT_KEY, forgetDraft } from "@/lib/challenges/draft";
 import type { CoachTier, LabProgress, Profile, UserProgress } from "@/lib/engine/types";
 import { emptyPath, gradeCard } from "@/lib/path/session";
 import type { PathProgress } from "@/lib/path/types";
@@ -188,12 +189,13 @@ function read(): UserProgress {
 export function resetProgress(): void {
   try {
     const legacy = ["uart-snooping", "ssh-credentials", "lock-replay"].map((id) => `wirecross:code:${id}`);
-    for (const key of [KEY, WORKSHOP_KEY, "wirecross.completedScenarios", ...legacy]) window.localStorage.removeItem(key);
+    for (const key of [KEY, WORKSHOP_KEY, DRAFT_KEY, "wirecross.completedScenarios", ...legacy]) window.localStorage.removeItem(key);
   } catch {
     // Storage blocked: there is nothing saved to remove.
   }
   publish(emptyProgress());
   forgetWorkshop();
+  forgetDraft();
 }
 
 /** Loads saved progress once. Call from an effect or event handler. */

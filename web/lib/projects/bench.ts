@@ -13,6 +13,11 @@ export class Bench {
     this.machine.settle();
   }
 
+  /** What happened while the sketch started. Ask before doing anything else. */
+  started() {
+    return this.seen();
+  }
+
   /** Sends one line and waits. `micros` is the time from the line to the first byte of the reply. */
   enter(line: string, waitMs = 300) {
     this.machine.settle();
