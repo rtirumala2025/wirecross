@@ -68,7 +68,7 @@ function Nav() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <Link
-            href="/learn"
+            href="/path"
             className="flex h-9 items-center gap-1.5 rounded-lg bg-copper px-3 max-[359px]:px-2 text-[13px] font-semibold whitespace-nowrap text-canvas hover:bg-copper-hover"
           >
             Start Learning
@@ -134,10 +134,10 @@ function Hero() {
           Then patch the firmware and watch the fix hold.
         </p>
         <Link
-          href="/learn"
+          href="/path"
           className="mt-8 inline-flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:bg-copper-hover"
         >
-          Open the Skill Map
+          Start learning
           <ArrowRight className="size-4" aria-hidden />
         </Link>
         <p className="mt-4 flex flex-wrap gap-x-5 text-[13px] text-muted">

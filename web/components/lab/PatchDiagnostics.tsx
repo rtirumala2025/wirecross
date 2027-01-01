@@ -4,15 +4,16 @@ import { Check, X } from "lucide-react";
 import Link from "next/link";
 import { focusWhenShown } from "./focus";
 import { useLab } from "@/context/LabContext";
-import { nextOpenLab } from "@/lib/curriculum/progression";
+import { KIND } from "@/components/path/kinds";
+import { nextStep } from "@/lib/path/steps";
 import { useProgress } from "@/lib/storage/progress-store";
 
 /** Deploy results, one security property at a time. */
 export function PatchDiagnostics() {
-  const { lab, state, record, dispatch } = useLab();
+  const { state, record, dispatch } = useLab();
   const { verification, notice } = state;
   const { progress } = useProgress();
-  const next = verification?.passed ? nextOpenLab(progress, lab.slug) : undefined;
+  const next = verification?.passed ? nextStep(progress, false) : undefined;
 
   function showDebrief() {
     dispatch({ type: "SET_TAB", tab: "brief" });
@@ -59,10 +60,10 @@ export function PatchDiagnostics() {
                 View debrief
               </button>
               <Link
-                href={next ? `/lab/${next.slug}` : "/learn"}
+                href={next?.href ?? "/path"}
                 className="flex min-h-9 flex-1 items-center justify-center rounded-lg border border-line-hover px-3 text-[13px] font-medium hover:border-muted"
               >
-                {next ? "Next lab" : "Skill map"}
+                {next ? `Next ${KIND[next.kind].label.toLowerCase()}` : "Your path"}
               </Link>
             </div>
           )}

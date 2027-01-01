@@ -3,6 +3,7 @@
  * data. See docs/LAB_AUTHORING_GUIDE.md before adding one.
  */
 import type { GateAction } from "./guards";
+import type { PathProgress } from "@/lib/path/types";
 import type { DetailRow, DeviceKind, FrameDirection, FrameSeverity, SecurityStatus } from "@/lib/types";
 
 export type TrackId = "embedded" | "iot" | "firmware-rf";
@@ -205,4 +206,6 @@ export interface UserProgress {
   streakDays: number;
   /** Local calendar day, YYYY-MM-DD. */
   lastActiveOn: string | null;
+  /** Drills, reviews and checks. Kept in this browser only. */
+  path: PathProgress;
 }

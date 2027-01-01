@@ -9,6 +9,8 @@ import { expireSession, readSession, removeSession, type AuthSession } from "@/l
 import { useAuth } from "@/lib/auth/useAuth";
 import { CATALOG, findLab } from "@/lib/curriculum/catalog";
 import type { CoachTier, LabProgress, Profile, UserProgress } from "@/lib/engine/types";
+import { emptyPath, gradeCard } from "@/lib/path/session";
+import type { PathProgress } from "@/lib/path/types";
 
 const KEY = "wirecross.progress.v2";
 
@@ -19,6 +21,7 @@ export const emptyProgress = (): UserProgress => ({
   labs: {},
   streakDays: 0,
   lastActiveOn: null,
+  path: emptyPath(),
 });
 
 const emptyLab = (): LabProgress => ({
@@ -37,7 +40,7 @@ const emptyLab = (): LabProgress => ({
 /* ---------- Dates ---------- */
 
 /** Local calendar day as YYYY-MM-DD, shifted by whole days. */
-function dayKey(offset = 0, from = new Date()): string {
+export function localDay(offset = 0, from = new Date()): string {
   const date = new Date(from);
   date.setDate(date.getDate() + offset);
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -50,22 +53,27 @@ export interface ProgressSnapshot {
   /** False on the server and until localStorage has been read. */
   hydrated: boolean;
   progress: UserProgress;
-  /** The streak as of now: zero once a day has been missed. */
+  /** The streak as of now: zero once two days in a row have been missed. */
   streak: number;
+  /** Local day when this snapshot was taken, or "" on the server. */
+  today: string;
   totalXp: number;
 }
 
-const SERVER_SNAPSHOT: ProgressSnapshot = { hydrated: false, progress: emptyProgress(), streak: 0, totalXp: 0 };
+const SERVER_SNAPSHOT: ProgressSnapshot = { hydrated: false, progress: emptyProgress(), streak: 0, today: "", totalXp: 0 };
 
 let snapshot = SERVER_SNAPSHOT;
 const listeners = new Set<() => void>();
 
+/** One missed day is forgiven, so learning every other day keeps a streak going. */
+const streakAlive = (lastActiveOn: string | null) => lastActiveOn !== null && lastActiveOn >= localDay(-2);
+
 function publish(progress: UserProgress) {
-  const alive = progress.lastActiveOn === dayKey() || progress.lastActiveOn === dayKey(-1);
   snapshot = {
     hydrated: true,
     progress,
-    streak: alive ? progress.streakDays : 0,
+    streak: streakAlive(progress.lastActiveOn) ? progress.streakDays : 0,
+    today: localDay(),
     totalXp: Object.values(progress.labs).reduce((sum, lab) => sum + lab.xpEarned, 0),
   };
   listeners.forEach((listener) => listener());
@@ -108,6 +116,21 @@ function migrateLegacy(): UserProgress {
 const text = (value: unknown) => (typeof value === "string" ? value : null);
 const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
 
+const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+function sanitizePath(saved: unknown): PathProgress {
+  const path = emptyPath();
+  if (!isRecord(saved)) return path;
+  for (const [id, step] of Object.entries(isRecord(saved.steps) ? saved.steps : {})) {
+    if (isRecord(step) && typeof step.doneAt === "string") path.steps[id] = { doneAt: step.doneAt, best: Math.min(100, count(step.best)) };
+  }
+  for (const [id, card] of Object.entries(isRecord(saved.cards) ? saved.cards : {})) {
+    if (isRecord(card) && isDay(card.due)) path.cards[id] = { box: Math.min(5, Math.floor(count(card.box))), due: card.due, missed: count(card.missed) };
+  }
+  if (Array.isArray(saved.activeDays)) path.activeDays = saved.activeDays.filter(isDay).slice(-120);
+  return path;
+}
+
 /** Saved data can be hand-edited or out of date, so every field is checked before use. */
 function sanitize(saved: Record<string, unknown>): UserProgress {
   const progress = emptyProgress();
@@ -139,7 +162,8 @@ function sanitize(saved: Record<string, unknown>): UserProgress {
     ...progress,
     ownerSub: text(saved.ownerSub),
     streakDays: count(saved.streakDays),
-    lastActiveOn: text(saved.lastActiveOn),
+    lastActiveOn: isDay(saved.lastActiveOn) ? saved.lastActiveOn : null,
+    path: sanitizePath(saved.path),
   };
 }
 
@@ -213,14 +237,36 @@ export function updateLab(slug: string, change: (current: LabProgress) => Partia
   });
 }
 
+const MAX_ACTIVE_DAYS = 120;
+
 /** Counts today towards the streak. */
 export function recordActivity(): void {
   updateProgress((progress) => {
-    const today = dayKey();
+    const today = localDay();
     if (progress.lastActiveOn === today) return progress;
-    const streakDays = progress.lastActiveOn === dayKey(-1) ? progress.streakDays + 1 : 1;
-    return { ...progress, streakDays, lastActiveOn: today };
+    const streakDays = streakAlive(progress.lastActiveOn) ? progress.streakDays + 1 : 1;
+    const activeDays = [...progress.path.activeDays, today].slice(-MAX_ACTIVE_DAYS);
+    return { ...progress, streakDays, lastActiveOn: today, path: { ...progress.path, activeDays } };
   });
+}
+
+/** Saves a first try at a question, and with it when the question comes back. */
+export function recordAnswer(questionId: string, correct: boolean): void {
+  updateProgress((progress) => {
+    const { cards } = progress.path;
+    const card = gradeCard(cards[questionId], correct, localDay());
+    return { ...progress, path: { ...progress.path, cards: { ...cards, [questionId]: card } } };
+  });
+}
+
+/** Finishes a lesson with its share of first-try answers, and counts the day. */
+export function finishLesson(stepId: string, score: number): void {
+  updateProgress((progress) => {
+    const { steps } = progress.path;
+    const step = { doneAt: new Date().toISOString(), best: Math.max(score, steps[stepId]?.best ?? 0) };
+    return { ...progress, path: { ...progress.path, steps: { ...steps, [stepId]: step } } };
+  });
+  recordActivity();
 }
 
 export const saveProfile = (profile: Profile) => updateProgress((progress) => ({ ...progress, profile }));
@@ -349,7 +395,7 @@ async function syncAll(token: string, sub: string, handle: string): Promise<void
       labs,
       profile,
       streakDays: longer ? streakDays : local.streakDays,
-      lastActiveOn: longer ? dayKey(0, new Date(lastActiveAt)) : local.lastActiveOn,
+      lastActiveOn: longer ? localDay(0, new Date(lastActiveAt)) : local.lastActiveOn,
     };
   });
 

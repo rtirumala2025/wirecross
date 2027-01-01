@@ -1,0 +1,117 @@
+/** The daily path: drills, order, unlocking and when questions come back. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./loader.mjs";
+
+const { CATALOG } = await import("@/lib/curriculum/catalog");
+const { loadDrill, loadQuestions } = await import("@/lib/path/load-drills");
+const { addDays, dueCards, emptyPath, gradeCard, mix, practiceCards, shuffleOptions } = await import("@/lib/path/session");
+const { PATH, nextStep, stepStates } = await import("@/lib/path/steps");
+const { buildLesson } = await import("@/lib/path/build-lesson");
+
+const drills = Object.fromEntries(await Promise.all(CATALOG.map(async ({ slug }) => [slug, await loadDrill(slug)])));
+const base = { version: 2, ownerSub: null, profile: null, labs: {}, streakDays: 0, lastActiveOn: null, path: emptyPath() };
+const done = { status: "completed", xpEarned: 1 };
+const step = (best = 100) => ({ doneAt: "2027-01-01T00:00:00Z", best });
+/** Repeatable dice. */
+const dice = (seed = 7) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+test("every lab has a well-formed drill", () => {
+  const ids = new Set();
+  for (const { slug } of CATALOG) {
+    const drill = drills[slug];
+    assert.ok(drill, slug);
+    for (const part of ["idea", "picture", "remember"]) assert.ok(drill.primer[part].length > 20, `${slug} ${part}`);
+    assert.ok(drill.questions.length >= 4, slug);
+    for (const question of drill.questions) {
+      assert.ok(question.id.startsWith(`${slug}.`) && !ids.has(question.id), question.id);
+      ids.add(question.id);
+      assert.ok(question.why.length >= 40, question.id);
+      if (question.kind === "line") {
+        assert.ok(question.code.split("\n")[question.answer]?.trim(), question.id);
+        assert.doesNotMatch(question.why, /\bline \d/i, `${question.id} names a line number`);
+      } else {
+        assert.equal(new Set(question.options).size, question.options.length, question.id);
+        assert.ok(question.options[question.answer], question.id);
+      }
+    }
+  }
+});
+
+test("the right answer cannot be guessed from its length", () => {
+  const choices = Object.values(drills).flatMap((drill) => drill.questions.filter((q) => q.kind === "choice"));
+  const longest = choices.filter((q) => q.options[q.answer].length === Math.max(...q.options.map((o) => o.length)));
+  assert.ok(longest.length / choices.length < 0.3, `${longest.length} of ${choices.length}`);
+});
+
+test("no drill gives away a lab's answer", async () => {
+  const { LABS } = await import("@/lib/curriculum/all-labs");
+  const text = JSON.stringify(drills);
+  for (const lab of LABS) assert.ok(!text.includes(lab.challenge.answer), lab.slug);
+});
+
+test("the path runs drill, lab, a review every two labs, then a check", () => {
+  assert.deepEqual(
+    PATH.filter((s) => s.unitId === "u3").map((s) => s.kind),
+    ["drill", "lab", "drill", "lab", "review", "drill", "lab", "drill", "lab", "review", "drill", "lab", "check"],
+  );
+  assert.equal(new Set(PATH.map((s) => s.id)).size, PATH.length);
+});
+
+test("steps open in order, and a failed check stays next", () => {
+  assert.equal(nextStep(base, false).id, "drill-uart-snooping");
+  const drilled = { ...base, path: { ...emptyPath(), steps: { "drill-uart-snooping": step() } } };
+  assert.equal(nextStep(drilled, false).id, "lab-uart-snooping");
+  assert.equal(stepStates(base, false).get("review-u1-1").state, "locked");
+
+  // Someone who solved labs before drills existed is not sent back to warm-ups.
+  const unit1 = CATALOG.filter((lab) => lab.unitId === "u1");
+  const labs = Object.fromEntries(unit1.map((lab) => [lab.slug, done]));
+  assert.equal(nextStep({ ...base, labs }, false).id, "review-u1-1");
+  const steps = { "review-u1-1": step(), "review-u1-2": step(), "check-u1": step(60) };
+  assert.equal(nextStep({ ...base, labs, path: { ...emptyPath(), steps } }, false).id, "check-u1");
+  const passed = { ...steps, "check-u1": step(80) };
+  assert.equal(nextStep({ ...base, labs, path: { ...emptyPath(), steps: passed } }, false).id, "drill-ssh-default-creds");
+  // A guest who finished Unit 1 has nothing open next, and is asked to sign in.
+  const guest = { ...base, labs, path: { ...emptyPath(), steps: passed } };
+  assert.equal(nextStep(guest, true), undefined);
+  assert.ok(stepStates(guest, true).get("drill-ssh-default-creds").needsSignIn);
+});
+
+test("questions come back sooner when missed and later when remembered", () => {
+  const day = "2027-02-27";
+  assert.equal(addDays(day, 3), "2027-03-02");
+  const missed = gradeCard(undefined, false, day);
+  assert.deepEqual(missed, { box: 0, due: "2027-02-28", missed: 1 });
+  const first = gradeCard(missed, true, missed.due);
+  assert.equal(first.due, addDays(missed.due, 3));
+  const second = gradeCard(first, true, first.due);
+  assert.equal(second.due, addDays(first.due, 7));
+  assert.deepEqual(gradeCard(second, true, first.due), second, "early practice does not push it away");
+  assert.equal(gradeCard(second, false, second.due).box, 0);
+
+  const path = { ...emptyPath(), cards: { a: { box: 2, due: "2027-03-09", missed: 0 }, b: missed, c: { box: 1, due: "2027-02-20", missed: 0 } } };
+  assert.deepEqual(dueCards(path, "2027-02-28"), ["c", "b"]);
+  assert.deepEqual(practiceCards(path, "2027-02-28", 5), ["c", "b", "a"]);
+});
+
+test("lessons ask the right questions, and shuffling keeps the answer", async () => {
+  const question = drills["uart-snooping"].questions.find((q) => q.kind === "choice");
+  for (let seed = 1; seed < 20; seed++) {
+    const shuffled = shuffleOptions(question, dice(seed));
+    assert.equal(shuffled.options[shuffled.answer], question.options[question.answer]);
+  }
+  const groups = [drills["uart-snooping"].questions, drills["baud-rate-mismatch"].questions];
+  const picked = mix(groups, 6, dice());
+  assert.equal(picked.filter((q) => q.id.startsWith("uart-snooping.")).length, 3);
+
+  const today = "2027-01-05";
+  const cards = { "uart-snooping.1": { box: 0, due: today, missed: 1 }, "gone-lab.1": { box: 0, due: today, missed: 1 } };
+  const path = { ...emptyPath(), cards };
+  const drill = await buildLesson("drill-baud-rate-mismatch", path, today, dice());
+  assert.ok(drill.primer);
+  assert.equal(drill.questions.at(-1).id, "uart-snooping.1");
+  assert.equal((await buildLesson("check-u1", path, today, dice())).questions.length, 10);
+  assert.deepEqual((await buildLesson("practice", path, today, dice())).questions.map((q) => q.id), ["uart-snooping.1"]);
+  assert.deepEqual(await loadQuestions(["nope.1"]), []);
+});

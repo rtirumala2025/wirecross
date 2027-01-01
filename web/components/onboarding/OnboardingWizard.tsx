@@ -61,7 +61,7 @@ function Steps({ initial }: { initial: Partial<Profile> }) {
     if (!last) return setIndex(index + 1);
     saveProfile(answers as Profile);
     syncProfile();
-    router.push("/learn");
+    router.push("/path");
   }
 
   return (
@@ -112,7 +112,7 @@ function Steps({ initial }: { initial: Partial<Profile> }) {
       <div className="mt-5 flex justify-between gap-2">
         <button
           type="button"
-          onClick={() => (index === 0 ? router.push("/learn") : setIndex(index - 1))}
+          onClick={() => (index === 0 ? router.push("/path") : setIndex(index - 1))}
           className="h-10 rounded-lg px-4 text-[13px] font-medium text-muted hover:text-fg"
         >
           {index === 0 ? "Skip" : "Back"}
@@ -122,7 +122,7 @@ function Steps({ initial }: { initial: Partial<Profile> }) {
           disabled={!answers[step.key]}
           className="h-10 rounded-lg bg-copper px-5 text-[13px] font-semibold text-canvas enabled:hover:bg-copper-hover disabled:bg-elevated disabled:text-muted"
         >
-          {last ? "Open my map" : "Continue"}
+          {last ? "Open my path" : "Continue"}
         </button>
       </div>
     </form>

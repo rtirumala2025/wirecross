@@ -33,7 +33,7 @@ export default function PrivacyPage() {
       <main className="mx-auto max-w-2xl px-4 py-8">
         <h1 className="text-[28px] font-semibold tracking-tight">Privacy</h1>
         <p className="mt-2 text-[13px] text-muted">
-          Last updated <time dateTime="2026-12-25">25 December 2026</time>
+          Last updated <time dateTime="2027-01-01">1 January 2027</time>
         </p>
         <p className="mt-4 text-[15px] leading-[22px]">
           You can use WireCross without an account. It has no ads, no analytics and no tracking scripts.
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
         <div className="mt-6 divide-y divide-line border-t border-line">
           <Section id="guests" title="If you use it as a guest">
             <p>
-              Your lab progress, code, onboarding answers, streak and light or dark theme are saved in your
+              Your lab progress, code, drill answers, review dates, onboarding answers, streak and light or dark theme are saved in your
               browser&apos;s local storage. They are not sent to us. Clearing your browser&apos;s site data
               removes them.
             </p>
@@ -68,6 +68,7 @@ export default function PrivacyPage() {
             <p>
               Your browser also keeps a sign-in token, which expires after about an hour, and the sign-in page
               sets its own cookies. The local copy of your progress stays in the browser after you sign out.
+              Drill answers and review dates stay in the browser even when you are signed in.
               AWS keeps service logs, which can include errors from requests you make.
             </p>
           </Section>

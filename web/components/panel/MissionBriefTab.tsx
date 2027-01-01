@@ -7,8 +7,10 @@ import { focusWhenShown } from "@/components/lab/focus";
 import { ShareCard } from "@/components/ShareCard";
 import { CATALOG } from "@/lib/curriculum/catalog";
 import { milestoneFor } from "@/lib/curriculum/discover";
-import { nextOpenLab, rankFor } from "@/lib/curriculum/progression";
+import { rankFor } from "@/lib/curriculum/progression";
 import { UNITS } from "@/lib/curriculum/units";
+import { KIND } from "@/components/path/kinds";
+import { nextStep } from "@/lib/path/steps";
 import { useProgress } from "@/lib/storage/progress-store";
 
 const DIFFICULTY = { intro: "Intro", core: "Core", boss: "Boss" };
@@ -29,7 +31,7 @@ function Debrief() {
   const { progress, totalXp } = useProgress();
   const { summary, realWorld, cwe } = lab.debrief;
   const milestone = milestoneFor(CATALOG, UNITS, progress, lab.slug);
-  const next = nextOpenLab(progress, lab.slug);
+  const next = nextStep(progress, false);
 
   return (
     <section aria-labelledby="debrief-title" className="rounded-lg border border-hardened p-4">
@@ -57,10 +59,10 @@ function Debrief() {
         </div>
       )}
       <Link
-        href={next ? `/lab/${next.slug}` : "/learn"}
+        href={next?.href ?? "/path"}
         className="mt-4 flex h-9 items-center justify-center gap-1.5 rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:bg-copper-hover"
       >
-        {next ? `Next: ${next.title}` : "Back to the skill map"}
+        {next ? `Next ${KIND[next.kind].label.toLowerCase()}: ${next.title}` : "Back to your path"}
         <ArrowRight className="size-4" aria-hidden />
       </Link>
     </section>

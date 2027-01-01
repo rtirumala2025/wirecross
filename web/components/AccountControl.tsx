@@ -10,6 +10,7 @@ const MENU_ID = "account-menu";
 const ITEM = "flex h-10 w-full items-center rounded-md px-3 text-left text-[13px] hover:bg-panel";
 const MENU_LINKS = [
   { href: "/account", label: "Account" },
+  { href: "/path", label: "Your path" },
   { href: "/learn", label: "Skill map" },
   { href: "/privacy", label: "Privacy" },
 ];
