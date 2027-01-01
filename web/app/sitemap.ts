@@ -1,3 +1,4 @@
+import { UNITS } from "@/lib/curriculum/units";
 import type { MetadataRoute } from "next";
 import { LAB_SLUGS } from "@/lib/curriculum/catalog";
 import { COURSES } from "@/lib/courses/catalog";
@@ -22,6 +23,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...PROJECTS.map(({ slug }) => `/project/${slug}`),
     ...Object.keys(PUBLISHED).map((slug) => `/challenges/${slug}`),
     ...COURSES.map(({ slug }) => `/words/${slug}`),
+    ...UNITS.map(({ slug }) => `/path/sheet/${slug}`),
     ...COURSES.flatMap(({ slug, chapters }) => [`/courses/${slug}`, ...chapters.map((chapter) => `/courses/${slug}/${chapter.slug}`)]),
   ];
   return paths.map((path) => ({ url: `${SITE_URL}${path === "/" ? "" : path}` }));

@@ -109,6 +109,11 @@ export function UnitSteps({
         {steps.map((step, index) => (
           <Row key={step.id} step={step} info={states.get(step.id)!} progress={progress} last={index === steps.length - 1} />
         ))}
+        <li>
+          <Link href={`/path/sheet/${unit.slug}`} className="ml-14 inline-flex min-h-10 items-center text-[13px] text-muted underline underline-offset-2 hover:text-fg">
+            Unit summary, to review or print
+          </Link>
+        </li>
       </ol>
     </section>
   );
