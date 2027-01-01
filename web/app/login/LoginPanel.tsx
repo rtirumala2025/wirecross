@@ -33,7 +33,7 @@ export function LoginPanel() {
     if (!config || !code || !state || redeemedCodes.has(code)) return;
     redeemedCodes.add(code);
     completeSignIn(config, code, state).then(
-      () => router.replace("/learn"),
+      () => router.replace("/path"),
       () => {
         setExchanging(false);
         setProblem(FAILED);
@@ -121,10 +121,10 @@ export function LoginPanel() {
 
       <div className="mt-6 flex flex-col gap-1 border-t border-line pt-4">
         <Link
-          href="/learn"
+          href="/path"
           className="flex h-10 items-center justify-center rounded-lg border border-line-hover text-[13px] font-medium hover:border-muted"
         >
-          {signedIn ? "Open the skill map" : "Continue as Guest"}
+          {signedIn ? "Go to your path" : "Continue as Guest"}
         </Link>
         <Link href="/privacy" className="flex h-10 items-center justify-center text-xs text-muted underline hover:text-fg">
           Privacy

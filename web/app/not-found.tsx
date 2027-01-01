@@ -19,10 +19,10 @@ export default function NotFound() {
           </p>
           <div className="mt-6 flex flex-col gap-3">
             <Link
-              href="/learn"
+              href="/path"
               className="flex h-10 items-center justify-center rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:bg-copper-hover"
             >
-              Open the Skill Map
+              Go to your path
             </Link>
             <Link
               href="/"

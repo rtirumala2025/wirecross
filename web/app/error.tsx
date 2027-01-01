@@ -20,8 +20,8 @@ export default function RouteError({ error, retry }: { error: Error; retry: () =
           <button type="button" onClick={() => retry()} className="h-10 rounded-lg bg-copper text-[13px] font-semibold text-canvas hover:bg-copper-hover">
             Try again
           </button>
-          <Link href="/learn" className="flex h-10 items-center justify-center rounded-lg border border-line-hover text-[13px] font-medium hover:border-muted">
-            Open the Skill Map
+          <Link href="/path" className="flex h-10 items-center justify-center rounded-lg border border-line-hover text-[13px] font-medium hover:border-muted">
+            Go to your path
           </Link>
         </div>
       </div>

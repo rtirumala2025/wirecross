@@ -42,8 +42,8 @@ export function AccountPanel() {
         <p className="text-[15px] leading-[22px] text-muted">
           Accounts are not available yet. Your progress is saved in this browser.
         </p>
-        <Link href="/learn" className={`mt-4 ${PRIMARY}`}>
-          Open the skill map
+        <Link href="/path" className={`mt-4 ${PRIMARY}`}>
+          Go to your path
         </Link>
       </Card>
     );
