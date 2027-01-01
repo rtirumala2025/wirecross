@@ -394,7 +394,7 @@ function emptyKey(dice: Dice): Puzzle {
   const secret = String(dice(10000, 99999));
   return {
     title: "The shortest key",
-    goal: "It wants KEY followed straight away by five digits, such as KEY12345.",
+    goal: "It wants KEY and then its digits, such as KEY12345.",
     top: `const String SECRET = "${secret}";`,
     greet: `Serial.println("KEY<digits>");`,
     loop: `  if (!line.startsWith("KEY")) { Serial.println("KEY<digits>"); return; }
@@ -440,7 +440,7 @@ function restartForgets(dice: Dice): Puzzle {
   }
   return {
     title: "Three tries, sort of",
-    goal: "One digit opens it, sent as PIN 5. Three wrong tries lock it.",
+    goal: "One digit opens it, sent as PIN <digit>. Three wrong tries lock it.",
     top: `const int CODE = ${code};\nint wrong = 0;`,
     greet: `Serial.println("PIN <digit>. Service: RESTART");`,
     loop: `  if (line == "RESTART") { wrong = 0; Serial.println("Restarted"); return; }
@@ -464,7 +464,7 @@ function backwardsReset(dice: Dice): Puzzle {
     greet: `Serial.println("HELP for help");`,
     loop: `  if (line == "HELP") Serial.println("INFO, FORGOT, RESET <number>");
   else if (line == "INFO") Serial.println("Serial number " + SERIAL_NO);
-  else if (line == "FORGOT") Serial.println("Reset number: your serial number, backwards");
+  else if (line == "FORGOT") Serial.println("Reset number: your serial number, backwards, all five digits");
   else if (line == "RESET " + RESET) unlock();
   else Serial.println("Denied");`,
     solution: ["INFO", `RESET ${reset}`],
@@ -512,7 +512,7 @@ function failsOpen(dice: Dice): Puzzle {
   } else Serial.println("CARD <number>");`,
     solution: ["LINK DOWN", "CARD 1"],
     hints: ["What might a door do when it cannot ask anyone?", "Take the server away, then show any card."],
-    explanation: "The door let everyone in when it could not check. This is failing open. Decide what happens without a connection, and for a locked room that should normally be: stay locked, or accept only cards stored on the door.",
+    explanation: "The door let everyone in when it could not check. This is failing open, and the LINK DOWN command needed no login, so any visitor could take the server away. Decide what happens without a connection, and for a locked room that should normally be: stay locked, or accept only cards stored on the door.",
   };
 }
 
