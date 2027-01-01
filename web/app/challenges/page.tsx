@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { Yesterday } from "@/components/challenge/Yesterday";
 import { DailyLink } from "@/components/challenge/DailyLink";
 import { ChallengeList } from "@/components/challenge/ChallengeList";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -21,6 +22,7 @@ export default function ChallengesPage() {
         <h1 className="text-[22px] font-semibold tracking-tight">Challenges</h1>
         <p className="mt-1 text-[15px] leading-[22px] text-muted">Short puzzles with no walkthrough. Play one, or make one for others.</p>
         <DailyLink className="mt-5 rounded-lg border border-line-hover bg-panel" />
+        <Yesterday />
         <Link href="/challenges/make" className="mt-3 flex h-11 items-center justify-center gap-2 rounded-lg border border-line-hover text-[15px] font-semibold hover:border-muted">
           <Plus className="size-4" aria-hidden />
           Make a challenge
