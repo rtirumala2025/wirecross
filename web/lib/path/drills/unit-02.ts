@@ -217,10 +217,10 @@ export const drills: UnitDrills = {
           "A name made only of long lowercase letters and digits",
           "A name written in capital letters, which the shell refuses to run",
           "A name with a semicolon, followed by a second command",
-          "A name that begins with a dash, which the shell treats as a comment",
+          "A name that begins with a dash, which the program may read as an option",
         ],
         answer: 2,
-        why: "A semicolon ends the first command and starts another. A strict format check, or an argument list with no shell, stops that before anything runs.",
+        why: "A semicolon ends the first command and starts another, so the attacker picks what runs. A dash can only change the options of lpstat. A strict format check, or an argument list with no shell, stops that before anything runs.",
       },
       {
         id: "web-command-injection.3",

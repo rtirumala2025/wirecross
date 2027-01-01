@@ -51,7 +51,7 @@ export const drills: UnitDrills = {
       {
         id: "uart-snooping.4",
         kind: "line",
-        q: "Tap the one line that leaks the secret to the serial port.",
+        q: "Tap the one line that sends whatever was typed out of the serial port.",
         code: [
           "void checkCode(const char *entered) {",
           "  Serial.print(\"attempt: \");",
@@ -154,7 +154,7 @@ export const drills: UnitDrills = {
       {
         id: "i2c-bus-sniffing.2",
         kind: "choice",
-        q: "A garage opener's controller asks its wall-button chip for a six-digit code over I2C. Which statement is true?",
+        q: "A garage opener's controller asks its wall-button chip for a four-digit code over I2C. Which statement is true?",
         options: [
           "The code is safe, because a metal garage door blocks probes from the wires",
           "Only the first digit is visible, since the rest rides on the clock",
@@ -307,7 +307,7 @@ export const drills: UnitDrills = {
       {
         id: "uboot-console.4",
         kind: "line",
-        q: "Tap the one line that hands out a root shell at boot.",
+        q: "Someone reaches this bootloader's prompt. Tap the one line that hands them a root shell.",
         code: [
           "# camera boot environment, serial console",
           "bootcmd=run load_kernel; bootm",

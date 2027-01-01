@@ -170,7 +170,7 @@ export const chapters: Record<string, LabChapter> = {
       },
       {
         term: "Argument",
-        meaning: "One value passed to a program, which the program reads as data rather than as commands.",
+        meaning: "One value passed straight to a program. No shell reads it, so a semicolon in it stays a semicolon.",
       },
     ],
   },

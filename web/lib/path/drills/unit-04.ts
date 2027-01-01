@@ -318,7 +318,7 @@ export const drills: UnitDrills = {
       {
         id: "unsigned-ota-update.4",
         kind: "line",
-        q: "Which line lets an unsigned image reach flash?",
+        q: "The signature check fails. Which line should stop the update, but does not?",
         code: [
           "bool applyUpdate(const Image& img) {",
           "  if (!verifySignature(img, kVendorPub))",

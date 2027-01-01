@@ -150,7 +150,7 @@ export const chapters: Record<string, LabChapter> = {
       },
       {
         term: "Wraparound",
-        meaning: "What an integer does past its maximum, continuing from the bottom: 255 plus 1 stores 0 in an 8-bit type.",
+        meaning: "What an unsigned integer does past its maximum, continuing from the bottom: 255 plus 1 stores 0 in 8 bits.",
       },
       {
         term: "Packet",

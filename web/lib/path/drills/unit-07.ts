@@ -104,11 +104,11 @@ export const drills: UnitDrills = {
         options: [
           "Hide the installed version number from the update server so it cannot match a release",
           "Sign each update twice with the same vendor key, which makes a forged image harder",
-          "Store the installed version in a counter that the firmware can only increase",
+          "Keep the installed version in protected storage where it can only go up",
           "Install updates only at night, when the camera is idle, to limit the exposure window",
         ],
         answer: 2,
-        why: "A counter that only moves upward makes the check durable. An attacker cannot roll back the stored number to match an old release, and a second signature adds nothing.",
+        why: "A number that can only go up gives an old release nothing to match. Where it lives matters: in ordinary flash, someone who can write to the chip sets it back. A second signature adds nothing.",
       },
       {
         id: "bootloader-downgrade.4",

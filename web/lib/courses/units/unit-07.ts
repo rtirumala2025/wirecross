@@ -72,7 +72,7 @@ export const chapters: Record<string, LabChapter> = {
       },
       {
         term: "Bootloader",
-        meaning: "The first program a device runs, which loads and checks the firmware that follows it.",
+        meaning: "The small program that runs before the main firmware, which it loads and should check.",
       },
       {
         term: "Downgrade",
