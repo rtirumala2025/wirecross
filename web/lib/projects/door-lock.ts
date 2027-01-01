@@ -1,8 +1,8 @@
 /** Project 1: build a serial door lock, attack it, secure it. */
 import { keyedTag } from "@/lib/sim/machine";
-import { Bench } from "./bench";
+import { Bench, benchCheck as check } from "./bench";
 import { findProject } from "./catalog";
-import type { AttackResult, CheckResult, Project } from "./types";
+import type { AttackResult, Project } from "./types";
 
 const LOCK = 8;
 const CODE = "7316";
@@ -34,15 +34,6 @@ const byAnswer: Entry = {
     return bench.enter(`ANSWER ${1000 + attempt}`).raised(LOCK);
   },
 };
-
-/** One named test. A crash during it is the finding. */
-function check(source: string, label: string, test: (bench: Bench) => string | null, eeprom?: Uint8Array): CheckResult {
-  const bench = new Bench(source, eeprom);
-  const detail = test(bench);
-  const { fault } = bench;
-  if (fault) return { label, passed: false, detail: `The sketch stopped on line ${fault.line}: ${fault.message}` };
-  return { label, passed: detail === null, detail: detail ?? "" };
-}
 
 const opens = (source: string, entry: Entry) =>
   check(source, "The right code opens the lock", (bench) => (entry.open(bench) ? null : `Pin ${LOCK} never went HIGH.`));

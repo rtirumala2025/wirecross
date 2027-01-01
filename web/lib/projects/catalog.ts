@@ -9,12 +9,21 @@ export const PROJECTS: ProjectSummary[] = [
     summary: "Build a lock that opens for a code. Break it four ways, and fix each one.",
     skills: ["Arduino C++", "Lockouts", "EEPROM", "Timing leaks", "Challenge and response"],
   },
+  {
+    slug: "greenhouse-heater",
+    title: "Remote heater",
+    afterUnit: "u6",
+    minutes: 60,
+    summary: "Build a greenhouse heater that takes orders by radio. Then make sure nobody else can cook the plants.",
+    skills: ["Input limits", "Fail-safe design", "Signed commands", "Replay counters", "EEPROM"],
+  },
 ];
 
 export const findProject = (slug: string) => PROJECTS.find((project) => project.slug === slug);
 
 const MODULES: Record<string, () => Promise<{ project: Project }>> = {
   "serial-door-lock": () => import("./door-lock"),
+  "greenhouse-heater": () => import("./heater"),
 };
 
 export const loadProject = async (slug: string): Promise<Project> => (await MODULES[slug]()).project;

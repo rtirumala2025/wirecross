@@ -1,5 +1,6 @@
 /** A test bench around one sketch: types on its serial port, watches its pins, pulls its plug. */
 import { Machine, type BoardEvent } from "@/lib/sim/machine";
+import type { CheckResult } from "./types";
 import { SketchError } from "@/lib/sim/parse";
 
 const MS = 1000;
@@ -49,6 +50,15 @@ export class Bench {
   get fault() {
     return this.machine.fault;
   }
+}
+
+/** One named test. A crash during it is the finding. */
+export function benchCheck(source: string, label: string, test: (bench: Bench) => string | null, eeprom?: Uint8Array): CheckResult {
+  const bench = new Bench(source, eeprom);
+  const detail = test(bench);
+  const { fault } = bench;
+  if (fault) return { label, passed: false, detail: `The sketch stopped on line ${fault.line}: ${fault.message}` };
+  return { label, passed: detail === null, detail: detail ?? "" };
 }
 
 /** Why a sketch cannot be tested at all, or null. */
