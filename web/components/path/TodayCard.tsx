@@ -31,6 +31,9 @@ function Streak({ progress, streak, today }: { progress: UserProgress; streak: n
         <p className="flex items-center gap-1.5 text-[15px] font-semibold tabular-nums">
           <Flame className={`size-4 ${streak > 0 ? "text-copper" : "text-subtle"}`} aria-hidden />
           {streak} day streak
+          <Link href="/account#record" className="ml-2 text-xs font-normal text-muted underline underline-offset-2 hover:text-fg">
+            Your record
+          </Link>
         </p>
         <p className="text-xs text-muted">{note}</p>
       </div>

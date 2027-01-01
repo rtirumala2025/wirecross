@@ -146,3 +146,10 @@ test("the next review day and its size are found", () => {
   assert.equal(nextDue(emptyPath(), "2027-01-01"), null);
   assert.equal(nextDue(path, "2027-02-01"), null);
 });
+
+test("the longest streak forgives one missed day and no more", async () => {
+  const { longestRun } = await import("../lib/path/record.ts");
+  assert.equal(longestRun([]), 0);
+  assert.equal(longestRun(["2027-01-01", "2027-01-03", "2027-01-04"]), 3);
+  assert.equal(longestRun(["2027-01-01", "2027-01-04", "2027-01-05", "2027-01-05"]), 2);
+});
