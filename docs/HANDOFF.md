@@ -43,6 +43,7 @@ cd backend && python3 -m unittest discover -s tests
 
 ## How we work
 
+- `.github/workflows/checks.yml` runs the web and backend checks on every push to `main`.
 - Check UI changes in the browser, in both themes.
 - Keep UI changes small and inside the Copper PCB tokens.
 
