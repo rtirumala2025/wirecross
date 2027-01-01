@@ -10,16 +10,20 @@ export function QuestionCard({
   again,
   onAnswer,
   onContinue,
+  onGuess,
 }: {
   question: Question;
   /** It was missed earlier in this lesson. */
   again: boolean;
   onAnswer: (question: Question, correct: boolean) => void;
   onContinue: (question: Question, correct: boolean) => void;
+  /** A right answer that was luck: review it again soon. */
+  onGuess: (question: Question) => void;
 }) {
   // Kept from the start: answering records a result, which must not read as an earlier miss.
   const [missedBefore] = useState(again);
   const [picked, setPicked] = useState<number | null>(null);
+  const [guessed, setGuessed] = useState(false);
   const next = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const choices = question.kind === "line" ? question.code.split("\n") : question.options;
@@ -133,6 +137,20 @@ export function QuestionCard({
             >
               Continue
             </button>
+            {correct && (
+              <button
+                type="button"
+                aria-disabled={guessed}
+                onClick={() => {
+                  if (guessed) return;
+                  setGuessed(true);
+                  onGuess(question);
+                }}
+                className="mt-2 h-11 w-full rounded-lg border border-line-hover text-[13px] font-medium hover:border-muted"
+              >
+                {guessed ? "It will come back tomorrow" : "I guessed. Ask me again"}
+              </button>
+            )}
             <a
               href={`https://github.com/rtirumala2025/wirecross/issues/new?title=${encodeURIComponent(`Question ${question.id}: `)}`}
               target="_blank"

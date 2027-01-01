@@ -122,6 +122,7 @@ export function LessonPlayer({ id }: { id: string }) {
               again={run.queue[0].id in run.results}
               onAnswer={answer}
               onContinue={advance}
+              onGuess={(question) => recordAnswer(question.id, false)}
             />
           ) : (
             <LessonResult
