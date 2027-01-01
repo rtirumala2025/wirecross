@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { StartCta } from "@/components/StartCta";
 import Link from "next/link";
 import { ArrowRight, Cpu } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -104,7 +105,7 @@ function Hero() {
           href="/path"
           className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-copper px-5 text-[15px] font-semibold text-canvas hover:bg-copper-hover"
         >
-          Start learning
+          <StartCta />
           <ArrowRight className="size-4" aria-hidden />
         </Link>
         <p className="mt-2 flex flex-wrap gap-x-5 text-[13px] text-muted">
