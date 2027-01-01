@@ -11,6 +11,18 @@ import { KIND } from "./kinds";
 /** Two weeks, so every-other-day learning is visible as a pattern. */
 const DAYS = 14;
 
+/** Streak lengths worth a word on the day they are reached. */
+const MILESTONES: Record<number, string> = {
+  3: "Three learning days. The habit is starting.",
+  7: "Seven learning days. That is a real habit.",
+  14: "Fourteen learning days. Nicely done.",
+  30: "Thirty learning days. Very few get this far.",
+  50: "Fifty learning days.",
+  100: "One hundred learning days.",
+  200: "Two hundred learning days.",
+  365: "A year of learning days.",
+};
+
 function Streak({ progress, streak, today }: { progress: UserProgress; streak: number; today: string }) {
   const active = new Set(progress.path.activeDays);
   if (progress.lastActiveOn) active.add(progress.lastActiveOn);
@@ -19,11 +31,12 @@ function Streak({ progress, streak, today }: { progress: UserProgress; streak: n
   const lastDay = progress.lastActiveOn === addDays(today, -2);
   const minutes = minutesOn(progress, today, (iso) => localDay(0, new Date(iso)));
   const note = doneToday
-    ? minutes >= SESSION_MINUTES
+    ? MILESTONES[streak] ??
+      (minutes >= SESSION_MINUTES
       ? "A full session today. See you tomorrow."
       : minutes > 0
         ? `Today counts. About ${minutes} of ${SESSION_MINUTES} minutes so far.`
-        : "Today counts. See you tomorrow."
+        : "Today counts. See you tomorrow.")
     : streak === 0
       ? progress.streakDays > 1
         ? `Your ${progress.streakDays}-day streak ended. One lesson starts a new one.`
