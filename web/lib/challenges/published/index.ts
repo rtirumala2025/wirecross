@@ -6,6 +6,14 @@ import forgetfulAlarm from "./forgetful-alarm";
 import gossipingDoor from "./gossiping-door";
 import helpfulIntercom from "./helpful-intercom";
 import vendingMachine from "./vending-machine";
+import warmHandLatch from "./warm-hand-latch";
+import prefixKeypad from "./prefix-keypad";
+import triesResetOnCut from "./tries-reset-on-cut";
+import predictableGate from "./predictable-gate";
+import silentPump from "./silent-pump";
+import fanSpeedLimit from "./fan-speed-limit";
+import numberedUnlock from "./numbered-unlock";
+import pinWithLockout from "./pin-with-lockout";
 
 /** Keyed by slug, in the order they are listed. */
 export const PUBLISHED: Record<string, Challenge> = {
@@ -15,4 +23,12 @@ export const PUBLISHED: Record<string, Challenge> = {
   "arcade-tokens": arcadeTokens,
   "helpful-intercom": helpfulIntercom,
   "forgetful-alarm": forgetfulAlarm,
+  "warm-hand-latch": warmHandLatch,
+  "prefix-keypad": prefixKeypad,
+  "tries-reset-on-cut": triesResetOnCut,
+  "predictable-gate": predictableGate,
+  "silent-pump": silentPump,
+  "fan-speed-limit": fanSpeedLimit,
+  "numbered-unlock": numberedUnlock,
+  "pin-with-lockout": pinWithLockout,
 };

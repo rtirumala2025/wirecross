@@ -6,7 +6,7 @@ const challenge: Challenge = {
   level: 1,
   author: "WireCross",
   about:
-    "A heater pump runs while a controller on the serial port says ON. The controller is a small board on the wall, and it sometimes crashes.\n\nWhen the controller goes quiet, the pump keeps running, and nobody notices for hours. Make the pump stop when the talking stops.",
+    "A heater pump runs while a controller on the serial port says ON. The controller is a small board on the wall, and it sometimes crashes.\n\nWhen the controller goes quiet, the pump keeps running, and nobody notices for hours. The controller sends something at least once a second while it works. Make the pump stop within five seconds of the last message.",
   parts: [{ kind: "led", pin: 9, label: "Pump" }],
   code: `const int PUMP = 9;
 bool running = false;

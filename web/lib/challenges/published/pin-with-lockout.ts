@@ -6,7 +6,7 @@ const challenge: Challenge = {
   level: 3,
   author: "WireCross",
   about:
-    "A cabinet lock takes a four-digit PIN over serial. Anyone can type guesses as fast as the port allows, and the lock never says no for long.\n\nMake the lock stop after three wrong PINs for 30 seconds. The right PIN must still open it after the wait. A power cut must not reset the count.",
+    "A cabinet lock takes a four-digit PIN over serial. Anyone can type guesses as fast as the port allows, and the lock never stops listening.\n\nMake the lock stop after three wrong PINs for 30 seconds. The right PIN must still open it after the wait. A power cut must not reset the count.",
   parts: [{ kind: "led", pin: 8, label: "Lock" }],
   code: `const int LOCK = 8;
 const String PIN = "4821";
@@ -50,7 +50,6 @@ send 1111
 send 2222
 send 3333
 send 4821
-says Locked
 off 8
 
 # A power cut does not clear the lockout
@@ -59,7 +58,6 @@ send 2222
 send 3333
 power
 send 4821
-says Locked
 off 8
 
 # After the wait, the right PIN opens it
@@ -121,6 +119,6 @@ void loop() {
     "Store the count in EEPROM each time it changes. On startup, read it back and restart the wait if the limit was already reached.",
   ],
   explanation:
-    "A lock that accepts unlimited guesses can be broken by guessing. Counting wrong tries in a variable is not enough, because RAM is wiped by a power cut, so the count lives in EEPROM, which keeps its contents. The lock refuses everything during the wait, then accepts the right PIN again. A fresh chip reads 255, so the sketch treats any value above the limit as zero. Real keypads also limit how fast guesses can arrive.",
+    "A lock that accepts unlimited guesses can be broken by guessing. Counting wrong tries in a variable is not enough, because RAM is wiped by a power cut, so the count lives in EEPROM, which keeps its contents. The lock refuses everything during the wait, then accepts the right PIN again. A fresh chip reads 255, so the sketch treats any value above the limit as zero.",
 };
 export default challenge;

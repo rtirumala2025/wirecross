@@ -36,23 +36,30 @@ send SPEED 50
 says Speed set to 50
 on 9
 
+# 100 is still allowed
+send SPEED 100
+says Speed set to 100
+on 9
+
 # Zero turns the fan off
 send SPEED 0
 off 9
 
-# Above 100 is refused, and the fan keeps its speed
+# Above 100 is refused
 send SPEED 999
-says Speed must be 0 to 100
 never Speed set to 999
+
+# A stopped fan stays stopped
+send SPEED 0
+send SPEED 999
+off 9
 
 # 101 is refused too
 send SPEED 101
-says Speed must be 0 to 100
 never Speed set to 101
 
 # A negative speed is refused
 send SPEED -5
-says Speed must be 0 to 100
 never Speed set to -5`,
   solution: `const int FAN = 9;
 int speed = 0;

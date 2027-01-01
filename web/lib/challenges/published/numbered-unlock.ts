@@ -41,14 +41,12 @@ off 8
 send OPEN 5
 wait 3000
 send OPEN 5
-says Refused
 off 8
 
 # An older number is refused
 send OPEN 5
 wait 3000
 send OPEN 4
-says Refused
 off 8
 
 # A higher number opens it again

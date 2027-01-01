@@ -24,6 +24,7 @@ export function ChallengeList({ rows }: { rows: ChallengeRow[] }) {
         <ul className="mt-2 border-t border-line-hover">
           {rows
             .filter((row) => row.kind === kind)
+            .sort((a, b) => a.level - b.level)
             .map(({ slug, title, level, author }) => (
               <li key={slug} className="border-b border-line">
                 <Link href={`/challenges/${slug}`} className="flex min-h-12 items-center gap-3 px-2 py-2.5 hover:bg-panel">
