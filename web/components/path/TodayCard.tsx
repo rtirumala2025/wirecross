@@ -98,6 +98,15 @@ export function TodayCard({
           )}
         </div>
       )}
+      {!next && !askToSignIn && (
+        <div className="px-4 py-4">
+          <p className="text-[18px] leading-6 font-semibold">You finished the path</p>
+          <p className="mt-1 text-[13px] leading-5 text-muted">Review keeps it fresh. For something new, open today’s lock, try a challenge or build your own board.</p>
+          <Link href="/challenges" className="mt-3 flex h-11 items-center justify-center rounded-lg bg-copper text-[15px] font-semibold text-canvas hover:bg-copper-hover">
+            Find a challenge
+          </Link>
+        </div>
+      )}
       {askToSignIn && (
         <div className="px-4 py-4">
           <p className="text-[18px] leading-6 font-semibold">Unit 1 is yours</p>
